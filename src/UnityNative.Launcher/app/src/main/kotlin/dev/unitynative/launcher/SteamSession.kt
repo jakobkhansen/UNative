@@ -30,6 +30,7 @@ import `in`.dragonbra.javasteam.steam.handlers.steamuser.LogOnDetails
 import `in`.dragonbra.javasteam.steam.handlers.steamuser.SteamUser
 import `in`.dragonbra.javasteam.steam.handlers.steamuser.callback.LoggedOnCallback
 import `in`.dragonbra.javasteam.steam.steamclient.SteamClient
+import `in`.dragonbra.javasteam.steam.steamclient.configuration.SteamConfiguration
 import `in`.dragonbra.javasteam.steam.steamclient.callbackmgr.CallbackManager
 import `in`.dragonbra.javasteam.steam.steamclient.callbackmgr.CallbackMsg
 import `in`.dragonbra.javasteam.steam.steamclient.callbacks.ConnectedCallback
@@ -49,7 +50,9 @@ class SteamSession : Closeable {
         SteamCrypto.install()
     }
 
-    private val client = SteamClient()
+    // Our HTTP client rather than OkHttp's defaults: see SteamHttp, which is
+    // why depot downloads are not held up by stalling CDN servers.
+    private val client = SteamClient(SteamConfiguration.create(Consumer { it.withHttpClient(SteamHttp.client) }))
     private val callbacks = CallbackManager(client)
     private val pumpRunning = AtomicBoolean(true)
 
