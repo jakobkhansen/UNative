@@ -32,7 +32,7 @@ ANDROID_SDK="${ANDROID_SDK:-$HOME/Android/Sdk}"
 # Outside the checkout: the staging tree carries game data lifted out of the
 # depot. dev.sh exports this, so the default here only matters when build.sh
 # is run on its own.
-BUILD_ROOT="${BUILD_ROOT:-${XDG_CACHE_HOME:-$HOME/.cache}/silksong/build}"
+BUILD_ROOT="${BUILD_ROOT:-${UNITYNATIVE_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/unitynative}/build}"
 OUT="${OUT:-$BUILD_ROOT/depot-apk}"
 # Where the signed APK is dropped, as opposed to where it is assembled. The
 # working tree above holds the staging directory, which carries game data
@@ -166,7 +166,7 @@ VARIATION="$AP/Variations/il2cpp/Release"
 # classes the game's process was given (UnityDex grafts that game's own
 # classes.jar on at start). It must therefore also compile against the other
 # engines' jars; CHECK_PLAYER_JARS lists them (colon-separated), and defaults
-# to the Unity 2022.3 module fetched for Cult of the Lamb when it is present.
+# to the Unity 2022.3 module (e.g. fetched for Cult of the Lamb) when it is present.
 # tools/patches/test.ps1 runs the Unity 6 build of the shell against each.
 #
 # The manifest below is the same for both engines: they read the same

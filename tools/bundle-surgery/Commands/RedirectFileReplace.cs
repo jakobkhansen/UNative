@@ -5,8 +5,9 @@ namespace BundleSurgery;
 
 // redirect-file-replace: point the game's File.Replace calls at SafeIo.
 //
-// Silksong commits both a save slot and its shared data by writing a temp
-// beside the real file and swapping it in with File.Replace. On some devices
+// A game may commit a save by writing a temp beside the real file and swapping
+// it in with File.Replace. Silksong, for example, does so for both a save slot
+// and its shared data. On some devices
 // that call fails every time with "IOException: Invalid argument" out of
 // System.IO.FileSystem.ReplaceFile -- it wants a hard link to stand the backup
 // up, and Android's FUSE-backed emulated storage has never had those. The game
@@ -14,12 +15,13 @@ namespace BundleSurgery;
 // one takes File.Move and every later one takes File.Replace.
 //
 // There is no way to fix that from outside the game. The launcher is not
-// running while the game is, and WriteSaveSlot is compiled into the depot's
+// running while the game is, and the save code is compiled into the depot's
 // assembly. So the call site is repointed here, while it is still IL and
 // before IL2CPP turns it into C++, at a helper that tries the very same
 // File.Replace first and falls back to rename only when it throws.
 //
-// Two call sites, both in Assembly-CSharp:
+// Every File.Replace in the assembly is redirected. In Silksong's
+// Assembly-CSharp there are two call sites:
 //   DesktopPlatform.WriteSaveSlot        File.Replace(tmp, userN.dat, bak + n)
 //   JsonSharedData.WriteAllBytesSafe     File.Replace(tmp, shared.dat, bak, true)
 //

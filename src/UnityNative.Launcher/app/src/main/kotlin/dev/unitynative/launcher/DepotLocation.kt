@@ -73,6 +73,8 @@ object DepotLocation {
     /**
      * Left in a picked folder by versions that used the folder in place, to
      * say that it belonged to the game. Removed when the folder is forgotten.
+     * The name is what those versions, from when the app ported Silksong
+     * only, wrote.
      */
     private const val MARKER = "SILKSONG-DO-NOT-DELETE.txt"
 

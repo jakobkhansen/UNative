@@ -38,7 +38,7 @@ those names. Renaming a type or method they call breaks the port.
 
 The performance overlay is core's `perf` module (`perf_overlay`,
 `perf_overlay_mode`, `perf_log`), and the settings are read through core's
-`SilksongPatches.Settings` from the launcher's `game-settings.txt`.
+`UnityNative.Settings` from the launcher's `game-settings.txt`.
 
 ## Settings
 

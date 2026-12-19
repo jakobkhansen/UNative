@@ -3,6 +3,18 @@
 This Cecil executable rewrites staged managed assemblies before IL2CPP. It
 does not load plugins into a running game.
 
+```
+ModWeaver weave --assemblies <dir> --report <file.json> --mod <dll> ...
+ModWeaver builtin --game <id> --assemblies <dir>
+```
+
+`weave` is the user's BepInEx plugins. `builtin` is the port's own weaves for
+one game, run on every build of a game whose recipe has `mods`. They live with
+the game in `games/<name>/mod-weaves/`, are compiled into this tool by its
+csproj, and register themselves by implementing `IBuiltinWeaves`
+(`Builtin.cs`) with the game's id. A game without any is reported and left
+alone.
+
 ## Composition and rejection
 
 Each patched target has one original body, one shared `__result`, and one

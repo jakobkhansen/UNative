@@ -13,17 +13,17 @@
   calls needed on our side; the OS does the work.
 
   - supportsBatteryGameMode=true: we can run at a frame-rate cap to
-    save power. Silksong renders to a fixed 60Hz internal sim so
-    OEMs can throttle GPU freq when in this mode.
+    save power. A game that runs a fixed 60Hz simulation
+    (Silksong, for one) lets OEMs throttle GPU freq in this mode.
   - supportsPerformanceGameMode=true: we want max FPS / lowest
     latency. OEMs bump CPU/GPU governors, give us more memory
     bandwidth, etc.
   - allowGameDownscaling=false: don't let the OS render the game
-    at sub-native resolution on our behalf. Silksong is a 2D
-    pixel-art game; downscaling looks terrible and the CPU is
+    at sub-native resolution on our behalf. 2D games with crisp art
+    (Silksong, for one) look terrible downscaled, and the CPU is
     usually the bottleneck anyway.
-  - allowGameFpsOverride=false: same rationale — Silksong's logic
-    runs at 60Hz, capping below that desyncs animations + input.
+  - allowGameFpsOverride=false: same rationale — a game whose logic
+    runs at 60Hz desyncs animations + input when capped below that.
 
   See https://developer.android.com/games/develop/optimize-with-game-mode
 -->

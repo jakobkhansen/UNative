@@ -1,7 +1,7 @@
 // CloudCompression — match the wire format Steam Cloud uses for save
-// files. We mirror SilksongLauncher's .NET `CloudCompression` 1:1 so
+// files. We mirror the original .NET launcher's `CloudCompression` 1:1 so
 // pushes from the Android launcher remain compatible with the desktop
-// client and with Silksong's own writes on Windows/Linux/macOS.
+// client and with a game's own writes on Windows/Linux/macOS.
 //
 // On the wire, Steam Cloud accepts either:
 //   - raw bytes (small files where ZIP overhead would inflate them)

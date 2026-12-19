@@ -12,7 +12,7 @@
 # build: the assembly it produces is thrown away, because the device compiles
 # the real one against the depot it already has.
 #
-# Usage:  pwsh tools/patches/check.ps1 [-Game silksong] [-CoreOnly]
+# Usage:  pwsh tools/patches/check.ps1 -Game <id> [-CoreOnly]     (e.g. -Game silksong)
 #
 # -CoreOnly compiles just the core modules the game names, against the engine
 # plus UnityEngine.UI and Unity.InputSystem -- none of the game's assemblies.
@@ -34,7 +34,7 @@
 [CmdletBinding()]
 param(
     # The game, as its directory under games/.
-    [string]$Game = 'silksong',
+    [string]$Game,
     # Where the game's own assemblies live: its data directory, its Managed
     # directory, or the depot root around them. Any depot copy will do.
     [string]$Depot,
@@ -49,6 +49,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $PSScriptRoot 'common.ps1')
+if (-not $Game) { Write-Error "Pass -Game: one of the folders under games/." }
 $gameDir = Join-Path $repo "games\$Game"
 $gameJson = Join-Path $gameDir 'game.json'
 if (-not (Test-Path $gameJson)) {

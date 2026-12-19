@@ -9,8 +9,8 @@
 // library the QR sign-in already uses, which means one Steam stack, one
 // connection, and no handing tokens to a second process to do the work.
 //
-// (There is an older C# depot downloader in src/SilksongLauncher/Steam/ built
-// on SteamKit2. It still works, but using it here would mean running .NET to
+// (The original .NET launcher had a C# depot downloader built on SteamKit2.
+// It worked, but using it here would mean running .NET to
 // download and re-implementing sign-in on that side to get a session it could
 // use. This route needs neither.)
 

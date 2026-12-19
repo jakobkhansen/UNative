@@ -207,7 +207,7 @@ object Toolchain {
             #include <cmath>
             #include <string>
             #include <android/log.h>
-            extern "C" int silksong_probe(int n) {
+            extern "C" int unitynative_probe(int n) {
                 std::string s = std::to_string(std::sqrt((double)n));
                 __android_log_print(4, "probe", "%s", s.c_str());
                 return (int)s.size();
@@ -295,7 +295,7 @@ object Toolchain {
             LauncherLog.log("Exec probe: could not set the execute bit on $bin")
             return false
         }
-        val token = "silksong-exec-ok"
+        val token = "unitynative-exec-ok"
         val pb = ProcessBuilder(bin.absolutePath, "echo", token).redirectErrorStream(true)
         val p = pb.start()
         val out = p.inputStream.bufferedReader().use { it.readText() }

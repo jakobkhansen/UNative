@@ -15,6 +15,9 @@
 //
 // The key alias "silksong_launcher_v1" is generated lazily on first
 // write and never rotated; tokens can be re-acquired by re-signing in.
+// The prefs and alias names are from when the app ported Silksong only.
+// They name stored credentials, so they stay: a new name would sign
+// everyone out on update.
 
 package dev.unitynative.launcher
 

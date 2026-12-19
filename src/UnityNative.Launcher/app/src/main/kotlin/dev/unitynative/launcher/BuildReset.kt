@@ -33,7 +33,7 @@
 // against a marker written only after a real compile and link succeeded.
 //
 // The game itself goes only when the user ticks the box for it, which is how
-// a new version of Silksong gets in: every depot directory the app holds is
+// a new version of the game gets in: every depot directory the app holds is
 // deleted, a folder the user picked is forgotten (but never touched), and the
 // porting screen asks for the game again. See removeGameFiles.
 //

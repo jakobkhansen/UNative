@@ -32,7 +32,8 @@ function Get-DepotRoots([string]$repo, $spec) {
 # The depot's data directory (the one holding Managed\Assembly-CSharp.dll and
 # globalgamemanagers), or $null. dataDir is relative to the depot root and may
 # contain '/' ("Cult Of The Lamb.app/Contents/Resources/Data"); a root that is
-# a wrapper around the depot (silksong-install\<build id>\...) is searched.
+# a wrapper around the depot (<id>-install\<build id>\..., e.g. a DepotDownloader
+# download) is searched.
 function Find-DepotData([string[]]$roots, $spec) {
     $isData = { param($d) Test-Path (Join-Path $d 'Managed\Assembly-CSharp.dll') }
     $dataDir = if ($spec.dataDir) { $spec.dataDir -replace '/', '\' } else { $null }

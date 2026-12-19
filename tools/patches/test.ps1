@@ -14,7 +14,7 @@
 # common.ps1), else against -Player; the python tests get that directory as
 # UNITYNATIVE_PLAYER. Passing -Player uses it for every game.
 #
-# Usage:  pwsh tools/patches/test.ps1 [-Game silksong]
+# Usage:  pwsh tools/patches/test.ps1 [-Game <id>]      (e.g. -Game silksong)
 #
 # -Game limits the game tests to that game's; the core tests always run.
 [CmdletBinding()]

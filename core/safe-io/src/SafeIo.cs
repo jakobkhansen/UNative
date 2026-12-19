@@ -1,7 +1,8 @@
 // SafeIo -- File.Replace, for devices where File.Replace does not work.
 //
-// Silksong commits both a save and its shared data by writing a temp beside
-// the real file and swapping it in with File.Replace:
+// A game may commit its saves by writing a temp beside the real file and
+// swapping it in with File.Replace. Silksong, for example, does so for both a
+// save and its shared data:
 //
 //     DesktopPlatform.WriteSaveSlot:  File.Replace(tmp, userN.dat, bak + n)
 //     JsonSharedData.WriteAllBytesSafe: File.Replace(tmp, shared.dat, bak, true)
@@ -24,9 +25,9 @@
 // does every later save go through File.Replace. "New game saves once, then
 // never again" is the shape of this bug.
 //
-// This type exists so that the two call sites above can be pointed at it
+// This type exists so that such call sites can be pointed at it
 // instead, by a Cecil pass over Assembly-CSharp before IL2CPP converts it.
-// It lives in its own assembly because SilksongPatches is compiled AGAINST
+// It lives in its own assembly because a game's patches assembly is compiled AGAINST
 // Assembly-CSharp, and having Assembly-CSharp reference it back would be a
 // circular assembly reference. Nothing here references the game; UnityEngine
 // is fine, because UnityEngine does not reference Assembly-CSharp either.

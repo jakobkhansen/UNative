@@ -3,7 +3,7 @@
 // Settings and the porting screen both offer the reset, and the sentence people
 // need to read before pressing it should not exist in two versions. Nor should
 // the one choice it carries: whether the game's own files go too. That is how
-// a new version of Silksong gets in -- the app's copy is deleted, a folder the
+// a new version of the game gets in -- the app's copy is deleted, a folder the
 // user picked is forgotten, and porting starts by asking for the game again.
 //
 // Off by default. Deleting the game means downloading or copying eight

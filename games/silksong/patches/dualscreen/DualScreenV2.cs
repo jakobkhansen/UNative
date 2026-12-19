@@ -52,7 +52,7 @@ public class DualScreenV2 : MonoBehaviour
     /// </summary>
     public static bool ShouldRun()
     {
-        return SilksongPatches.Settings.GetBool(KEY_DUAL_SCREEN, true);
+        return UnityNative.Settings.GetBool(KEY_DUAL_SCREEN, true);
     }
 
     IEnumerator Start()

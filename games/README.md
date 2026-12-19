@@ -14,6 +14,10 @@ games/<name>/
   il-patches/      optional: Cecil rewrites of the game's assemblies before IL2CPP,
                    compiled into bundle-surgery (`patch-game <id>`; see
                    tools/bundle-surgery/README.md), never staged into the APK as source
+  mod-weaves/      optional: the port's own weaves for a game with `mods` in its recipe,
+                   compiled into mod-weaver (`builtin --game <id>`; see
+                   tools/mod-weaver/README.md), never staged into the APK as source
+  docs/            optional: notes about the port of this game
 ```
 
 The folder name is for people; the game is identified by `id` in its

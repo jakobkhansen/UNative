@@ -75,9 +75,9 @@ public class PerfOverlay : MonoBehaviour
     {
         // See Settings.cs: exported to a file by the launcher rather than
         // read across processes from its SharedPreferences.
-        bool draw = SilksongPatches.Settings.GetBool(KEY_PERF_OVERLAY, false);
-        bool log = SilksongPatches.Settings.GetBool(KEY_PERF_LOG, false);
-        bool minimal = SilksongPatches.Settings.GetString(KEY_PERF_OVERLAY_MODE, "detailed") == "minimal";
+        bool draw = UnityNative.Settings.GetBool(KEY_PERF_OVERLAY, false);
+        bool log = UnityNative.Settings.GetBool(KEY_PERF_LOG, false);
+        bool minimal = UnityNative.Settings.GetString(KEY_PERF_OVERLAY_MODE, "detailed") == "minimal";
         // Instantiate if EITHER drawing or logging is requested.
         if (!draw && !log) return;
 
@@ -607,8 +607,8 @@ public class PerfOverlay : MonoBehaviour
             _content.text = _displayText;
             _measuredSize = _style.CalcSize(_content);
         }
-        // Anchor top-right so the overlay sits away from the
-        // health/geo HUD that lives top-left in Silksong's UI.
+        // Anchor top-right so the overlay sits away from the health HUD
+        // most games keep top-left (Silksong's, for one).
         const int pad = 8;
         var size = _measuredSize;
         float w = size.x + pad * 2;
@@ -976,7 +976,7 @@ public class PerfOverlay : MonoBehaviour
     static string ReadPref(string key)
     {
         // See Settings.cs.
-        return SilksongPatches.Settings.GetString(key, null);
+        return UnityNative.Settings.GetString(key, null);
     }
 
     // Reads an integer from a sysfs file (Hz for the GPU clock nodes).

@@ -150,7 +150,7 @@ public class IntroSkipper : MonoBehaviour
         // which needs no UnityPlayer.currentActivity -- this player's
         // activity is not Unity's own, so that lookup is not something to
         // depend on. See Settings.cs.
-        return SilksongPatches.Settings.GetBool(KEY_SKIP_INTRO, false);
+        return UnityNative.Settings.GetBool(KEY_SKIP_INTRO, false);
     }
 }
 #endif

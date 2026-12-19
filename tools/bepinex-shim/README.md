@@ -1,7 +1,11 @@
 # bepinex-shim
 
 `BepInEx.dll` and `0Harmony.dll`, as sources. Compiled on the device against
-the depot's own assemblies, alongside `SilksongPatches`.
+the depot's own assemblies, alongside the game's patches assembly.
+
+Mods are a recipe step: only a game whose game.json recipe has `mods` gets
+the shims and the chainloader woven in, and only one whose `features` lists
+`mods` offers the Mods screen. Today that is Silksong.
 
 They are a **vocabulary and a runtime, not a loader**. A published BepInEx 5
 plugin references these two assemblies by name, so they have to exist with the
@@ -22,7 +26,7 @@ does here:
 | `Chainloader.Start` | constructs each plugin at startup, in dependency order |
 
 `Chainloader` is registered as a Unity runtime-initialize entry point by the
-launcher, the same way `SilksongPatches` is.
+launcher, the same way the patches' entry points are.
 
 Shapes matter as much as names. A published plugin was compiled against the
 real BepInEx, so it calls `Chainloader.get_PluginInfos` and expects
@@ -37,12 +41,13 @@ dependents. Uncertain generic resolution remains best-effort.
 Which is what this is for:
 
 ```
-make mod-check PLUGIN=path/to/Plugin.dll
+make mod-check PLUGIN=path/to/Plugin.dll [GAME=<id>]
 ```
 
 It compiles both shims the way the device compiles them — against your depot
 and Unity's Android player — stages them beside the game's assemblies, and runs
-the real `mod-weaver` over the plugin. What comes back is the report the
+the real `mod-weaver` over the plugin. `GAME` (`-Game`) picks the game whose
+depot it uses; without it, the one game with `mods` in its recipe. What comes back is the report the
 launcher would show. About five seconds.
 
 ## Configuration Manager

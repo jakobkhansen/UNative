@@ -7,8 +7,8 @@
 // ConfigurationManager among them -- reference `UnityInput.Current` by name,
 // so it has to exist here with the same shape or they cannot be converted.
 //
-// This port's player has the legacy manager: the touch handling in
-// SilksongPatches reads Input.touchCount and Input.mousePosition every frame.
+// This port's player has the legacy manager: the patches' touch handling
+// (Silksong's, for one) reads Input.touchCount and Input.mousePosition every frame.
 // The fallback below is therefore not expected to run; it exists so that a
 // player built the other way degrades to "no hotkeys" instead of an exception
 // on the first Update of every plugin that has one.

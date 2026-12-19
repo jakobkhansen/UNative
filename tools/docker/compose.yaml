@@ -1,4 +1,4 @@
-# Silksong Android port — containerised APK build.
+# Unity Native — containerised APK build.
 #
 #   docker compose -f tools/docker/compose.yaml run --rm apk
 #
@@ -16,7 +16,7 @@ services:
   # since the container has no USB.
   apk:
     <<: &apk-runtime
-      image: silksong-apk:latest
+      image: unitynative-apk:latest
       # Google ships no Linux arm64 build-tools; aapt2 and zipalign are x86-64
       # whatever the host is. Stated so an arm64 host fails at pull time rather
       # than part-way through a build.
@@ -28,10 +28,10 @@ services:
         - ../..:/workspace
         # The Unity Android player module, container-owned so the build does not
         # depend on what the host happens to have fetched.
-        - silksong-unity-player:/opt/unity-player
+        - unitynative-unity-player:/opt/unity-player
         # Gradle's caches. Without this every run re-resolves AGP, Kotlin and
         # the launcher's dependencies over the network.
-        - silksong-gradle:/gradle
+        - unitynative-gradle:/gradle
         # The build's own staging tree and dex cache. build.sh addresses the
         # expensive dex steps by input hash, so keeping this across runs turns
         # a repeat build's ~10 minutes of D8 into a cache hit -- which is the
@@ -45,7 +45,7 @@ services:
 
       working_dir: /workspace
       # Gradle is configured for a 4 GB heap and the NDK link is not small.
-      mem_limit: "${SILKSONG_MEM_LIMIT:-8g}"
+      mem_limit: "${UNITYNATIVE_MEM_LIMIT:-8g}"
       tty: true
     build:
       # tools/docker only. The image needs nothing from the checkout but the
@@ -83,6 +83,6 @@ services:
       GRADLE_DAEMON: "1"
 
 volumes:
-  silksong-gradle:
-  silksong-unity-player:
+  unitynative-gradle:
+  unitynative-unity-player:
   unitynative-build:

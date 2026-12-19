@@ -198,15 +198,26 @@ class LauncherActivity : Activity() {
             confirmSignOut(current)
             return
         }
-        android.app.AlertDialog.Builder(this)
-            .setTitle(R.string.sign_in_pick_title)
-            .setItems(arrayOf("Steam", "GOG")) { _, which ->
-                val activity = if (which == 0) LoginActivity::class.java else GogLoginActivity::class.java
-                @Suppress("DEPRECATION")
-                startActivityForResult(Intent(this, activity), if (which == 0) REQ_LOGIN else REQ_GOG_LOGIN)
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+        // Only the stores the game's game.json names: a sign-in is for its
+        // downloads and its cloud saves, and another store has neither.
+        val game = Games.current
+        val stores = listOfNotNull(
+            Triple("Steam", LoginActivity::class.java, REQ_LOGIN).takeIf { game.steam != null },
+            Triple("GOG", GogLoginActivity::class.java, REQ_GOG_LOGIN).takeIf { game.gog != null },
+        )
+        fun signIn(store: Triple<String, Class<out android.app.Activity>, Int>) {
+            @Suppress("DEPRECATION")
+            startActivityForResult(Intent(this, store.second), store.third)
+        }
+        when (stores.size) {
+            0 -> return
+            1 -> signIn(stores.single())
+            else -> android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.sign_in_pick_title)
+                .setItems(stores.map { it.first }.toTypedArray()) { _, which -> signIn(stores[which]) }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
     }
 
     private fun confirmSignOut(current: CloudAccount) {
@@ -269,6 +280,10 @@ class LauncherActivity : Activity() {
 
     private fun refreshLoginUi() {
         val a = account
+        // Nothing to sign in to for a game sold on neither store; an account
+        // already signed in can still be signed out of.
+        btnLogin.visibility =
+            if (a == null && Games.current.steam == null && Games.current.gog == null) View.GONE else View.VISIBLE
         if (a == null) {
             txtLoginStatus.text = ""
             btnLogin.text = getString(R.string.action_sign_in)
@@ -796,7 +811,7 @@ class LauncherActivity : Activity() {
                     "will be reused, and your game files and saves are kept." +
                     if (copying) {
                         "\n\nThis rebuild also copies the game's files into the app, which needs " +
-                            "about 8 GB of free space. The folder you chose is not changed, and " +
+                            "free space for the whole game. The folder you chose is not changed, and " +
                             "afterwards you can delete it."
                     } else "",
             )
@@ -906,7 +921,8 @@ class LauncherActivity : Activity() {
             .setMessage(
                 "${Games.current.shortName} reads its content from the game's files every time it starts, and " +
                     "they are no longer on this device, so the game cannot start.\n\n" +
-                    "Download them from Steam again, or choose a folder with them. The tools " +
+                    (if (Games.current.steam != null) "Download them from Steam again, or choose a folder with them. "
+                    else "Choose a folder with them again. ") + "The tools " +
                     "and the engine are still here, so this will not take as long as the " +
                     "first time.",
             )

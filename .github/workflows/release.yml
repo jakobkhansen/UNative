@@ -150,7 +150,7 @@ jobs:
           context: tools/docker
           file: tools/docker/apk.Dockerfile
           platforms: linux/amd64
-          tags: silksong-apk:latest
+          tags: unitynative-apk:latest
           load: true
           cache-from: type=gha
           cache-to: type=gha,mode=max
@@ -195,7 +195,7 @@ jobs:
             -e DEBUGGABLE=0 \
             -e KEYSTORE=/workspace/.ci-cache/release.jks \
             -e KS_PASS -e KEY_PASS -e KEY_ALIAS \
-            silksong-apk:latest apk
+            unitynative-apk:latest apk
 
           rm -f .ci-cache/release.jks
 

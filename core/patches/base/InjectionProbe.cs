@@ -22,11 +22,11 @@
 
 using UnityEngine;
 
-namespace SilksongPatches
+namespace UnityNative
 {
     public static class InjectionProbe
     {
-        const string Tag = "[SilksongPatches] probe: ";
+        const string Tag = "[UnityNative] probe: ";
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void SubsystemRegistration()

@@ -410,23 +410,25 @@ object Mods {
      * Separate from [weave] and unconditional, because these are not the
      * user's mods: they ship with the port, there is no folder to look in, and
      * the overwhelmingly common build has no plugins at all and would skip
-     * [weave] entirely. See the weaver's Builtin.cs for what they do.
+     * [weave] entirely. They are the game's own, keyed by [gameId]: see the
+     * weaver's Builtin.cs and games/<name>/mod-weaves/ for what they do.
      *
      * Never throws. A built-in weave that cannot be applied leaves the game
-     * exactly as Team Cherry shipped it, which is a game that works; failing a
+     * exactly as its developer shipped it, which is a game that works; failing a
      * twenty-minute build over a frill would be the worse outcome by a wide
      * margin, and the setting that depends on it says so at runtime instead.
      */
     suspend fun weaveBuiltin(
         context: android.content.Context,
         root: File,
+        gameId: String,
         assemblies: File,
         assets: android.content.res.AssetManager,
         onLine: (String) -> Unit = {},
     ) {
         try {
             val weaver = stageWeaver(root, assets)
-            val argv = arrayListOf("builtin", "--assemblies", assemblies.absolutePath)
+            val argv = arrayListOf("builtin", "--game", gameId, "--assemblies", assemblies.absolutePath)
             val result = MonoRuntime.exec(
                 context, weaver, argv, cwd = weaver.parentFile, onLine = onLine,
             )

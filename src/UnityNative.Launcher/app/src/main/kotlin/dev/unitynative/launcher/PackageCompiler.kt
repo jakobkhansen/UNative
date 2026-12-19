@@ -619,7 +619,7 @@ object PackageCompiler {
      * From the depot, only what the asmdef actually references -- which is
      * Unity.ugui, shipped as UnityEngine.UI.dll. Handing over the whole
      * Managed folder instead was a real bug rather than mere untidiness:
-     * it puts the GAME's own assemblies in scope, and Silksong's
+     * it puts the GAME's own assemblies in scope, and (in Silksong's case)
      * Assembly-CSharp declares a ConditionalAttribute of its own. That won
      * over System.Diagnostics.ConditionalAttribute and every [Conditional]
      * in the package failed with "no argument given that corresponds to the

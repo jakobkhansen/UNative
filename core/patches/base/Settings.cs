@@ -26,7 +26,7 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
-namespace SilksongPatches
+namespace UnityNative
 {
     public static class Settings
     {
@@ -50,12 +50,12 @@ namespace SilksongPatches
                     }
                     else
                     {
-                        Debug.Log("[SilksongPatches] no settings at " + path + "; using defaults");
+                        Debug.Log("[UnityNative] no settings at " + path + "; using defaults");
                     }
                 }
                 catch (Exception e)
                 {
-                    Debug.LogError("[SilksongPatches] could not read settings: " + e);
+                    Debug.LogError("[UnityNative] could not read settings: " + e);
                 }
                 return _values;
             }

@@ -29,4 +29,14 @@
     <InternalsVisibleTo Include="ModWeaver.RegressionTests" />
   </ItemGroup>
 
+  <!--
+    Each game's built-in weaves (builtin with that game's id) live with the game, in
+    games/<name>/mod-weaves/, and are compiled into this tool. They register
+    themselves by implementing IBuiltinWeaves (Builtin.cs), so adding a game's
+    weaves touches nothing here.
+  -->
+  <ItemGroup>
+    <Compile Include="../../games/*/mod-weaves/**/*.cs" Exclude="../../games/*/mod-weaves/**/tests/**" />
+  </ItemGroup>
+
 </Project>

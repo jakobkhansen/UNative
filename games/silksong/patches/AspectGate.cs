@@ -26,7 +26,7 @@
 //
 // A constant in IL cannot be changed at runtime, because by the time the game
 // runs there is no IL: il2cpp turned it into C++ and then into a .so. So the
-// build weaves it instead -- ModWeaver's Builtin.cs replaces those two loads
+// build weaves it instead -- mod-weaves/AspectWeave.cs replaces those two loads
 // with calls to a gate injected beside them:
 //
 //     public static class SilksongAspectGate
@@ -71,7 +71,7 @@ using UnityEngine;
 
 public static class AspectGate
 {
-    /// Matches ModWeaver.Builtin. Reached by name because the type does not
+    /// Matches mod-weaves/AspectWeave.cs. Reached by name because the type does not
     /// exist until the weave puts it there, so there is nothing for this
     /// assembly to reference at compile time.
     const string GateTypeName = "SilksongAspectGate";
@@ -102,7 +102,7 @@ public static class AspectGate
     {
         try
         {
-            if (!SilksongPatches.Settings.GetBool(SETTING, false))
+            if (!UnityNative.Settings.GetBool(SETTING, false))
             {
                 Debug.Log("[AspectGate] off; the game keeps its own 1.60 - 2.39 range");
                 return;

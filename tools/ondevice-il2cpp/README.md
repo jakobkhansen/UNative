@@ -1,7 +1,7 @@
 # On-device IL2CPP build
 
-Builds Silksong's `libil2cpp.so` **on the Android device itself** — no PC, no
-Unity Editor, no emulation. Verified end to end on an AYN Thor (QCS8550,
+Builds a game's `libil2cpp.so` **on the Android device itself** — no PC, no
+Unity Editor, no emulation. First verified with Silksong, end to end on an AYN Thor (QCS8550,
 8 cores, 11.5 GB RAM): the full game converts and compiles on the phone, and
 the resulting library boots inside the APK.
 
@@ -22,7 +22,7 @@ The APK splits cleanly along the copyright line:
 
 | Component | Origin | Redistributable |
 | --- | --- | --- |
-| `lib/arm64-v8a/libil2cpp.so` | compiled from Team Cherry's code | **no** |
+| `lib/arm64-v8a/libil2cpp.so` | compiled from the game developer's code | **no** |
 | `assets/bin/Data/Managed/Metadata/global-metadata.dat` (35.5 MB) | ditto | **no** |
 | `lib/arm64-v8a/libunity.so` (26 MB) | stock Unity, identical for every game | yes |
 | `libmain.so`, `libc++_shared.so`, launcher hooks | generic / ours | yes |

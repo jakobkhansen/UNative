@@ -1,8 +1,8 @@
 // GogInstaller — unpacks the game from the Linux installer GOG sells it as.
 //
-// GOG ships Silksong for Linux only as an offline installer: a shell script
+// GOG ships a game for Linux (Silksong, for one) only as an offline installer: a shell script
 // (makeself + MojoSetup) with a ZIP appended to it. The game is the ZIP's
-// data/noarch/game/ directory, and it is byte for byte the Steam Linux depot
+// installerPrefix directory (data/noarch/game/), and for Silksong it is byte for byte the Steam Linux depot
 // (1030303) minus Steam's own files (libsteam_api.so, steam_appid.txt), which
 // the port never used. So nothing downstream needs to know where the game
 // came from: it is unpacked into the app's depot directory in the same layout
@@ -47,7 +47,7 @@ import java.util.zip.CRC32
 
 object GogInstaller {
 
-    /** Hollow Knight: Silksong on GOG. */
+    /** The game on GOG (game.json's stores.gog.productId). */
     val PRODUCT_ID: String get() = Games.current.gogOrThrow.productId
 
     /** Where the game is inside the installer's ZIP. */

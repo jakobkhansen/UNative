@@ -43,7 +43,7 @@ class LauncherSettingsTests(unittest.TestCase):
                 '</ItemGroup></Project>'
             )
             (root / "Program.cs").write_text("""
-using SilksongPatches;
+using UnityNative;
 static void Check(bool value, string message) {
     if (!value) throw new Exception(message);
 }

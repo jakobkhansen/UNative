@@ -26,13 +26,14 @@ namespace ModWeaver;
 //
 // usage:
 //   ModWeaver weave --assemblies <dir> --report <file.json> --mod <dll> ...
-//   ModWeaver builtin --assemblies <dir>
+//   ModWeaver builtin --game <id> --assemblies <dir>
 //
 // <dir> is the staged assembly set il2cpp is about to be handed. Patched
 // assemblies are rewritten in place, and every plugin that survives is copied
 // in beside them.
 //
-// "builtin" is the port's own weaves rather than the user's -- see Builtin.cs.
+// "builtin" is the port's own weaves for the game <id> rather than the user's
+// -- see Builtin.cs and games/<name>/mod-weaves/.
 // It is a separate verb because it must run on every build, including the
 // overwhelmingly common one where the mods folder is empty, whereas "weave"
 // has nothing to do then.
@@ -46,7 +47,7 @@ internal static class Program
         {
             Console.Error.WriteLine(
                 "usage: ModWeaver weave --assemblies <dir> --report <file.json> --mod <dll> [--mod <dll> ...]\n" +
-                "       ModWeaver builtin --assemblies <dir>");
+                "       ModWeaver builtin --game <id> --assemblies <dir>");
             return 2;
         }
 
@@ -118,17 +119,20 @@ internal static class Program
     static int RunBuiltin(string[] args)
     {
         string? assemblies = null;
+        string? game = null;
         for (var i = 1; i < args.Length; i++)
         {
             switch (args[i])
             {
                 case "--assemblies":
+                case "--game":
                     if (i + 1 >= args.Length)
                     {
-                        Console.Error.WriteLine("--assemblies needs a value");
+                        Console.Error.WriteLine($"{args[i]} needs a value");
                         return 2;
                     }
-                    assemblies = args[++i];
+                    if (args[i] == "--game") game = args[++i];
+                    else assemblies = args[++i];
                     break;
                 default:
                     Console.Error.WriteLine($"unknown argument: {args[i]}");
@@ -136,9 +140,9 @@ internal static class Program
             }
         }
 
-        if (assemblies is null)
+        if (assemblies is null || game is null)
         {
-            Console.Error.WriteLine("--assemblies is required");
+            Console.Error.WriteLine("--game and --assemblies are both required");
             return 2;
         }
         if (!Directory.Exists(assemblies))
@@ -147,7 +151,7 @@ internal static class Program
             return 2;
         }
 
-        foreach (var note in Builtin.Apply(assemblies)) Console.WriteLine(note);
+        foreach (var note in Builtin.Apply(game, assemblies)) Console.WriteLine(note);
         return 0;
     }
 

@@ -1,4 +1,4 @@
-// UnityNativeApp — custom Application class for the Silksong APK.
+// UnityNativeApp — custom Application class for the Unity Native APK.
 //
 // Runs ONCE PER PROCESS at process startup, before any Activity is created.
 // That is the only place either of the things below can go: both have to be in

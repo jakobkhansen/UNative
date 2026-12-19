@@ -19,12 +19,12 @@ android {
     ndkVersion = "27.2.12479018"
 
     defaultConfig {
-        // Must match the Silksong APK's minSdk so AGP doesn't reject
+        // Must match the game player's minSdk so AGP doesn't reject
         // the merged manifest.
         minSdk = 26
 
         // arm64 only, matching the rest of the APK. Building the other ABIs
-        // would double the work to produce something no Silksong device runs.
+        // would double the work to produce something no device a port targets runs.
         ndk {
             abiFilters += "arm64-v8a"
         }

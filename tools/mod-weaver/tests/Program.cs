@@ -1,5 +1,6 @@
 using Mono.Cecil;
 using Mono.Cecil.Cil;
+using ModWeaver.Games.Silksong;
 using Reflection = System.Reflection;
 
 namespace ModWeaver.RegressionTests;
@@ -30,6 +31,7 @@ internal static class Program
             ("rejected assemblies unavailable to string targets", RejectedStringTarget),
             ("generic member resolution remains best-effort", GenericMembers),
             ("builtin weave survives plugin composition", BuiltinComposition),
+            ("builtin weaves belong to their game", BuiltinOtherGame),
             ("__instance on a static target is null", StaticInstance),
         };
         var failed = 0;
@@ -404,9 +406,9 @@ internal static class Program
         il.Emit(OpCodes.Ret);
     }
 
-    static void BuiltinComposition()
+    /// A staged Assembly-CSharp with Silksong's aspect clamp in it.
+    static void StageAspectClamp(Fixture fixture)
     {
-        using var fixture = new Fixture();
         var type = Fixture.Type(fixture.Game, "ForceCameraAspect");
         type.Namespace = "";
         var method = Fixture.Method(type, "AutoScaleViewportShared", fixture.Game.MainModule.TypeSystem.Single);
@@ -416,19 +418,35 @@ internal static class Program
         il.Emit(OpCodes.Add);
         il.Emit(OpCodes.Ret);
         fixture.Game.Write(Path.Combine(fixture.Staged, "Assembly-CSharp.dll"));
-        True(Builtin.Apply(fixture.Staged).Any(n => n.Contains("rewritten")), "builtin applied");
+    }
+
+    static void BuiltinComposition()
+    {
+        using var fixture = new Fixture();
+        StageAspectClamp(fixture);
+        True(Builtin.Apply("silksong", fixture.Staged).Any(n => n.Contains("rewritten")), "builtin applied");
         var plugin = fixture.Plugin("Post", new Patch());
         Accepted(fixture.Run(plugin).Single());
-        True(Builtin.Apply(fixture.Staged).Any(n => n.Contains("already woven")), "builtin remains idempotent");
+        True(Builtin.Apply("silksong", fixture.Staged).Any(n => n.Contains("already woven")), "builtin remains idempotent");
         using var run = fixture.Load();
         var aspect = run.Target.Assembly.GetType("ForceCameraAspect")!.GetMethod("AutoScaleViewportShared")!;
         Equal(1.6f + 2.3916667f, aspect.Invoke(null, null), "builtin gates default to stock constants");
-        var gate = run.Target.Assembly.GetType(Builtin.GateType)!;
-        gate.GetField(Builtin.FloorField)!.SetValue(null, 1.1f);
-        gate.GetField(Builtin.CeilingField)!.SetValue(null, 10f);
+        var gate = run.Target.Assembly.GetType(SilksongWeaves.GateType)!;
+        gate.GetField(SilksongWeaves.FloorField)!.SetValue(null, 1.1f);
+        gate.GetField(SilksongWeaves.CeilingField)!.SetValue(null, 10f);
         Equal(11.1f, aspect.Invoke(null, null), "builtin gate still works");
         run.Enable("Post");
         Equal((131, 3), run.Call(1), "plugin weave coexists with builtin");
+    }
+
+    static void BuiltinOtherGame()
+    {
+        using var fixture = new Fixture();
+        StageAspectClamp(fixture);
+        var staged = Path.Combine(fixture.Staged, "Assembly-CSharp.dll");
+        var before = File.ReadAllBytes(staged);
+        True(Builtin.Apply("another-game", fixture.Staged).Single().Contains("no built-in weaves"), "unknown game reported");
+        True(before.AsSpan().SequenceEqual(File.ReadAllBytes(staged)), "another game's assemblies untouched");
     }
 
     static void StaticInstance()

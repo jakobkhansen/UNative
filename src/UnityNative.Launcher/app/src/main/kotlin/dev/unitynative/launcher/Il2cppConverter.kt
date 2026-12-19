@@ -304,13 +304,13 @@ object Il2cppConverter {
 
         // The port's own weaves, before the user's and regardless of whether
         // there are any: these ship with the build, so the empty mods folder
-        // that skips everything below still gets them. Only for a game whose
-        // recipe has mods: the weaves are that game's (see mod-weaver's
-        // Builtin.cs), and so is the BepInEx support below.
+        // that skips everything below still gets them. They are the game's own
+        // (games/<name>/mod-weaves, keyed by its id); run only for a game whose
+        // recipe has mods, as is the BepInEx support below.
         val withMods = Recipe.MODS in Games.current.recipe
         if (assets != null && withMods) {
             send(Progress("Patching the game", -1f, "built-in weaves"))
-            Mods.weaveBuiltin(context, root, asmDir(root), assets) { line ->
+            Mods.weaveBuiltin(context, root, Games.current.id, asmDir(root), assets) { line ->
                 trySend(Progress("Patching the game", -1f, line.take(80)))
             }
         }

@@ -255,6 +255,10 @@ class SetupActivity : Activity() {
     /** The game's own files are on this device, however they got here. */
     private fun haveGameFiles(): Boolean = depotDir?.let(DepotLocation::usable) == true
 
+    /** The stores the game's game.json names; only theirs are offered. */
+    private val hasSteam: Boolean get() = Games.current.steam != null
+    private val hasGog: Boolean get() = Games.current.gog != null
+
     private fun downloadInterrupted(): Boolean =
         DepotLocation.downloadTarget(this)?.let(DepotFetcher::isInterrupted) == true
 
@@ -267,7 +271,7 @@ class SetupActivity : Activity() {
      * costs the mod, not the build. What this answers is "is it the game the
      * mods folder describes", which is the only question a rebuild request is
      * asking -- and the two have to be separate, or every mods folder edit
-     * would put the app back to a screen offering to port Silksong.
+     * would put the app back to a screen offering to port the game.
      *
      * The folder's contents only, never the switches: a toggle is applied at
      * startup by the gate the weaver wove around each patch, so it is already
@@ -296,7 +300,7 @@ class SetupActivity : Activity() {
      * Across every candidate rather than the resolved one, because a macOS
      * copy is never resolved at all -- its data directory sits a level below
      * where [PlayerImage.depotData] looks -- and "where is your copy of
-     * Silksong" is the wrong thing to say to someone whose copy is right
+     * the game" is the wrong thing to say to someone whose copy is right
      * there. See [PlayerImage.foreignBuild].
      */
     private fun wrongBuild(): Pair<File, PlayerImage.ForeignBuild>? {
@@ -556,8 +560,8 @@ class SetupActivity : Activity() {
                 status.text = message ?: "Ready to port ${Games.current.shortName}"
                 detail.text = portingDetail(
                     "First the game's Linux installer is downloaded from your GOG library " +
-                        "(about 2.5 GB) and unpacked into the app. That needs about 11 GB of free " +
-                        "space while it runs, and 8.5 GB once it is done.\n\n",
+                        "and unpacked into the app. That needs free space for both the installer " +
+                        "and the game while it runs, and for the game once it is done.\n\n",
                 )
                 primary.text = "Start porting"
                 primary.visibility = View.VISIBLE
@@ -569,7 +573,7 @@ class SetupActivity : Activity() {
                 status.text = message ?: "Ready to port ${Games.current.shortName}"
                 detail.text = portingDetail(
                     "First the game's files are unpacked from the GOG installer you chose into the " +
-                        "app, which needs about 8.5 GB of free space. The installer is not changed, " +
+                        "app, which needs free space for the whole game. The installer is not changed, " +
                         "and once porting is done the app no longer needs it.\n\n",
                 )
                 primary.text = "Start porting"
@@ -588,10 +592,10 @@ class SetupActivity : Activity() {
                 val os = PlayerImage.osLabel(PlayerImage.expectedOs())
                 status.text = "That is the ${build.label} version of ${Games.current.shortName}"
                 detail.text = "Found in\n${where.absolutePath}\n\n" +
-                    "This port is built from the $os version, depot " +
-                    "${DepotFetcher.DEPOT_ID}. Install ${Games.current.shortName} for $os in Steam, or " +
-                    "download that depot with DepotDownloader, then point this at it." +
-                    if (Games.current.gog != null) " GOG's Linux installer (.sh) works too." else ""
+                    "This port is built from the $os version" +
+                    (if (hasSteam) ", depot ${DepotFetcher.DEPOT_ID}. Install ${Games.current.shortName} for $os in Steam, or " +
+                        "download that depot with DepotDownloader, then point this at it." else ".") +
+                    if (hasGog) " GOG's Linux installer (.sh) works too." else ""
                 primary.visibility = View.GONE
                 secondary.text = "More options"
                 secondary.visibility = View.VISIBLE
@@ -624,7 +628,7 @@ class SetupActivity : Activity() {
                 detail.text = portingDetail(
                     if (copying) {
                         "First the game's files are copied from the folder you chose into the " +
-                            "app, which needs about 8 GB of free space. The folder you chose is not " +
+                            "app, which needs free space for the whole game. The folder you chose is not " +
                             "changed, and once porting is done the app no longer needs it.\n\n"
                     } else "",
                 )
@@ -640,18 +644,30 @@ class SetupActivity : Activity() {
             }
             else -> {
                 status.text = message ?: "Where is your copy of ${Games.current.shortName}?"
-                detail.text = "Sign in to Steam or GOG to download it, or supply it yourself: the " +
-                    "folder you copied the game's ${PlayerImage.osLabel(PlayerImage.expectedOs())} files into, or the Linux installer (.sh) " +
-                    "you downloaded from GOG.\n\n" +
+                // Only the stores the game's game.json names are offered.
+                val stores = listOfNotNull("Steam".takeIf { hasSteam }, "GOG".takeIf { hasGog })
+                detail.text =
+                    (if (stores.isEmpty()) "Supply it yourself: "
+                    else "Sign in to ${stores.joinToString(" or ")} to download it, or supply it yourself: ") +
+                    "the folder you copied the game's ${PlayerImage.osLabel(PlayerImage.expectedOs())} files into" +
+                    (if (hasGog) ", or the Linux installer (.sh) you downloaded from GOG" else "") + ".\n\n" +
                     "Copying the files to\n${depotDir?.absolutePath ?: "external storage"}\nworks too."
-                primary.text = if (signedIn()) "Download from Steam" else "Sign in to Steam"
+                primary.text = when {
+                    hasSteam -> if (signedIn()) "Download from Steam" else "Sign in to Steam"
+                    hasGog -> if (GogAuth.isSignedIn(this)) "Download from GOG" else "Sign in to GOG"
+                    else -> "Choose folder"
+                }
                 primary.visibility = View.VISIBLE
                 // The three ways in, side by side, rather than one of them
                 // and a list.
-                secondaryIsGog = true
-                secondary.text = if (GogAuth.isSignedIn(this)) "Download from GOG" else "Sign in to GOG"
-                secondary.visibility = View.VISIBLE
-                tertiary.visibility = View.VISIBLE
+                if (hasSteam && hasGog) {
+                    secondaryIsGog = true
+                    secondary.text = if (GogAuth.isSignedIn(this)) "Download from GOG" else "Sign in to GOG"
+                    secondary.visibility = View.VISIBLE
+                } else {
+                    secondary.visibility = View.GONE
+                }
+                tertiary.visibility = if (stores.isEmpty()) View.GONE else View.VISIBLE
             }
         }
         primary.isEnabled = true
@@ -696,7 +712,7 @@ class SetupActivity : Activity() {
         progress.visibility = if (running) View.VISIBLE else View.INVISIBLE
         stepLabel.visibility = if (running && stepNumber > 0) View.VISIBLE else View.GONE
         // The heading says what the app is doing, not what it is called: this
-        // screen is on for half an hour and "Silksong" alone reads as an idle
+        // screen is on for half an hour and the game's name alone reads as an idle
         // title screen rather than work in progress.
         header.text = if (running) "Porting ${Games.current.shortName}" else "${Games.current.name}"
         if (!running) return
@@ -753,7 +769,9 @@ class SetupActivity : Activity() {
             !readyToPort && !haveGameFiles() && !downloadInterrupted() && GogFetcher.partial(this) != null ->
                 onGogClicked()
             readyToPort || haveGameFiles() -> startPort()
-            else -> onSteamClicked()
+            hasSteam -> onSteamClicked()
+            hasGog -> onGogClicked()
+            else -> chooseFolder()
         }
     }
 
@@ -820,11 +838,13 @@ class SetupActivity : Activity() {
      * select a file and its file picker cannot select a folder.
      */
     private fun chooseSource() {
-        val gogSignedIn = GogAuth.isSignedIn(this)
+        val gogSignedIn = hasGog && GogAuth.isSignedIn(this)
         val options = listOfNotNull(
-            (if (signedIn()) "Download from Steam" else "Sign in to Steam and download") to ::onSteamClicked,
-            (if (gogSignedIn) "Download from GOG" else "Sign in to GOG and download") to ::onGogClicked,
-            "The Linux installer from GOG (.sh file)" to ::pickInstaller,
+            if (!hasSteam) null
+            else (if (signedIn()) "Download from Steam" else "Sign in to Steam and download") to ::onSteamClicked,
+            if (!hasGog) null
+            else (if (gogSignedIn) "Download from GOG" else "Sign in to GOG and download") to ::onGogClicked,
+            if (hasGog) "The Linux installer from GOG (.sh file)" to ::pickInstaller else null,
             "A folder with the game's ${PlayerImage.osLabel(PlayerImage.expectedOs())} files" to ::chooseFolder,
             if (gogSignedIn) "Sign out of GOG" to ::signOutOfGog else null,
         )
@@ -835,11 +855,11 @@ class SetupActivity : Activity() {
             .show()
     }
 
-    /** "Supply manually": the two ways of handing over files already on the device. */
+    /** "Supply manually": the ways of handing over files already on the device. */
     private fun chooseManually() {
-        val options = listOf(
+        val options = listOfNotNull(
             "A folder with the game's ${PlayerImage.osLabel(PlayerImage.expectedOs())} files" to ::chooseFolder,
-            "The Linux installer from GOG (.sh file)" to ::pickInstaller,
+            if (hasGog) "The Linux installer from GOG (.sh file)" to ::pickInstaller else null,
         )
         android.app.AlertDialog.Builder(this)
             .setTitle("Where are the game files?")
@@ -1204,7 +1224,14 @@ class SetupActivity : Activity() {
                 // The game's files went with the build, so this is now the
                 // "where is it" screen and the message has to agree with the
                 // buttons under it.
-                say("Reset. Download the game from Steam, or choose the folder or GOG installer it is in.")
+                say(
+                    when {
+                        hasSteam -> "Reset. Download the game from Steam, or choose the folder" +
+                            (if (hasGog) " or GOG installer" else "") + " it is in."
+                        hasGog -> "Reset. Download the game from GOG, or choose the folder or GOG installer it is in."
+                        else -> "Reset. Choose the folder the game is in."
+                    },
+                )
             }
             refresh()
         }

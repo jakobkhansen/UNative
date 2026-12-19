@@ -1,6 +1,6 @@
 // GogFetcher — downloads the Linux installer from the user's GOG library.
 //
-// GOG has no Linux depots for Silksong, only the offline installer, so this
+// GOG has no Linux depots for a game (Silksong, for one), only the offline installer, so this
 // fetches that one file (2.5 GB) and GogInstaller unpacks it exactly as it does
 // one the user picked. The installer is the app's own while it is here: it is
 // deleted once it has been unpacked, and by a reset that removes the game.
@@ -184,7 +184,7 @@ object GogFetcher {
         send(DepotCopy.Progress(STEP, -1f, "checking the download"))
         verify(part, checksumUrl)
 
-        val target = File(dir, safeName(name ?: "hollow_knight_silksong_${installer.version}.sh"))
+        val target = File(dir, safeName(name ?: "${Games.current.id}_${installer.version}.sh"))
         target.delete()
         if (!part.renameTo(target)) throw IOException("could not move $part into place")
         BuildInstallation.writeAtomic(File(dir, DONE), target.name)

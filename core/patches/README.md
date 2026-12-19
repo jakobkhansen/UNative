@@ -21,7 +21,7 @@ anything we ship.
 ## The contract
 
 A game's `game.json` says which modules it takes and what the assembly is
-called:
+called (Silksong's, for example):
 
 ```json
 "patches": {
@@ -61,8 +61,8 @@ carries a game's art or rules belongs to that game. A module may depend on
 | `inputsystem` | `TapLatch`: a gamepad tap or quick re-press shorter than a frame is held for one frame instead of lost; `TriggerClick`: a trigger's digital click (ZL/ZR on Switch pads, Thor "Digital" triggers, a light tap) counts as a full pull; `PadEventOrder`: an Android pad's events are applied in arrival order, so two buttons changing at once are never dropped as "stale" | 3 |
 | `dualscreen` | the second-screen framework: `DsPresentation` (the second display's camera and canvas), `DsTouch`/`DsInput` (touch and gestures), `DsLayout`, `DsShell` (tabs, slide, routing), `IDsScreen`, `DsActions`, `DsCursor`, `DsWidgets`, `DsTheme`, `DsRuleArt`, `DsTitleCard`, `DsTestCard`, `DsConfig` -- and `DsGame`, the seam a game plugs into | none: the game bootstraps it |
 
-`Settings` and `InjectionProbe` keep the `SilksongPatches` namespace they were
-written in; everything else is in the global namespace.
+`Settings` and `InjectionProbe` are in the `UnityNative` namespace; everything
+else is in the global namespace.
 
 ### What `dualscreen` needs from a game
 
@@ -97,7 +97,7 @@ fail.
 
 ```json
 { "entryPoints": [
-  { "nameSpace": "SilksongPatches", "className": "InjectionProbe", "methodName": "AfterSceneLoad", "loadTypes": 0 },
+  { "nameSpace": "UnityNative", "className": "InjectionProbe", "methodName": "AfterSceneLoad", "loadTypes": 0 },
   { "className": "PerfOverlay", "methodName": "Bootstrap", "loadTypes": 2 }
 ] }
 ```
@@ -117,7 +117,7 @@ fail.
 ## Check before you build
 
 ```sh
-pwsh tools/patches/check.ps1 -Game silksong            # or: make check
+pwsh tools/patches/check.ps1 -Game silksong            # or: make check GAME=silksong
 pwsh tools/patches/check.ps1 -Game silksong -CoreOnly  # core modules, no game assemblies
 pwsh tools/patches/check.ps1 -Game cultofthelamb       # Unity 2022.3
 ```

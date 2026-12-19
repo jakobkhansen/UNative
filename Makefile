@@ -88,7 +88,7 @@ docker-up: ## Start the persistent build container
 	$(COMPOSE) up -d devbox
 
 docker-dev: ## Rebuild the APK in the running container (incremental)
-	$(COMPOSE) exec devbox /usr/local/bin/silksong-apk apk
+	$(COMPOSE) exec devbox /usr/local/bin/unitynative-apk apk
 
 docker-down: ## Stop the persistent build container
 	$(COMPOSE) down
@@ -158,8 +158,9 @@ player: ## Fetch Unity's Android player module (instead of installing Unity)
 # patch is guarded by `#if UNITY_ANDROID`, so it compiled 2 of 31 files and
 # proved nothing about the rest, and the DLL it produced went unused once the
 # device started compiling the sources itself.
-check: ## Compile-check a game's patches against its depot (GAME=silksong)
-	@pwsh -NoProfile -File tools/patches/check.ps1 -Game $(or $(GAME),silksong)
+check: ## Compile-check a game's patches against its depot (GAME=<id>, required)
+	@test -n "$(GAME)" || { echo "usage: make check GAME=<a folder under games/>"; exit 2; }
+	@pwsh -NoProfile -File tools/patches/check.ps1 -Game $(GAME)
 
 # The same question, asked about somebody else's mod.
 #
@@ -167,9 +168,9 @@ check: ## Compile-check a game's patches against its depot (GAME=silksong)
 # shims. This compiles them against your depot and runs the real weaver over
 # the plugin, so "will this mod work" is answered in seconds rather than by a
 # twenty-minute build on the phone that fails at the end.
-mod-check: ## Check a plugin against the shims (PLUGIN=a.dll[,b.dll])
-	@test -n "$(PLUGIN)" || { echo "usage: make mod-check PLUGIN=path/to/Plugin.dll"; exit 2; }
-	@pwsh -NoProfile -File tools/bepinex-shim/check.ps1 -Plugin $(PLUGIN)
+mod-check: ## Check a plugin against the shims (PLUGIN=a.dll[,b.dll] [GAME=<id>])
+	@test -n "$(PLUGIN)" || { echo "usage: make mod-check PLUGIN=path/to/Plugin.dll [GAME=<id>]"; exit 2; }
+	@pwsh -NoProfile -File tools/bepinex-shim/check.ps1 -Plugin $(PLUGIN)$(if $(GAME), -Game $(GAME))
 
 clean: ## Remove build outputs
 	rm -rf "$(BUILD_ROOT)" "$(APK_DIR)" src/UnityNative.Launcher/app/build src/UnityNative.Launcher/app/.cxx tools/bundle-surgery/bin tools/bundle-surgery/obj tools/mod-weaver/bin tools/mod-weaver/obj

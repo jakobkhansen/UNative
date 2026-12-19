@@ -20,7 +20,7 @@
             <solid android:color="@android:color/transparent" />
             <stroke
                 android:width="4dp"
-                android:color="@color/hornet_red" />
+                android:color="@color/accent" />
             <corners android:radius="4dp" />
         </shape>
     </item>

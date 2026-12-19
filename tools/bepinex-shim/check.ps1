@@ -19,11 +19,17 @@
 # Usage:
 #   pwsh tools/bepinex-shim/check.ps1 -Plugin path\to\Plugin.dll [-Plugin ...]
 #   pwsh tools/bepinex-shim/check.ps1            # just compile the shims
+#
+# Mods are a recipe step ("mods" in a game.json's recipe), so the game is one
+# whose recipe has it: -Game names it, and without -Game the only such game is
+# used. Its depot is found the way tools/patches/check.ps1 finds it.
 [CmdletBinding()]
 param(
     # Plugin DLLs to check. A mod split across several assemblies wants all of
     # them, the same way the mods folder would hold all of them.
     [string[]]$Plugin = @(),
+    # The game, as its directory under games/. Its recipe must have "mods".
+    [string]$Game,
     # Where the game's own assemblies live. Any depot copy will do.
     [string]$Depot,
     # Unity's Android player assemblies, as fetched by `make player`.
@@ -35,37 +41,54 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $src  = Join-Path $PSScriptRoot 'src'
+. (Join-Path $repo 'tools\patches\common.ps1')
 
 # ── the inputs ──────────────────────────────────────────────────────────────
 
+function Get-RecipeSteps($spec) {
+    if ($spec.recipe -is [string] -or -not $spec.recipe) {
+        return @((Get-Content (Join-Path $repo 'core\recipes\standard.json') -Raw | ConvertFrom-Json).steps)
+    }
+    @($spec.recipe)
+}
+
+if (-not $Game) {
+    $modded = @(Get-ChildItem (Join-Path $repo 'games') -Directory |
+                Where-Object { Test-Path (Join-Path $_.FullName 'game.json') } |
+                Where-Object { (Get-RecipeSteps (Get-GameSpec $repo $_.Name)) -contains 'mods' } |
+                ForEach-Object { $_.Name })
+    if ($modded.Count -ne 1) {
+        Write-Error "Pass -Game: the games with mods in their recipe are: $(if ($modded) { $modded -join ', ' } else { 'none' })."
+    }
+    $Game = $modded[0]
+}
+$spec = Get-GameSpec $repo $Game
+if ((Get-RecipeSteps $spec) -notcontains 'mods') {
+    Write-Error "$Game's recipe has no mods step, so its builds never weave plugins."
+}
+
 if (-not $Depot) {
-    $roots = @()
-    if ($env:UNITYNATIVE_DEPOT) { $roots += $env:UNITYNATIVE_DEPOT }
-    $roots += (Join-Path (Split-Path -Parent $repo) 'silksong-install')
+    $roots = @(Get-DepotRoots $repo $spec)
+    $data = Find-DepotData $roots $spec
 
-    $managed = $roots |
-               Where-Object { Test-Path $_ } |
-               ForEach-Object { Get-ChildItem $_ -Recurse -Directory -Filter 'Managed' -ErrorAction SilentlyContinue } |
-               Where-Object { Test-Path (Join-Path $_.FullName 'Assembly-CSharp.dll') } |
-               Select-Object -First 1
-
-    if (-not $managed) {
+    if (-not $data) {
         Write-Error @"
 No depot found. Looked in:
 $($roots | ForEach-Object { "  $_" } | Out-String)
 Pass -Depot <path to ..._Data\Managed>, or set UNITYNATIVE_DEPOT.
 "@
     }
-    $Depot = $managed.FullName
+    $Depot = Join-Path $data 'Managed'
 }
 if (-not (Test-Path (Join-Path $Player 'UnityEngine.CoreModule.dll'))) {
     Write-Error "No Android player assemblies at $Player. Run 'make player'."
 }
 
+Write-Host "[shim] game:   $Game"
 Write-Host "[shim] depot:  $Depot"
 Write-Host "[shim] player: $Player"
 
-$work = Join-Path $env:TEMP 'silksong-shim-check'
+$work = Join-Path $env:TEMP "unitynative-shim-check-$Game"
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 
 function Invoke-Dotnet {
@@ -104,7 +127,7 @@ $engine = @(
     if (Test-Path $p) { "    <Reference Include=`"$_`"><HintPath>$p</HintPath><Private>false</Private></Reference>" }
 }
 
-$game = @(
+$gameRefs = @(
     'Assembly-CSharp','Assembly-CSharp-firstpass','UnityEngine.UI','Unity.InputSystem'
 ) | ForEach-Object {
     $p = Join-Path $Depot "$_.dll"
@@ -139,7 +162,7 @@ $($sources -join "`n")
   </ItemGroup>
   <ItemGroup>
 $($engine -join "`n")
-$($game -join "`n")
+$($gameRefs -join "`n")
   </ItemGroup>
 </Project>
 "@ | Set-Content $proj

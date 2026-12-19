@@ -38,6 +38,8 @@ object GogAuth {
 
     private const val TOKEN_URL = "https://auth.gog.com/token"
 
+    // Named when the app ported Silksong only; kept, as for TokenStore's,
+    // because renaming them would sign everyone out on update.
     private const val PREFS = "silksong_launcher_gog_v1"
     private const val KEY_ALIAS = "silksong_launcher_gog_v1"
     private const val SLOT = "auth"
@@ -139,16 +141,24 @@ object GogAuth {
     private const val GAME_CLIENT_SLOT = "game-client"
     private fun gameSlot(clientId: String) = "game:$clientId"
 
-    /** The game's client id and secret, once GogCloudStore has found them. */
-    fun gameClient(context: Context): Pair<String, String>? {
+    /**
+     * The client id and secret of the game GOG sells as [productId], once
+     * GogCloudStore has found them. One game's at a time: another game's, or
+     * one kept before they were recorded per product, is found again.
+     */
+    fun gameClient(context: Context, productId: String): Pair<String, String>? {
         val json = store(context).readString(GAME_CLIENT_SLOT)?.let { runCatching { JSONObject(it) }.getOrNull() }
+            ?.takeIf { it.optString("productId") == productId }
         val id = json?.optString("clientId").orEmpty()
         val secret = json?.optString("clientSecret").orEmpty()
         return if (id.isNotEmpty() && secret.isNotEmpty()) id to secret else null
     }
 
-    fun keepGameClient(context: Context, clientId: String, clientSecret: String) {
-        store(context).writeString(GAME_CLIENT_SLOT, JSONObject().put("clientId", clientId).put("clientSecret", clientSecret).toString())
+    fun keepGameClient(context: Context, productId: String, clientId: String, clientSecret: String) {
+        store(context).writeString(
+            GAME_CLIENT_SLOT,
+            JSONObject().put("productId", productId).put("clientId", clientId).put("clientSecret", clientSecret).toString(),
+        )
     }
 
     /**

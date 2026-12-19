@@ -12,7 +12,7 @@
 //         /sdcard/Android/data/com.jakobkhansen.unitynative/files/dualscreen_v2'
 //
 // Nothing here is a shipping setting. Real settings come from the launcher
-// through SilksongPatches.Settings; this is for turning a knob on a device that
+// through UnityNative.Settings; this is for turning a knob on a device that
 // is behaving oddly, without a build.
 
 #if UNITY_ANDROID && !UNITY_EDITOR

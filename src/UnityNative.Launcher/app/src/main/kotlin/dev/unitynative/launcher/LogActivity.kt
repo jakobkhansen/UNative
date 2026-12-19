@@ -285,7 +285,7 @@ class LogActivity : Activity() {
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "text/plain"
-            putExtra(Intent.EXTRA_TITLE, "silksong-log-$stamp.txt")
+            putExtra(Intent.EXTRA_TITLE, "unitynative-log-$stamp.txt")
         }
         try {
             startActivityForResult(intent, REQ_SAVE)

@@ -35,7 +35,7 @@ public class FrameDeadlineHint : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Bootstrap()
     {
-        if (!SilksongPatches.Settings.GetBool("direct_present", true)) return;
+        if (!UnityNative.Settings.GetBool("direct_present", true)) return;
         var go = new GameObject("FrameDeadlineHint");
         DontDestroyOnLoad(go);
         go.AddComponent<FrameDeadlineHint>();

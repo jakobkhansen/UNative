@@ -8,8 +8,8 @@
 -->
 <resources>
     <!-- The accent, and the only place it appears. -->
-    <color name="hornet_red">#7D3341</color>
-    <color name="hornet_red_dim">#5A252F</color>
+    <color name="accent">#7D3341</color>
+    <color name="accent_dim">#5A252F</color>
 
     <!-- Surfaces. -->
     <color name="surface">#0D0A0B</color>

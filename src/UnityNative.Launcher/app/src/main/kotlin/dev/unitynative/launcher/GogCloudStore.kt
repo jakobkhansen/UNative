@@ -4,7 +4,7 @@
 // up here and the other way round. GOG's remote config for the game
 // (remote-config.gog.com/components/galaxy_client/clients/<clientId>) names
 // the location the saves are in -- the save profile's "gog.location" (see
-// SaveProfile). For Silksong it is "saves", which is
+// SaveProfile). For Silksong, for example, it is "saves", which is
 //   Windows:  <LocalLow>/Team Cherry/Hollow Knight Silksong/default
 //   macOS:    <Application Support>/unity.Team-Cherry.Silksong/default
 // -- the same "default" folder the Android game uses (its profile's "dir"), so
@@ -163,7 +163,7 @@ class GogCloudStore private constructor(
         baseUrl().apply { path.split('/').filter { it.isNotEmpty() }.forEach { addPathSegment(it) } }.build()
 
     companion object {
-        /** The cloud location GOG's remote config names for Silksong, and the default. */
+        /** The default cloud location (the one GOG's remote config names for Silksong, for one). */
         const val LOCATION = "saves"
 
         /**
@@ -185,21 +185,22 @@ class GogCloudStore private constructor(
         }
 
         /**
-         * Silksong's own GOG client id and secret, from its Windows build
+         * The game's own GOG client id and secret, from its Windows build
          * manifest -- public, but fetched rather than written down, because
          * they are GOG's to change. Kept with the sign-in once found, and
          * dropped with it.
          */
         private fun gameClient(context: Context): Pair<String, String> {
-            GogAuth.gameClient(context)?.let { return it }
-            val builds = getJson("https://content-system.gog.com/products/${GogInstaller.PRODUCT_ID}/os/windows/builds?generation=2")
+            val product = GogInstaller.PRODUCT_ID
+            GogAuth.gameClient(context, product)?.let { return it }
+            val builds = getJson("https://content-system.gog.com/products/$product/os/windows/builds?generation=2")
             val link = builds.optJSONArray("items")?.optJSONObject(0)?.optString("link").orEmpty()
             if (link.isEmpty() || !GogApi.isTrustedGogUrl(link)) throw IOException("GOG lists no Windows build for ${Games.current.shortName}")
             val manifest = JSONObject(String(inflateIfCompressed(getBytes(link)), Charsets.UTF_8))
             val id = manifest.optString("clientId")
             val secret = manifest.optString("clientSecret")
             if (id.isEmpty() || secret.isEmpty()) throw IOException("${Games.current.shortName}'s GOG build names no cloud client")
-            GogAuth.keepGameClient(context, id, secret)
+            GogAuth.keepGameClient(context, product, id, secret)
             return id to secret
         }
 
