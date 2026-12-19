@@ -17,6 +17,11 @@
     -->
     <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
 
+    <!-- A port runs as a foreground service with a partial wake lock (BuildService). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!--
       Library AAR manifest. AGP merges this into the host (game)
       manifest when Unity packages the APK. By declaring HomeActivity
@@ -143,6 +148,11 @@
             android:name="dev.unitynative.launcher.MonoServiceAlt"
             android:exported="false"
             android:process=":builder2" />
+        <!-- Where a port runs, under a notification. See BuildService. -->
+        <service
+            android:name="dev.unitynative.launcher.BuildService"
+            android:exported="false"
+            android:process=":porter" />
     </application>
 
 </manifest>

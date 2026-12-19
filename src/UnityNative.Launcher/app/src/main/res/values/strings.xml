@@ -35,6 +35,7 @@
     <string name="status_not_ported">Not ported</string>
     <string name="status_incomplete">Port not finished</string>
     <string name="status_porting">Porting…</string>
+    <string name="status_porting_progress">Porting… %1$s</string>
     <string name="status_update_needed">Update needed</string>
 
     <string name="busy_pull">Downloading cloud saves…</string>
@@ -47,8 +48,18 @@
     <string name="game_port">Port game</string>
     <string name="game_resume_port">Resume porting</string>
     <string name="game_rebuild">Rebuild</string>
-    <string name="game_porting">View porting progress</string>
+    <string name="game_retry">Retry</string>
     <string name="game_checking">Checking…</string>
+    <string name="build_step">STEP %1$d OF %2$d</string>
+    <string name="build_starting">Starting…</string>
+    <string name="build_cancel">Cancel</string>
+    <string name="build_cancelling">Cancelling…</string>
+    <string name="build_background">Runs in the background, so you can leave the app. A notification shows how far it has got.</string>
+    <string name="build_failed">Porting failed</string>
+    <string name="build_interrupted">Porting stopped before it finished</string>
+    <string name="build_interrupted_message">The app was closed, or the device needed the memory. Retrying carries on from where it stopped.</string>
+    <string name="build_retry_note">Retrying carries on from where it stopped.</string>
+    <string name="build_other">%1$s is being built. Porting this game waits until it has finished.</string>
     <string name="game_cloud">Cloud saves</string>
     <string name="game_cloud_download">Download now</string>
     <string name="game_cloud_upload">Upload now</string>

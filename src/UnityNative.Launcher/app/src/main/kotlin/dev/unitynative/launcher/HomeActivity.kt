@@ -4,7 +4,9 @@
 // the covers, and the focused one is lifted, titled and painted behind the
 // whole screen. A plays it straight away -- through GameLauncher, the same path
 // as the game page's Play -- or, for a game that is not ported yet, opens its
-// page, where porting starts. Y opens the focused game's page, X opens
+// page, where porting starts -- and so does A on a game being ported in the
+// background, whose card carries a spinner and whose title line says how far
+// the build has got (BuildStatus). Y opens the focused game's page, X opens
 // Settings (its glyph sits on the cog, top right), and B leaves. Touch works too: a tap on a cover opens its page.
 //
 // Search and the filter sit top right, with Settings. Search narrows the row by
@@ -109,9 +111,22 @@ class HomeActivity : PadActivity() {
      */
     private var states by mutableStateOf<Map<String, GameState>>(emptyMap())
 
+    /** The background build, if one is running; for the badge and the title line. */
+    private lateinit var builds: BuildStatusWatcher
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         launcher = GameLauncher(this)
+        // Created at startup, because that is when Android 13 asks an app
+        // below targetSdk 33 whether it may post notifications: the first
+        // activity start after its first channel. A build's notification is
+        // the only one this app posts.
+        BuildService.ensureChannel(this)
+        // A build starting or ending changes a game's state; its progress
+        // alone does not, and is read straight from the watcher.
+        builds = BuildStatusWatcher(this) { old, new ->
+            if (old?.state != new?.state || old?.gameId != new?.gameId) refreshStates()
+        }
         setContent { UnityNativeTheme { HomeScreen() } }
     }
 
@@ -457,9 +472,19 @@ class HomeActivity : PadActivity() {
                         overflow = TextOverflow.Ellipsis,
                     )
                     val state = stateOf(g)
+                    // "Porting… 42%" while the build has a fraction to give.
+                    val progress = builds.running?.takeIf { it.gameId == g.id }?.percent.orEmpty()
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (state != null) {
-                            Text(statusLabel(state), style = MaterialTheme.typography.bodyLarge, color = statusColor(state))
+                            Text(
+                                if (state == GameState.PORTING && progress.isNotEmpty()) {
+                                    stringResource(R.string.status_porting_progress, progress)
+                                } else {
+                                    statusLabel(state)
+                                },
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = statusColor(state),
+                            )
                         }
                         if (g.developer.isNotEmpty()) {
                             Text((if (state != null) "  ·  " else "") + g.developer, style = MaterialTheme.typography.bodyLarge, color = Palette.Muted)
@@ -493,6 +518,7 @@ class HomeActivity : PadActivity() {
         val a = when {
             !cardFocused || game == null -> R.string.hint_select
             stateOf(game).let { it == null || it == GameState.READY } -> R.string.home_hint_play
+            stateOf(game) == GameState.PORTING -> R.string.home_hint_game_page
             stateOf(game) == GameState.UPDATE_NEEDED -> R.string.home_hint_update
             else -> R.string.home_hint_port
         }

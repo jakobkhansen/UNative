@@ -98,6 +98,11 @@ building. To make it build the game again:
 make game-reset   # drop the built engine and player image, then press the button
 ```
 
+The build runs in the background, in the app's `:porter` process
+(`BuildService`, under a notification), so the app can be left while it works.
+Where it has got to is in `files/build-status.json`; the steps it runs are
+`PortJob`, and `launcher.log` has a `recipe: <step>` line for each.
+
 Nothing else is thrown away, so this is minutes rather than the full run — the
 toolchain and the depot stay.
 

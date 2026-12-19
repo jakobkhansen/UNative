@@ -19,7 +19,10 @@ app/src/main/
 │   ├── PlayShortcutActivity.kt # where a home-screen shortcut lands
 │   ├── GameLauncher.kt         # starting a game: checks, cloud pull/push, DLC, the game's process
 │   ├── LauncherUi.kt           # theme and the gamepad-first controls the screens share
-│   ├── SetupActivity.kt        # porting flow: one question, one button, one bar
+│   ├── SetupActivity.kt        # porting flow: where are the game's files, then one button
+│   ├── BuildService.kt         # runs a port in the background (":porter"), under a notification
+│   ├── PortJob.kt              # the port itself: the game's recipe, step by step
+│   ├── BuildStatus.kt          # files/build-status.json: how far the build has got, for the screens
 │   ├── LoginActivity.kt        # Steam sign-in, incl. QR
 │   ├── UnityFetcher.kt         # Unity's editor pieces and Android module
 │   ├── UnityDex.kt             # dexes Unity's player classes on the device

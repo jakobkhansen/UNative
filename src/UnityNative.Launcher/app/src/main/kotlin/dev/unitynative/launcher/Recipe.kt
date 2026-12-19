@@ -1,7 +1,7 @@
 // The build steps a game's recipe can name.
 //
 // A game's game.json lists the steps its port runs, in order (or says
-// "standard", for core/recipes/standard.json). SetupActivity runs them; this is
+// "standard", for core/recipes/standard.json). PortJob runs them; this is
 // the list of what exists, kept in one place so the recipe is checked before
 // a port starts rather than half an hour into it. build.gradle.kts carries the
 // same list (knownSteps) to check game.json files on the PC.

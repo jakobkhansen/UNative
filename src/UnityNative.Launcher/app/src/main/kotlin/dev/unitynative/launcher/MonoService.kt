@@ -116,9 +116,9 @@ open class MonoService : Service() {
      * The launcher asks for this when a run is cancelled. It used to be
      * killBackgroundProcesses, which is package-wide and takes every process
      * of this app that is not in the foreground -- :launcher among them, which
-     * is where the build is being run from, and which is in the background
-     * precisely in the case worth surviving. This reaches the one process that
-     * should go and nothing else.
+     * was where the build was run from at the time, and which was in the
+     * background precisely in the case worth surviving. This reaches the one
+     * process that should go and nothing else.
      *
      * Immediate, with none of the care a provider needed: Messenger.send is
      * one way, so the sender is not blocked on a reply that dying would eat.

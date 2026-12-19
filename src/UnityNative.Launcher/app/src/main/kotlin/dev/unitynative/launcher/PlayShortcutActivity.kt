@@ -4,7 +4,9 @@
 // Play on its page would: cloud pull first if that is on, the build checks, and
 // the game on top of this screen. Back from the game it pushes the saves (if
 // that is on) and gets out of the way. A game that is not ready to play opens
-// its page instead, and so does a launch that stops at one of its questions.
+// its page instead -- one being ported in the background among them, which
+// GameStatus.quick reports as PORTING -- and so does a launch that stops at
+// one of its questions.
 
 package dev.unitynative.launcher
 

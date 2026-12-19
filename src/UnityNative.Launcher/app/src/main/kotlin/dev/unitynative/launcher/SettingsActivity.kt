@@ -82,6 +82,9 @@ class SettingsActivity : PadActivity() {
     private var cacheSize by mutableStateOf<Long?>(null)
     private var clearingCache by mutableStateOf(false)
 
+    /** Clearing the cache is not offered under a running build: it deletes the tools the build is using. */
+    private lateinit var builds: BuildStatusWatcher
+
     private val steamLogin = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val data = result.data
         val name = data?.getStringExtra(LoginActivity.EXTRA_ACCOUNT)
@@ -117,6 +120,7 @@ class SettingsActivity : PadActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         settings = SettingsStore(this)
+        builds = BuildStatusWatcher(this)
         setContent { UnityNativeTheme { Screen() } }
     }
 
@@ -314,7 +318,7 @@ class SettingsActivity : PadActivity() {
                 SettingRow(
                     stringResource(R.string.gs_cache),
                     subtitle = stringResource(R.string.gs_cache_subtitle),
-                    enabled = !clearingCache && PortState.running == null && (cacheSize ?: 0L) > 0L,
+                    enabled = !clearingCache && builds.running == null && (cacheSize ?: 0L) > 0L,
                     onClick = ::confirmClearCache,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

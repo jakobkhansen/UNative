@@ -2,10 +2,17 @@
 //
 // The hero art fills the screen behind the game's logo and one big button,
 // which is whatever the game needs next: Play when it is built and its files
-// are here, otherwise Port / Resume porting / Rebuild, which hand over to the
-// porting screen (SetupActivity) and its progress. Under it, the game's cloud
-// saves; beside it, the game's own settings (only those its game.json
-// "features" lists), its mods, a home-screen shortcut, the logs and Uninstall.
+// are here, otherwise Port / Resume porting / Rebuild. Porting a game for the
+// first time opens the porting screen (SetupActivity), which asks where the
+// game's files are; resuming or rebuilding one whose files are known starts
+// the build straight away. Either way the build runs in the background
+// (BuildService), and while it does the button gives way to its progress --
+// step, bar, what it is doing -- and a Cancel. When it ends the page turns to
+// Play by itself, or says why it failed and offers to retry.
+//
+// Under it, the game's cloud saves; beside it, the game's own settings (only
+// those its game.json "features" lists), its mods, a home-screen shortcut, the
+// logs and Uninstall.
 //
 // "Play" is GameLauncher, the same path Home's A and a shortcut take.
 
@@ -39,6 +46,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -72,11 +80,17 @@ class GamePageActivity : PadActivity() {
     private lateinit var launcher: GameLauncher
 
     /** What the big button does; null while it is being worked out. */
-    private enum class Primary { PLAY, PORT, RESUME, REBUILD, PORTING }
+    private enum class Primary { PLAY, PORT, RESUME, REBUILD }
 
     private var primary by mutableStateOf<Primary?>(null)
     private var hasBuild by mutableStateOf(false)
     private var refreshTick by mutableIntStateOf(0)
+
+    /** The background build, of this game or another. See BuildStatus. */
+    private lateinit var builds: BuildStatusWatcher
+
+    /** Cancel was pressed and the build has not stopped yet. */
+    private var cancelling by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -89,6 +103,13 @@ class GamePageActivity : PadActivity() {
         game = found
         Games.select(this, game.id)
         launcher = GameLauncher(this)
+        // A build of this game starting, finishing or failing changes the
+        // big button, so the full check is made again.
+        builds = BuildStatusWatcher(this) { old, new ->
+            if (new?.running != true) cancelling = false
+            val ours = old?.gameId == game.id || new?.gameId == game.id
+            if (ours && (old?.state != new?.state || old?.gameId != new?.gameId)) refresh()
+        }
         setContent { UnityNativeTheme { Page() } }
     }
 
@@ -120,7 +141,6 @@ class GamePageActivity : PadActivity() {
             }
             hasBuild = built
             primary = when {
-                quick == GameState.PORTING -> Primary.PORTING
                 playable -> Primary.PLAY
                 quick == GameState.READY -> Primary.REBUILD
                 quick == GameState.INCOMPLETE -> Primary.RESUME
@@ -133,12 +153,43 @@ class GamePageActivity : PadActivity() {
         Games.select(this, game.id)
         when (primary) {
             Primary.PLAY -> launcher.play()
-            Primary.PORTING -> startActivity(
-                Intent(this, SetupActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
-            )
-            Primary.PORT, Primary.RESUME, Primary.REBUILD -> startActivity(Intent(this, SetupActivity::class.java))
+            // The first port is worth the screen that explains it.
+            Primary.PORT -> if (failure() != null) startBuild() else openSetup()
+            Primary.RESUME, Primary.REBUILD -> startBuild()
             null -> Unit
         }
+    }
+
+    private fun openSetup() {
+        startActivity(Intent(this, SetupActivity::class.java))
+    }
+
+    /**
+     * Resume, Rebuild and Retry: straight into the background when the
+     * game's files are known and nothing needs asking, through the porting
+     * screen when they are not.
+     */
+    private fun startBuild() {
+        val started = BuildService.startWithoutAsking(this, game) { why ->
+            AlertDialog.Builder(this)
+                .setMessage(why)
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+        }
+        if (started) builds.poke() else openSetup()
+    }
+
+    private fun cancelBuild() {
+        cancelling = true
+        BuildService.cancel(this)
+    }
+
+    /** This game's build, while it runs. */
+    private fun building(): BuildStatus.Status? = builds.running?.takeIf { it.gameId == game.id }
+
+    /** How this game's last build ended, when that was badly and it is still not playable. */
+    private fun failure(): BuildStatus.Status? = builds.status?.takeIf {
+        it.gameId == game.id && (it.state == BuildStatus.State.FAILED || it.state == BuildStatus.State.INTERRUPTED)
     }
 
     // ── Uninstall ──────────────────────────────────────────────────────
@@ -222,8 +273,9 @@ class GamePageActivity : PadActivity() {
     private fun LeftColumn(modifier: Modifier) {
         val playRequester = remember { FocusRequester() }
         val p = primary
-        LaunchedEffect(p != null) {
-            if (p != null) {
+        val building = building()
+        LaunchedEffect(p, building != null) {
+            if (p != null || building != null) {
                 withFrameNanos { }
                 runCatching { playRequester.requestFocus() }
             }
@@ -236,32 +288,130 @@ class GamePageActivity : PadActivity() {
             if (game.developer.isNotEmpty()) {
                 Text(stringResource(R.string.game_by, game.developer), style = MaterialTheme.typography.bodyLarge, color = Palette.Muted)
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                ActionButton(
-                    text = stringResource(
-                        when (p) {
-                            Primary.PLAY -> R.string.game_play
-                            Primary.PORT -> R.string.game_port
-                            Primary.RESUME -> R.string.game_resume_port
-                            Primary.REBUILD -> R.string.game_rebuild
-                            Primary.PORTING -> R.string.game_porting
-                            null -> R.string.game_checking
-                        },
-                    ),
-                    icon = if (p == Primary.PLAY) Icons.Filled.PlayArrow else Icons.Filled.Build,
-                    onClick = ::onPrimary,
-                    style = ButtonStyle.PRIMARY,
-                    large = true,
-                    enabled = p != null,
-                    focusRequester = playRequester,
-                    modifier = Modifier.weight(1f),
-                )
-                if (launcher.busy != null) {
-                    Spacer(Modifier.width(16.dp))
-                    CircularProgressIndicator(Modifier.size(26.dp), color = Palette.Text, strokeWidth = 3.dp)
+            if (building != null) {
+                BuildCard(building, playRequester)
+            } else {
+                val failed = failure()?.takeIf { p != null && p != Primary.PLAY }
+                if (failed != null) FailureCard(failed)
+                // Another game's build: one at a time, so this one's port waits.
+                val other = builds.running?.takeIf { it.gameId != game.id }
+                val blocked = other != null && p != Primary.PLAY
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    ActionButton(
+                        text = stringResource(
+                            when {
+                                p == null -> R.string.game_checking
+                                p == Primary.PLAY -> R.string.game_play
+                                failed != null -> R.string.game_retry
+                                p == Primary.PORT -> R.string.game_port
+                                p == Primary.RESUME -> R.string.game_resume_port
+                                else -> R.string.game_rebuild
+                            },
+                        ),
+                        icon = if (p == Primary.PLAY) Icons.Filled.PlayArrow else Icons.Filled.Build,
+                        onClick = ::onPrimary,
+                        style = ButtonStyle.PRIMARY,
+                        large = true,
+                        enabled = p != null && !blocked,
+                        focusRequester = playRequester,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (launcher.busy != null) {
+                        Spacer(Modifier.width(16.dp))
+                        CircularProgressIndicator(Modifier.size(26.dp), color = Palette.Text, strokeWidth = 3.dp)
+                    }
+                }
+                if (blocked) {
+                    Text(
+                        stringResource(R.string.build_other, Games.get(other!!.gameId)?.name ?: other.gameId),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Palette.Warn,
+                    )
                 }
             }
             CloudCard()
+        }
+    }
+
+    /** The build of this game, in place of the big button while it runs. */
+    @Composable
+    private fun BuildCard(s: BuildStatus.Status, cancelRequester: FocusRequester) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(Palette.Surface.copy(alpha = 0.85f))
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            // Cancel up here, beside the step, rather than under the text:
+            // the card is tall, and on a landscape screen its foot is below
+            // the fold.
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (s.step > 0 && s.count > 0) stringResource(R.string.build_step, s.step, s.count) else "",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Palette.AccentBright,
+                    modifier = Modifier.weight(1f),
+                )
+                ActionButton(
+                    text = stringResource(if (cancelling) R.string.build_cancelling else R.string.build_cancel),
+                    onClick = ::cancelBuild,
+                    style = ButtonStyle.DANGER,
+                    enabled = !cancelling,
+                    focusRequester = cancelRequester,
+                )
+            }
+            Text(
+                s.headline.ifEmpty { stringResource(R.string.build_starting) },
+                style = MaterialTheme.typography.titleLarge,
+                color = Palette.Text,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (s.fraction >= 0f) {
+                LinearProgressIndicator(
+                    progress = { s.fraction.coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = Palette.AccentBright,
+                    trackColor = Palette.SurfaceHigh,
+                )
+            } else {
+                LinearProgressIndicator(Modifier.fillMaxWidth(), color = Palette.AccentBright, trackColor = Palette.SurfaceHigh)
+            }
+            val line = s.detailLine
+            if (line.isNotEmpty()) {
+                Text(line, style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Text(stringResource(R.string.build_background), style = MaterialTheme.typography.bodyMedium, color = Palette.Dim)
+        }
+    }
+
+    /** How the last build ended, above the Retry it leads to. */
+    @Composable
+    private fun FailureCard(s: BuildStatus.Status) {
+        val interrupted = s.state == BuildStatus.State.INTERRUPTED
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(Palette.Surface.copy(alpha = 0.85f))
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                stringResource(if (interrupted) R.string.build_interrupted else R.string.build_failed),
+                style = MaterialTheme.typography.titleMedium,
+                color = Palette.Bad,
+            )
+            Text(
+                if (interrupted) stringResource(R.string.build_interrupted_message)
+                else s.message + "\n" + stringResource(R.string.build_retry_note),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Palette.Muted,
+                maxLines = 6,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 
@@ -351,7 +501,7 @@ class GamePageActivity : PadActivity() {
             SettingRow(
                 stringResource(R.string.game_uninstall),
                 subtitle = stringResource(R.string.game_uninstall_subtitle),
-                enabled = hasBuild && primary != Primary.PORTING && launcher.busy == null,
+                enabled = hasBuild && building() == null && launcher.busy == null,
                 onClick = ::confirmUninstall,
             )
         }

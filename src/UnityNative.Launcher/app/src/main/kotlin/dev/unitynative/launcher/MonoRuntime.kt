@@ -425,9 +425,9 @@ object MonoRuntime {
             // Down the binding rather than through killBackgroundProcesses,
             // which is what this used to be. That is package-wide and takes
             // every process of this app that is not in the foreground --
-            // :launcher among them, which is where the build is being run
-            // from, and which is in the background in exactly the case worth
-            // surviving.
+            // :launcher among them, which is where the build was run from
+            // when this was written, and which was in the background in
+            // exactly the case worth surviving.
             runCatching { if (ended) binding?.close() else binding?.quit() }
             out.delete()
             // Read before this, so deleting here rather than after the read
@@ -494,10 +494,10 @@ object MonoRuntime {
      * process, the cheapest thing on the device to reclaim, and this one
      * spends half an hour holding several gigabytes. A bound service's process
      * is raised towards the processes bound to it, so an open binding from the
-     * foreground :launcher is the difference between il2cpp being the first
-     * thing killed under pressure and it being roughly as safe as the screen
-     * the user is watching. See issue #6, where a conversion was taken at
-     * 583s.
+     * porter -- a foreground service, see BuildService -- is the difference
+     * between il2cpp being the first thing killed under pressure and it being
+     * roughly as safe as the build that started it. See issue #6, where a
+     * conversion was taken at 583s.
      */
     private suspend fun startRun(context: Context, request: Bundle): Binding {
         val since = System.currentTimeMillis()
@@ -636,16 +636,15 @@ object MonoRuntime {
                     // group, which is a change to how every device runs a
                     // build and is not what was wrong with this one.
                     //
-                    // ABOVE_CLIENT says the builder matters more than the app
-                    // that asked for it, which is simply true: :launcher is a
-                    // progress bar and can be rebuilt from nothing, while the
-                    // builder is holding an hour of work that has to start
-                    // again if it goes. Without it the activity manager floors
-                    // the builder at the visible bucket even while the
-                    // launcher is in the foreground, so on a device short of
-                    // memory the process carrying the whole build is offered
-                    // to the low memory killer several levels before the one
-                    // drawing the screen. It changes only that ordering; the
+                    // ABOVE_CLIENT says the builder matters more than the
+                    // process that asked for it, which is simply true: the
+                    // porter is a loop reporting progress and can resume from
+                    // nothing, while the builder is holding an hour of work
+                    // that has to start again if it goes. Without it the
+                    // activity manager floors the builder below its client,
+                    // so on a device short of memory the process carrying the
+                    // whole build is offered to the low memory killer before
+                    // the one that merely started it. It changes only that ordering; the
                     // scheduling group is BIND_IMPORTANT's doing, not this.
                     Context.BIND_AUTO_CREATE or Context.BIND_ABOVE_CLIENT,
                 )
@@ -710,11 +709,13 @@ object MonoRuntime {
      *
      * [killBuilder] is the only lever, and it is a blunt one --
      * killBackgroundProcesses is package-wide and takes every process of this
-     * app that is not in the foreground, including :launcher, which is where
-     * the build is being run from. So it is used only while :launcher is in
-     * the foreground and therefore out of its reach. Otherwise the straggler
-     * is left alone and the run is attempted anyway: it will fail, but a
-     * failed run is recoverable and a killed launcher is not.
+     * app that is not in the foreground, which must never include the process
+     * running the build. That is the porter, a foreground service and out of
+     * its reach (see BuildService); when it was :launcher, this was used only
+     * while the user was looking at it. Whenever this process cannot be sure
+     * it is out of reach, the straggler is left alone and the run is
+     * attempted anyway: it will fail, but a failed run is recoverable and a
+     * killed build is not.
      *
      * A device that will not say which of its own processes exist gets none of
      * this -- [builderRunning] answering nothing is treated as "not there", so
@@ -736,10 +737,10 @@ object MonoRuntime {
         if (targetGone && strays.isEmpty()) return
 
         val up = (if (targetGone) strays else strays + slot).joinToString(", ") { it.process }
-        if (!launcherForeground()) {
+        if (!safeFromBackgroundKill()) {
             LauncherLog.log(
                 "mono: $up still up from an earlier run, " +
-                    "and :launcher is in the background; leaving it",
+                    "and this process is not in the foreground; leaving it",
             )
             return
         }
@@ -751,18 +752,19 @@ object MonoRuntime {
     }
 
     /**
-     * Whether this process is one the user is looking at.
+     * Whether killBackgroundProcesses would leave this process alone.
      *
-     * Which is the same question as whether killBackgroundProcesses would
-     * take it: that reaps everything at or below service importance, and a
-     * launcher with no foreground service is a cached process the moment the
-     * user leaves. Not being able to tell counts as "no" -- the cost of
-     * being wrong one way is a straggler, and the other way is the build.
+     * It reaps everything at or below service importance, so a process the
+     * user is looking at is safe, and so is one running a foreground service
+     * -- the porter, which is where builds run (BuildService). A screen with
+     * neither is a cached process the moment the user leaves. Not being able
+     * to tell counts as "no" -- the cost of being wrong one way is a
+     * straggler, and the other way is the build.
      */
-    private fun launcherForeground(): Boolean = runCatching {
+    private fun safeFromBackgroundKill(): Boolean = runCatching {
         val state = ActivityManager.RunningAppProcessInfo()
         ActivityManager.getMyMemoryState(state)
-        state.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+        state.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE
     }.getOrDefault(false)
 
     /** True if the process is gone before [BUILDER_EXIT_WAIT_MS] is up. */
@@ -987,12 +989,11 @@ object MonoRuntime {
      * The bluntest thing here, and no longer used for anything but a
      * straggler. Cancelling a run goes down the binding instead -- see the
      * cancellation handler in [exec] -- because that reaches the one process
-     * that should go, and this reaches :launcher too, which is where the build
-     * is being run from and which is in the background in exactly the case
-     * worth surviving.
+     * that should go, and this reaches every other process of the app that is
+     * in the background too.
      *
-     * [awaitBuilderGone] is what is left, and only while :launcher is in the
-     * foreground and so out of its reach. Anywhere else it would be a bug.
+     * [awaitBuilderGone] is what is left, and only while the process asking
+     * is out of its reach. Anywhere else it would be a bug.
      *
      * Needs KILL_BACKGROUND_PROCESSES, which is a normal permission: granted
      * at install, no prompt. If it is somehow refused, the worst case is a

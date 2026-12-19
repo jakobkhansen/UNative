@@ -26,26 +26,18 @@ enum class GameState {
     /** A port was started and did not finish. */
     INCOMPLETE,
 
-    /** A port is running in this process right now. */
+    /** A port is running for this game right now, in the porter (BuildService). */
     PORTING,
 
     /** Built, but not playable as it is: by an older version of this app, or its files moved. */
     UPDATE_NEEDED,
 }
 
-/**
- * The game a port is running for, in this (the launcher's) process, or null.
- * Set by SetupActivity while it is busy, so that Home can say "Porting...".
- */
-object PortState {
-    @Volatile var running: String? = null
-}
-
 object GameStatus {
 
     /** The cheap answer, from files alone. See the header. */
     fun quick(context: Context, game: Game): GameState = of(
-        porting = PortState.running == game.id,
+        porting = BuildStatus.isBuilding(context, game.id),
         built = File(Games.internalDir(context, game), "pkg/.built").isFile,
         started = Games.externalDir(context, game)?.let { File(it, "build").isDirectory } == true,
     )

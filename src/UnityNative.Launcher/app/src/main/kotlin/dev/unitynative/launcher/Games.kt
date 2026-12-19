@@ -11,7 +11,11 @@
 // the game's own process all act on one game at a time, and much of the code
 // below them reaches for the game's ids and directories from places that have
 // no screen to ask. The selection is kept in preferences so a process started
-// later -- a builder, or the game -- sees the game that was chosen before it.
+// later -- the game -- sees the game that was chosen before it. The porter,
+// where builds run, is the exception: it is told which game in its intent and
+// pins it (see pin), because the screens go on selecting other games while it
+// works. The .NET builder processes it starts are handed paths and need no
+// game of their own.
 
 package dev.unitynative.launcher
 
@@ -161,12 +165,37 @@ object Games {
      * Makes [id] the game this process -- and every process started after
      * this -- works on. commit() rather than apply(): a builder started right
      * after this has to find it on disk.
+     *
+     * Not in a process [pin] has fixed to one game: there, a change of game
+     * would be a build half made from one game and half from another.
      */
     fun select(context: Context, id: String) {
         val game = get(id) ?: throw IllegalArgumentException("no game \"$id\"")
+        if (pinned) {
+            LauncherLog.log("games: not selecting $id in a process pinned to ${selected?.id}")
+            return
+        }
         selected = game
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_CURRENT, id).commit()
     }
+
+    /**
+     * Fixes this process to [id], in memory only.
+     *
+     * For the porter (BuildService), which builds the game named in its
+     * intent whatever the screens select meanwhile: the selection in
+     * preferences is the screens', and a user who opens another game's page
+     * mid-build changes it. Nothing is written, so the screens' selection is
+     * left as they made it.
+     */
+    fun pin(id: String): Game {
+        val game = get(id) ?: throw IllegalArgumentException("no game \"$id\"")
+        selected = game
+        pinned = true
+        return game
+    }
+
+    @Volatile private var pinned = false
 
     /** Internal storage for the current game: anything exec()'d or mapped by the game. */
     fun internalDir(context: Context, game: Game = current): File =

@@ -301,6 +301,15 @@ step_5_apk_shell() {
             android:exported="false" android:process=":builder" />
         <service android:name="dev.unitynative.launcher.MonoServiceAlt"
             android:exported="false" android:process=":builder2" />
+        <!--
+          Where a port runs: a foreground service, so that it outlives the
+          screens (minimised, swiped away, screen off), in a process of its
+          own, so that it can pin the game it is building while the screens
+          select others. See BuildService. Its name is BuildStatus.PROCESS_SUFFIX,
+          which is how the screens tell a running build from a dead one.
+        -->
+        <service android:name="dev.unitynative.launcher.BuildService"
+            android:exported="false" android:process=":porter" />
 XML
 )
         # The heredoc above is quoted, so that the XML is taken literally and
@@ -338,6 +347,16 @@ XML
       prompted for.
     -->
     <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
+    <!--
+      A port runs as a foreground service (BuildService) with a partial wake
+      lock, so that it carries on with the app minimised and the screen off.
+      All three are normal permissions or, for notifications on Android 13,
+      asked for by the system the first time a build creates its channel;
+      refusing that hides the notification and nothing else.
+    -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!--
       Storage, for the folder a user may pick to say where their copy of the
       game already is. The picker hands back a URI; what every step after it

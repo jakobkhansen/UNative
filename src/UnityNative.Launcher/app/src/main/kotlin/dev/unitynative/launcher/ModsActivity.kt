@@ -257,14 +257,28 @@ class ModsActivity : Activity() {
     }
 
     /**
-     * Back to the build screen, which already knows how to do the least work
-     * that would apply the change.
+     * Rebuilds in the background (BuildService), which already knows how to
+     * do the least work that would apply the change, and goes to the game's
+     * page to show it. The porting screen only when there is something to
+     * ask first -- where the game's files are.
      */
     private fun rebuild() {
+        val game = Games.current
+        var refused = false
+        val started = BuildService.startWithoutAsking(this, game) { why ->
+            refused = true
+            Toast.makeText(this, why, Toast.LENGTH_LONG).show()
+        }
+        if (refused) return
         try {
             startActivity(
-                Intent(this, SetupActivity::class.java)
-                    .putExtra(SetupActivity.EXTRA_REBUILD, true),
+                if (started) {
+                    Intent(this, GamePageActivity::class.java)
+                        .putExtra(GamePageActivity.EXTRA_GAME_ID, game.id)
+                        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                } else {
+                    Intent(this, SetupActivity::class.java).putExtra(SetupActivity.EXTRA_REBUILD, true)
+                },
             )
             finish()
         } catch (t: Throwable) {

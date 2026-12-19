@@ -3,8 +3,10 @@
 // This was LauncherActivity's Play button. It is a class of its own now so that
 // every way into a game takes the same path: A on the Home screen, Play on the
 // game page and a home-screen shortcut (PlayShortcutActivity). The behaviour is
-// LauncherActivity's, step for step:
+// LauncherActivity's, step for step, with one step in front of them:
 //
+//   0. a game being ported in the background is not started; its page is
+//      opened instead, where the build's progress is (BuildStatus);
 //   1. the installed build is checked, and a rebuild offered if it is stale;
 //   2. a changed mods folder is offered as a rebuild, or played without;
 //   3. the signed-in Steam account's DLC is refreshed, when the game uses it;
@@ -45,7 +47,7 @@ class GameLauncher(
         /** A launch ended without starting the game (a dialog was declined, a check failed). */
         fun onLaunchAborted() {}
 
-        /** The porting screen was opened to fix something; LauncherActivity used to finish here. */
+        /** The porting screen was opened to fix something -- or the game's page, to watch its build. */
         fun onHandedOff() {}
     }
 
@@ -313,6 +315,19 @@ class GameLauncher(
     fun play() {
         if (busy != null) {
             LauncherLog.log("Launch: busy with ${busy!!.name.lowercase()}, ignored")
+            return
+        }
+        // A game being built is being rewritten: its page shows how far the
+        // build has got, and is where Play appears when it is done.
+        val game = Games.current
+        if (BuildStatus.isBuilding(activity, game.id)) {
+            LauncherLog.log("Launch: ${game.id} is being built; opening its page instead")
+            if (activity !is GamePageActivity) {
+                activity.startActivity(
+                    Intent(activity, GamePageActivity::class.java).putExtra(GamePageActivity.EXTRA_GAME_ID, game.id),
+                )
+                host.onHandedOff()
+            }
             return
         }
         account = CloudAccount.current(activity)

@@ -26,7 +26,7 @@
 // a device without the room is told how much to free before anything is
 // touched, rather than being left with a build taken apart for a copy that
 // cannot fit. The generated C++ is counted as free space, because the
-// conversion is redone after a copy anyway and SetupActivity deletes the old
+// conversion is redone after a copy anyway and PortJob deletes the old
 // one first.
 //
 // Only the game's copy root is copied (see PlayerImage, "the depot"): the data

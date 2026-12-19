@@ -25,7 +25,21 @@ class UnityNativeApp : Application() {
         // Which game this process is for decides where its Unity dex is, so
         // before the injection below.
         Games.init(this)
-        UnityDex.inject(this)
+        // Not in the porter: it never loads a player class, and the build it
+        // runs may rewrite the very jar that would be injected.
+        if (!isPorter()) UnityDex.inject(this)
+    }
+
+    private fun isPorter(): Boolean {
+        val name = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            runCatching { getProcessName() }.getOrNull()
+        } else {
+            runCatching {
+                java.io.File("/proc/self/cmdline").readBytes().takeWhile { it != 0.toByte() }
+                    .toByteArray().toString(Charsets.UTF_8)
+            }.getOrNull()
+        }
+        return name?.endsWith(BuildStatus.PROCESS_SUFFIX) == true
     }
 
     override fun onCreate() {

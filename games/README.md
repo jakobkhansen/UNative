@@ -173,7 +173,7 @@ assemble the player. A game adds steps around that where it needs them.
 that order; the other steps' places are checked too, and so are the game.json
 fields they need. The list of steps lives in `Recipe.kt` and is mirrored by
 `knownSteps` in `build.gradle.kts`; a test keeps the two in step. A new kind
-of step is added in both, and run from `SetupActivity`.
+of step is added in both, and run from `PortJob`.
 
 What a game's installation is made of includes the versions of the
 transformations its recipe uses (`Recipe.versions`: `GamepadKeys.VERSION`,

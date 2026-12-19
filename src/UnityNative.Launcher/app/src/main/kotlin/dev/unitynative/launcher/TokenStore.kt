@@ -37,8 +37,18 @@ class TokenStore(
     private val keyAlias: String = KEY_ALIAS,
 ) {
 
+    // MODE_MULTI_PROCESS, deprecated as it is, because the sign-ins are read
+    // and written from two processes: the screens in ":launcher", and the
+    // build in ":porter" (BuildService), which refreshes GOG's token -- and
+    // GOG rotates the refresh token when it does -- or signs Steam out when
+    // Steam refuses it. A process otherwise keeps the first copy of a
+    // preferences file it loaded for as long as it lives, and would go on
+    // offering a refresh token GOG no longer accepts. With the flag, every
+    // new TokenStore re-reads the file if another process has changed it;
+    // the writes below are commit() so that the file has changed by then.
+    @Suppress("DEPRECATION")
     private val prefs = context.applicationContext
-        .getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+        .getSharedPreferences(prefsName, Context.MODE_PRIVATE or Context.MODE_MULTI_PROCESS)
 
     /**
      * Reads previously persisted Steam credentials. Returns null if
@@ -58,7 +68,7 @@ class TokenStore(
     }
 
     fun clear() {
-        prefs.edit().clear().apply()
+        prefs.edit().clear().commit()
         // Also drop the keystore key so a future write generates a
         // fresh one (defence in depth: even if the old prefs file
         // leaks, the key it was encrypted under is gone).
@@ -96,7 +106,7 @@ class TokenStore(
         val iv = cipher.iv // GCM generates a fresh 12-byte IV per encryption.
         val ct = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
         val blob = iv + ct
-        prefs.edit().putString(name, Base64.encodeToString(blob, Base64.NO_WRAP)).apply()
+        prefs.edit().putString(name, Base64.encodeToString(blob, Base64.NO_WRAP)).commit()
     }
 
     private fun getOrCreateKey(): SecretKey {
