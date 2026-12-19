@@ -1,9 +1,0 @@
-{
-  "_comment": "This module's entry points. A game that lists the module in game.json patches.core gets them, ahead of its own; see core/patches/README.md.",
-  "entryPoints": [
-    { "nameSpace": "SilksongPatches", "className": "InjectionProbe", "methodName": "AfterSceneLoad", "loadTypes": 0 },
-    { "className": "ShaderWarmup", "methodName": "Bootstrap", "loadTypes": 0 },
-    { "className": "ProfilerTopMarkers", "methodName": "Bootstrap", "loadTypes": 2 },
-    { "className": "FrameDeadlineHint", "methodName": "Bootstrap", "loadTypes": 0 }
-  ]
-}

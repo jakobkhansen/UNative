@@ -46,7 +46,9 @@ tools/depot-to-apk/dev.env
 # would mean two copies of the same file with nothing keeping them in step --
 # and a stale one has already shipped in an APK once, which cost an afternoon.
 src/UnityNative.Launcher/app/src/main/assets/ondevice/
-
+# The same for games/ and core/, staged by stageGames and stageCore.
+src/UnityNative.Launcher/app/src/main/assets/games/
+src/UnityNative.Launcher/app/src/main/assets/core/
 # Caches the release workflow bind-mounts into the build container: Unity's
 # Android player module, NuGet packages, and the keystore it materialises from
 # a secret for the length of one build.
