@@ -7,6 +7,7 @@ import java.security.MessageDigest
 plugins {
     id("com.android.library")
     id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
@@ -65,6 +66,7 @@ android {
     // re-namespaces resources via androidx anyway).
     buildFeatures {
         buildConfig = false
+        compose = true
     }
 
     // The .NET runtime staged by fetchMonoRuntime. Its shared libraries join
@@ -121,6 +123,21 @@ dependencies {
     // the challenge URL JavaSteam gives us into a Bitmap.
     implementation("com.google.zxing:core:3.5.3")
 
+    // The launcher's screens (Home, the game page, Settings): Jetpack Compose
+    // with Material 3. The BOM pins one consistent set -- Compose 1.7, the
+    // last line built for Kotlin 2.1 -- and nothing beyond ui, foundation and
+    // material3 is pulled in (no icons-extended: it alone is ~10 MB of dex).
+    // Their AAR resources are linked by build.sh; see collectRuntimeDeps.
+    implementation(platform("androidx.compose:compose-bom:2024.12.01"))
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.activity:activity-compose:1.9.3")
+    // Cover art from Steam's CDN, cached on disk. The OkHttp fetcher rides on
+    // the OkHttp JavaSteam already ships, so it adds no HTTP stack of its own.
+    implementation("io.coil-kt.coil3:coil-compose:3.0.4")
+    implementation("io.coil-kt.coil3:coil-network-okhttp:3.0.4")
+
     // protobuf-java + okhttp are transitive deps of JavaSteam (its
     // public API exposes ProtocolMessageEnum/GeneratedMessage builder
     // types, and its WebSocket transport uses ktor which bundles
@@ -159,7 +176,10 @@ tasks.register("collectRuntimeDeps") {
         val out = outDir.get().asFile
         delete(out)
         val jni = File(out, "jni")
+        val aarRes = File(out, "aar-res")
         out.mkdirs()
+        // Packages whose R class some library's code refers to.
+        val rPackages = sortedSetOf<String>()
         for (f in configurations.getByName("releaseRuntimeClasspath").filter { it.isFile }) {
             when {
                 f.name.endsWith(".jar") -> f.copyTo(File(out, f.name), overwrite = true)
@@ -179,11 +199,39 @@ tasks.register("collectRuntimeDeps") {
                         eachFile { path = path.removePrefix("jni/") }
                         includeEmptyDirs = false
                     }
+                    // The resources, which an AAR's code expects to find in
+                    // the app's resource table under its own package's R
+                    // class. AGP would merge them and generate those R
+                    // classes; build.sh does it by hand (aapt2 compile, then
+                    // link with --extra-packages). Compose and Material 3 look
+                    // up their own strings and ids this way, and crash with
+                    // Resources$NotFoundException or NoClassDefFoundError: R
+                    // without them.
+                    //
+                    // Only packages with a non-empty R.txt get an R class:
+                    // aapt2 emits every resource into each one, and most
+                    // AARs (annotations, collection, ...) have no resources
+                    // and never refer to an R at all.
+                    val tree = zipTree(f)
+                    val manifest = tree.matching { include("AndroidManifest.xml") }.singleOrNull()
+                    val pkg = manifest?.readText()?.let { Regex("""package\s*=\s*"([^"]+)"""").find(it)?.groupValues?.get(1) }
+                    val rTxt = tree.matching { include("R.txt") }.singleOrNull()
+                    if (pkg != null && rTxt != null && rTxt.readText().isNotBlank()) rPackages += pkg
+                    val dest = File(aarRes, base)
+                    copy {
+                        from(tree) { include("res/**") }
+                        into(dest)
+                        includeEmptyDirs = false
+                    }
                 }
             }
         }
+        aarRes.mkdirs()
+        File(aarRes, "packages.txt").writeText(rPackages.joinToString("\n") + "\n")
         val abis = jni.listFiles()?.joinToString { it.name } ?: "none"
-        logger.lifecycle("runtime deps: ${out.listFiles()?.count { it.extension == "jar" }} jar(s), jni: $abis")
+        val resDirs = aarRes.listFiles()?.count { File(it, "res").isDirectory } ?: 0
+        logger.lifecycle("runtime deps: ${out.listFiles()?.count { it.extension == "jar" }} jar(s), jni: $abis, " +
+            "$resDirs AAR(s) with resources, ${rPackages.size} R package(s)")
 
         // The .NET runtime's own Java classes, staged by fetchMonoRuntime.
         // Copied in here rather than there because this task empties the

@@ -1,7 +1,7 @@
 // LauncherLog — single global event log for the launcher UI. Any
-// component (SteamSession, LauncherActivity itself)
-// can append lines via [log]; LauncherActivity subscribes via
-// [setListener] and mirrors them into the on-screen log panel.
+// component (SteamSession, GameLauncher, SetupActivity...)
+// can append lines via [log]; GameLauncher and LogActivity subscribe via
+// [addListener] and show them on screen.
 //
 // Why a manual pubsub instead of LiveData/Flow: we want this object
 // reachable from anywhere (including non-Android code paths like
@@ -20,8 +20,8 @@
 // name to get help with a compiler error.
 //
 // The account name still belongs on SCREEN, where it tells the person which
-// account they are signed in as and goes no further: LauncherActivity's login
-// status line and LoginActivity's success message both show it.
+// account they are signed in as and goes no further: the Settings and game
+// page account lines and LoginActivity's success message all show it.
 
 package dev.unitynative.launcher
 

@@ -138,6 +138,13 @@ fi
 
 should_run() { case ",$STEPS," in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
 
+# A path as the tools themselves will read it. Git Bash rewrites /c/... paths
+# on a command line for a native program, but not inside a file the program
+# reads, such as d8's argument file.
+native_path() {
+    if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else printf '%s\n' "$1"; fi
+}
+
 # Android's build-tools ship .bat wrappers on Windows and bare executables
 # everywhere else, so the same name is not directly runnable in both places.
 # Resolving it here keeps one script usable from Git Bash, Linux and Termux.
@@ -179,9 +186,11 @@ VARIATION="$AP/Variations/il2cpp/Release"
 #
 # The launcher is merged in here too, when its AAR has been built. There is no
 # Gradle in this pipeline, so the parts AGP would normally do are done by hand:
-# unpack the AAR, compile its resources alongside ours, generate the R class
-# for its package with the same IDs (aapt2 --extra-packages), and dex its
-# classes together with the runtime JARs its dependencies need. Build it with:
+# unpack the AAR, compile its resources alongside ours -- and those of the
+# AARs it depends on (Compose, Material 3, androidx), from runtime-deps/aar-res
+# -- generate the R class for each of their packages with the same IDs (aapt2
+# --extra-packages), and dex its classes together with the runtime JARs its
+# dependencies need. Build it with:
 #
 #   cd src/UnityNative.Launcher && gradle :app:assembleRelease :app:collectRuntimeDeps
 #
@@ -228,20 +237,40 @@ step_5_apk_shell() {
         launcher_block=$(cat <<'XML'
         <meta-data android:name="android.game_mode_config"
                    android:resource="@xml/game_mode_config" />
-        <activity android:name="dev.unitynative.launcher.GamesActivity"
+        <!--
+          Home, the game page, Settings and the shortcut trampoline are the
+          Compose screens; they take the launcher's dark theme so that no
+          white window flashes up before the first frame.
+        -->
+        <activity android:name="dev.unitynative.launcher.HomeActivity"
             android:exported="true" android:process=":launcher"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
-            android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation"
+            android:windowSoftInputMode="adjustNothing"
+            android:theme="@style/Theme.UnityNative">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name="dev.unitynative.launcher.SetupActivity"
+        <activity android:name="dev.unitynative.launcher.GamePageActivity"
             android:exported="false" android:process=":launcher"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
-            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
-        <activity android:name="dev.unitynative.launcher.LauncherActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation"
+            android:theme="@style/Theme.UnityNative" />
+        <!--
+          The home-screen shortcut's target: exported, because a launcher
+          starts it. It plays the game named in its intent, or opens that
+          game's page when there is nothing to play yet.
+        -->
+        <activity android:name="dev.unitynative.launcher.PlayShortcutActivity"
+            android:exported="true" android:process=":launcher"
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation"
+            android:theme="@style/Theme.UnityNative" />
+        <activity android:name="dev.unitynative.launcher.SettingsActivity"
+            android:exported="false" android:process=":launcher"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation"
+            android:theme="@style/Theme.UnityNative" />
+        <activity android:name="dev.unitynative.launcher.SetupActivity"
             android:exported="false" android:process=":launcher"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
@@ -250,10 +279,6 @@ step_5_apk_shell() {
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
         <activity android:name="dev.unitynative.launcher.GogLoginActivity"
-            android:exported="false" android:process=":launcher"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
-            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
-        <activity android:name="dev.unitynative.launcher.SettingsActivity"
             android:exported="false" android:process=":launcher"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
@@ -425,13 +450,44 @@ EOF
     local link_res=(-R "$sh/res.zip") extra_pkg=()
     "$(bt_tool "$bt" aapt2)" compile -o "$sh/res.zip" --dir "$sh/res"
     if (( have_launcher )); then
+        # The resources of the launcher's AAR dependencies (Compose, Material
+        # 3, androidx core...), which collectRuntimeDeps unpacks into
+        # aar-res/<artifact>/res. Their code looks them up through their own
+        # packages' R classes, so each package listed in aar-res/packages.txt
+        # gets one with the final IDs, exactly as the launcher's own does.
+        #
+        # Compiled once and cached: these are the same bytes every build, and
+        # compiling every locale of androidx's strings is most of the time.
+        local aar_res="$launcher_deps/aar-res" pkg
+        if [[ -d "$aar_res" ]]; then
+            local res_key res_cache d
+            res_key=$(cd "$aar_res" && find . -type f -printf '%P %s\n' | sort | sha256sum | cut -c1-16)
+            res_cache="$OUT/rescache/$res_key"
+            if [[ ! -f "$res_cache/.done" ]]; then
+                log "  compiling the dependencies' resources (cached as $res_key)"
+                rm -rf "$OUT/rescache"; mkdir -p "$res_cache"
+                for d in "$aar_res"/*/; do
+                    [[ -d "$d/res" ]] || continue
+                    "$(bt_tool "$bt" aapt2)" compile -o "$res_cache/$(basename "$d").zip" --dir "$d/res"
+                done
+                touch "$res_cache/.done"
+            fi
+            for d in "$res_cache"/*.zip; do
+                [[ -f "$d" ]] && link_res+=(-R "$d")
+            done
+            while IFS= read -r pkg; do
+                [[ -n "$pkg" ]] && extra_pkg+=(--extra-packages "$pkg")
+            done < "$aar_res/packages.txt"
+            log "  dependency resources: $(ls "$res_cache"/*.zip 2>/dev/null | wc -l) AAR(s), $(( ${#extra_pkg[@]} / 2 )) R package(s)"
+        fi
         # The launcher's own layouts and strings. Its compiled code refers to
         # them through dev.unitynative.launcher.R, which AGP would normally
         # regenerate at app-build time with the final IDs; --extra-packages is
-        # the same thing, emitting a second R.java for that package.
+        # the same thing, emitting a second R.java for that package. Linked
+        # after the dependencies', so the launcher's win any clash.
         "$(bt_tool "$bt" aapt2)" compile -o "$sh/res-launcher.zip" --dir "$sh/aar/res"
         link_res+=(-R "$sh/res-launcher.zip")
-        extra_pkg=(--extra-packages dev.unitynative.launcher)
+        extra_pkg+=(--extra-packages dev.unitynative.launcher)
     fi
     "$(bt_tool "$bt" aapt2)" link -o "$sh/base.apk" -I "$android_jar" \
         --manifest "$sh/AndroidManifest.xml" "${link_res[@]}" --auto-add-overlay \
@@ -519,8 +575,13 @@ EOF
         if [[ ! -f "$cache/.done" ]]; then
             log "  dexing the fixed input set (cached as $key)"
             rm -rf "$OUT/dexcache"; mkdir -p "$cache"
+            # Through an argument file: a hundred-odd jars overflow the 8191
+            # characters cmd.exe allows d8.bat on Windows.
+            local argfile="$OUT/dexcache/inputs.txt" f
+            : > "$argfile"
+            for f in "${fixed[@]}"; do native_path "$f" >> "$argfile"; done
             "$(bt_tool "$bt" d8)" --min-api 26 --lib "$android_jar" --lib "$unity_classes" \
-                --output "$cache" "${fixed[@]}"
+                --output "$cache" "@$(native_path "$argfile")"
             touch "$cache/.done"
         fi
         changed+=("$cache"/classes*.dex)

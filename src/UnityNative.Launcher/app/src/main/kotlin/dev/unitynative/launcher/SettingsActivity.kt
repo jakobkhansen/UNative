@@ -1,193 +1,155 @@
-// SettingsActivity — a tiny standalone Activity for the launcher's
-// user-tweakable behaviour flags. Currently:
+// SettingsActivity -- the launcher's own settings, for every game.
 //
-//   Launch game when the app opens — opening the app from its icon
-//     runs the Launch button's flow straight away (auto-pull included).
+//   Accounts      Steam and GOG: sign in (LoginActivity, GogLoginActivity) and
+//                 out. One at a time; see CloudAccount.
+//   Cloud saves   download before a game starts, upload after it exits
+//                 (SettingsStore.autoPull / autoPush; GameLauncher acts on them).
+//   Storage       what each game takes, and the build cache, which can go.
+//   Support       the logs.
+//   About         the version, and the licences of what ships (assets/notices).
 //
-//   Auto-pull before game launch — when enabled AND a Steam token is
-//     on file, tapping Launch runs a pull FIRST and only then starts
-//     the game, so the player always boots on their freshest cloud
-//     save — the same model Steam uses. analyzePull downloads files
-//     where cloud is strictly newer; if a local save is newer than the
-//     cloud, the conflict dialog asks the user to keep local or keep
-//     remote (or cancel, which aborts the launch).
-//
-//   Auto-push on game exit — when enabled AND a Steam token is on
-//     file, the launcher runs a `safe push` the next time it gains
-//     focus after the user returned from playing the game. A conflict
-//     (cloud newer than local) raises the same keep-local / keep-remote
-//     dialog as the manual Push button; Cancel aborts, nothing uploads.
-//
-//   Perf overlay — dropdown for the in-game OnGUI HUD: off, minimal
-//     (FPS only) or detailed.
-//
-// All toggles default to OFF so the launcher behaves identically to
-// the manual-button-only baseline until the user opts in. Persisted
-// via SettingsStore (SharedPreferences).
+// A game's own options live on its page (GamePageActivity), not here.
 
 package dev.unitynative.launcher
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
-import android.view.View
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
-import android.widget.Button
-import android.widget.Spinner
-import android.widget.Switch
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-class SettingsActivity : Activity() {
+class SettingsActivity : PadActivity() {
 
     private lateinit var settings: SettingsStore
-    private lateinit var swAutoLaunch: Switch
-    private lateinit var swAutoPull: Switch
-    private lateinit var swAutoPush: Switch
-    private lateinit var spPerfOverlay: Spinner
-    private lateinit var swSkipIntro: Switch
-    private lateinit var swDualScreen: Switch
-    private lateinit var swShowTopHud: Switch
-    private lateinit var swWideAspect: Switch
-    private lateinit var swDirectPresent: Switch
-    private lateinit var swPerformanceMode: Switch
-    private lateinit var btnClearBuild: Button
-    private lateinit var btnClearCache: Button
+
+    /** Which page is up: the settings, the list of licences, or one licence. */
+    private sealed class Page {
+        object Main : Page()
+        object Licences : Page()
+        data class Licence(val file: String) : Page()
+    }
+
+    private var page by mutableStateOf<Page>(Page.Main)
+    private var tick by mutableIntStateOf(0)
+    private var gogSigningIn by mutableStateOf(false)
+
+    private val sizes = mutableStateMapOf<String, Long>()
+    private var cacheSize by mutableStateOf<Long?>(null)
+    private var clearingCache by mutableStateOf(false)
+
+    private val steamLogin = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val data = result.data
+        val name = data?.getStringExtra(LoginActivity.EXTRA_ACCOUNT)
+        val token = data?.getStringExtra(LoginActivity.EXTRA_TOKEN)
+        if (result.resultCode != RESULT_OK || name.isNullOrEmpty() || token.isNullOrEmpty()) {
+            LauncherLog.log("Login cancelled")
+        } else {
+            CloudAccount.signedInToSteam(this, TokenStore.Credentials(name, token))
+        }
+        tick++
+    }
+
+    private val gogLogin = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val code = result.data?.getStringExtra(GogLoginActivity.EXTRA_CODE)
+        if (result.resultCode != RESULT_OK || code.isNullOrEmpty()) {
+            LauncherLog.log("GOG sign-in cancelled")
+            return@registerForActivityResult
+        }
+        gogSigningIn = true
+        lifecycleScope.launch {
+            try {
+                GogAuth.authenticateWithCode(this@SettingsActivity, code)
+                CloudAccount.signedInToGog(this@SettingsActivity)
+            } catch (t: Throwable) {
+                LauncherLog.log("GOG sign-in failed: ${t.message ?: t.javaClass.simpleName}")
+            } finally {
+                gogSigningIn = false
+                tick++
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_settings)
         settings = SettingsStore(this)
+        setContent { UnityNativeTheme { Screen() } }
+    }
 
-        swAutoLaunch = findViewById(R.id.sw_auto_launch)
-        swAutoPull = findViewById(R.id.sw_auto_pull)
-        swAutoPush = findViewById(R.id.sw_auto_push)
-        spPerfOverlay = findViewById(R.id.sp_perf_overlay)
-        swSkipIntro = findViewById(R.id.sw_skip_intro)
-        swDualScreen = findViewById(R.id.sw_dual_screen)
-        swShowTopHud = findViewById(R.id.sw_show_top_hud)
-        swWideAspect = findViewById(R.id.sw_wide_aspect)
-        swDirectPresent = findViewById(R.id.sw_direct_present)
-        swPerformanceMode = findViewById(R.id.sw_performance_mode)
+    override fun onResume() {
+        super.onResume()
+        tick++
+        measure()
+    }
 
-        // The game's options are the game's: only those its game.json lists
-        // under "features" are offered, and each game keeps its own values.
-        // The three above them are the launcher's, for every game.
-        showIf(SettingsStore.FEATURE_PERF_OVERLAY, spPerfOverlay.parent as View)
-        showIf(SettingsStore.FEATURE_SKIP_INTRO, swSkipIntro)
-        showIf(SettingsStore.FEATURE_DUAL_SCREEN, swDualScreen)
-        showIf(SettingsStore.FEATURE_TOP_HUD, swShowTopHud)
-        showIf(SettingsStore.FEATURE_WIDE_ASPECT, swWideAspect)
-        showIf(SettingsStore.FEATURE_DIRECT_PRESENT, swDirectPresent)
-        showIf(SettingsStore.FEATURE_PERFORMANCE_MODE, swPerformanceMode)
-
-        val btnBack: Button = findViewById(R.id.btn_settings_back)
-
-        swAutoLaunch.isChecked = settings.autoLaunch
-        swAutoPull.isChecked = settings.autoPull
-        swAutoPush.isChecked = settings.autoPush
-        spPerfOverlay.adapter = ArrayAdapter.createFromResource(
-            this, R.array.settings_perf_overlay_modes, R.layout.settings_spinner_item,
-        ).apply { setDropDownViewResource(R.layout.settings_spinner_dropdown_item) }
-        spPerfOverlay.setSelection(settings.perfOverlayMode.ordinal, false)
-        swSkipIntro.isChecked = settings.skipIntro
-        swDualScreen.isChecked = settings.dualScreen
-        swShowTopHud.isChecked = settings.showTopHud
-        swShowTopHud.isEnabled = swDualScreen.isChecked
-        swWideAspect.isChecked = settings.wideAspect
-        swDirectPresent.isChecked = settings.directPresent
-        swPerformanceMode.isChecked = settings.performanceMode
-
-        // Persist on every toggle — no separate Save button; the
-        // settings screen is tiny enough that "click to toggle" is
-        // its own commit. setOnCheckedChangeListener fires for the
-        // initial isChecked = ... assignment too, so set listeners
-        // AFTER seeding the initial state to avoid logging spurious
-        // writes.
-        swAutoLaunch.setOnCheckedChangeListener { _, checked ->
-            settings.autoLaunch = checked
-            LauncherLog.log("Settings: launch game when the app opens → $checked")
-        }
-        swAutoPull.setOnCheckedChangeListener { _, checked ->
-            settings.autoPull = checked
-            LauncherLog.log("Settings: auto-pull → $checked")
-        }
-        swAutoPush.setOnCheckedChangeListener { _, checked ->
-            settings.autoPush = checked
-            LauncherLog.log("Settings: auto-push → $checked")
-        }
-        spPerfOverlay.setOnItemSelectedListener(object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>, view: View?, position: Int, id: Long) {
-                val mode = SettingsStore.PerfOverlayMode.values()[position]
-                // Spinner reports its first layout as a selection too.
-                if (mode == settings.perfOverlayMode) return
-                settings.perfOverlayMode = mode
-                LauncherLog.log("Settings: perf overlay → ${mode.name.lowercase()} (takes effect on next game launch)")
+    private fun measure() {
+        lifecycleScope.launch {
+            for (game in Games.visible()) {
+                sizes[game.id] = withContext(Dispatchers.IO) { DiskUsage.game(this@SettingsActivity, game) }
             }
-            override fun onNothingSelected(parent: AdapterView<*>) {}
-        })
-        swSkipIntro.setOnCheckedChangeListener { _, checked ->
-            settings.skipIntro = checked
-            LauncherLog.log("Settings: skip intro → $checked (takes effect on next game launch)")
+            cacheSize = withContext(Dispatchers.IO) { DiskUsage.cache(this@SettingsActivity) }
         }
-        swDualScreen.setOnCheckedChangeListener { _, checked ->
-            settings.dualScreen = checked
-            swShowTopHud.isEnabled = checked
-            LauncherLog.log("Settings: dual screen → $checked (next game launch; requires DualScreen build)")
-        }
-        swShowTopHud.setOnCheckedChangeListener { _, checked ->
-            settings.showTopHud = checked
-            LauncherLog.log("Settings: show health HUD on top screen → $checked (takes effect on next game launch)")
-        }
-        swWideAspect.setOnCheckedChangeListener { _, checked ->
-            settings.wideAspect = checked
-            LauncherLog.log("Settings: unlock aspect ratio → $checked (takes effect on next game launch)")
-        }
-        swDirectPresent.setOnCheckedChangeListener { _, checked ->
-            settings.directPresent = checked
-            LauncherLog.log("Settings: direct present → $checked (takes effect on next game launch)")
-        }
-        swPerformanceMode.setOnCheckedChangeListener { _, checked ->
-            settings.performanceMode = checked
-            LauncherLog.log("Settings: performance mode → $checked (takes effect on next game launch)")
-        }
-
-        btnBack.setOnClickListener { finish() }
-
-        btnClearBuild = findViewById(R.id.btn_clear_build)
-        btnClearBuild.setOnClickListener { confirmClearBuild() }
-        // Offered only when there is a build to clear. A destructive-looking
-        // button that does nothing is worse than no button.
-        btnClearBuild.isEnabled = BuildReset.hasBuild(this)
-        btnClearBuild.alpha = if (btnClearBuild.isEnabled) 1f else 0.4f
-
-        // The same screen the porting flow offers, because the person who
-        // needs a log is as likely to have reached this screen as that one.
-        findViewById<Button>(R.id.btn_settings_logs).setOnClickListener {
-            startActivity(Intent(this, LogActivity::class.java))
-        }
-
-        btnClearCache = findViewById(R.id.btn_clear_cache)
-        btnClearCache.setOnClickListener { confirmClearCache() }
-        refreshClearCache()
     }
 
-    /**
-     * Shows [row] -- and the note under it, its next sibling in the layout --
-     * only when the game has [feature].
-     */
-    private fun showIf(feature: String, row: View) {
-        val visibility = if (settings.has(feature)) View.VISIBLE else View.GONE
-        row.visibility = visibility
-        val parent = row.parent as? android.view.ViewGroup ?: return
-        parent.getChildAt(parent.indexOfChild(row) + 1)?.takeIf { it is android.widget.TextView && it !is Switch }
-            ?.visibility = visibility
+    // ── Accounts ───────────────────────────────────────────────────────
+
+    private fun signOut(account: CloudAccount) {
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.sign_out_title, account.label))
+            .setMessage(R.string.sign_out_message)
+            .setPositiveButton(R.string.sign_out_confirm) { _, _ ->
+                CloudAccount.signOut(this, account)
+                tick++
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
-    private fun refreshClearCache() {
-        btnClearCache.isEnabled = BuildReset.hasCache(this)
-        btnClearCache.alpha = if (btnClearCache.isEnabled) 1f else 0.4f
-    }
+    // ── Build cache ────────────────────────────────────────────────────
 
     private fun confirmClearCache() {
         AlertDialog.Builder(this)
@@ -198,98 +160,279 @@ class SettingsActivity : Activity() {
             .show()
     }
 
+    /**
+     * Every game's cache. BuildReset acts on the current game, so each is
+     * selected in turn and the one that was current is selected again after.
+     */
     private fun clearCache() {
-        val progress = AlertDialog.Builder(this)
-            .setMessage(getString(R.string.settings_clear_cache_working))
-            .setCancelable(false)
-            .show()
-
-        Thread({
-            val result = runCatching { BuildReset.clearCache(this) }
-            result.exceptionOrNull()?.let { LauncherLog.log("could not clear the build cache", it) }
-            runOnUiThread {
-                runCatching { progress.dismiss() }
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                refreshClearCache()
-                val message = result.fold(
-                    { getString(R.string.settings_clear_cache_done, (it / 1024 / 1024).toInt()) },
-                    { getString(R.string.settings_clear_cache_failed, it.message ?: it.javaClass.simpleName) },
-                )
-                AlertDialog.Builder(this)
-                    .setMessage(message)
-                    .setPositiveButton(android.R.string.ok, null)
-                    .show()
-            }
-        }, "clear-cache").start()
-    }
-
-    /**
-     * Asks first, and says what will and will not survive.
-     *
-     * The scary half of the sentence is what is kept, not what is deleted:
-     * "clear data" on Android means the saves go too, and this is the same
-     * words for a very different thing.
-     */
-    private fun confirmClearBuild() {
-        ResetDialog.show(this) { removeGameFiles -> clearBuild(removeGameFiles) }
-    }
-
-    private fun clearBuild(removeGameFiles: Boolean) {
-        // Gigabytes across thousands of small files, so not on the main
-        // thread -- and not cancellable either, because a half-deleted build
-        // is the state this exists to get out of.
-        val progress = AlertDialog.Builder(this)
-            .setMessage(getString(R.string.settings_clear_build_working))
-            .setCancelable(false)
-            .show()
-
-        Thread({
-            var error: Throwable? = null
-            try {
-                BuildReset.clear(this, removeGameFiles)
-            } catch (t: Throwable) {
-                error = t
-                LauncherLog.log("could not clear the build", t)
-            }
-            runOnUiThread {
-                runCatching { progress.dismiss() }
-                val failure = error
-                if (failure != null) {
-                    AlertDialog.Builder(this)
-                        .setMessage(getString(R.string.settings_clear_build_failed,
-                                              failure.message ?: failure.javaClass.simpleName))
-                        .setPositiveButton(android.R.string.ok, null)
-                        .show()
-                    return@runOnUiThread
+        clearingCache = true
+        val before = Games.current.id
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    var freed = 0L
+                    try {
+                        for (game in Games.all()) {
+                            Games.select(this@SettingsActivity, game.id)
+                            freed += BuildReset.clearCache(this@SettingsActivity)
+                        }
+                    } finally {
+                        Games.select(this@SettingsActivity, before)
+                    }
+                    freed
                 }
-                startPorting()
             }
-        }, "clear-build").start()
+            result.exceptionOrNull()?.let { LauncherLog.log("could not clear the build cache", it) }
+            clearingCache = false
+            if (isFinishing || isDestroyed) return@launch
+            AlertDialog.Builder(this@SettingsActivity)
+                .setMessage(
+                    result.fold(
+                        { getString(R.string.settings_clear_cache_done, (it / 1024 / 1024).toInt()) },
+                        { getString(R.string.settings_clear_cache_failed, it.message ?: it.javaClass.simpleName) },
+                    ),
+                )
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+            measure()
+        }
+    }
+
+    // ── UI ─────────────────────────────────────────────────────────────
+
+    @Composable
+    private fun Screen() {
+        BackHandler(enabled = page != Page.Main) {
+            page = when (page) {
+                is Page.Licence -> Page.Licences
+                else -> Page.Main
+            }
+        }
+        Box(Modifier.fillMaxSize().background(Palette.Background)) {
+            Column(Modifier.fillMaxSize()) {
+                Text(
+                    when (val p = page) {
+                        Page.Main -> stringResource(R.string.gs_title)
+                        Page.Licences -> stringResource(R.string.gs_licences)
+                        is Page.Licence -> p.file
+                    },
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = Palette.Text,
+                    modifier = Modifier.padding(start = 40.dp, top = 20.dp, bottom = 4.dp),
+                )
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    when (val p = page) {
+                        Page.Main -> MainPage()
+                        Page.Licences -> LicencesPage()
+                        is Page.Licence -> LicencePage(p.file)
+                    }
+                }
+                ButtonHints(
+                    listOf("A" to stringResource(R.string.hint_select), "B" to stringResource(R.string.hint_back)),
+                    Modifier.padding(start = 16.dp, bottom = 6.dp),
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun MainPage() {
+        val first = remember { FocusRequester() }
+        LaunchedEffect(Unit) {
+            withFrameNanos { }
+            runCatching { first.requestFocus() }
+        }
+        val t = tick
+        val steam = remember(t) { TokenStore(this).read() }
+        val gog = remember(t) { GogAuth.isSignedIn(this) }
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 40.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item { SectionHeader(stringResource(R.string.gs_accounts)) }
+            item {
+                SettingRow(
+                    stringResource(R.string.gs_steam),
+                    modifier = Modifier.focusRequester(first),
+                    subtitle = steam?.let { stringResource(R.string.gs_signed_in_as, it.accountName) }
+                        ?: stringResource(R.string.gs_signed_out),
+                    onClick = {
+                        if (steam != null) signOut(CloudAccount.Steam(steam))
+                        else steamLogin.launch(Intent(this@SettingsActivity, LoginActivity::class.java))
+                    },
+                ) { TrailingLabel(stringResource(if (steam != null) R.string.gs_sign_out else R.string.gs_sign_in)) }
+            }
+            item {
+                SettingRow(
+                    stringResource(R.string.gs_gog),
+                    subtitle = when {
+                        gogSigningIn -> stringResource(R.string.gs_signing_in)
+                        gog -> stringResource(R.string.gs_signed_in)
+                        else -> stringResource(R.string.gs_signed_out)
+                    },
+                    enabled = !gogSigningIn,
+                    onClick = {
+                        if (gog) signOut(CloudAccount.Gog)
+                        else gogLogin.launch(Intent(this@SettingsActivity, GogLoginActivity::class.java))
+                    },
+                ) { TrailingLabel(stringResource(if (gog) R.string.gs_sign_out else R.string.gs_sign_in)) }
+            }
+            item {
+                Text(
+                    stringResource(R.string.gs_accounts_note),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Palette.Dim,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+
+            item { SectionHeader(stringResource(R.string.gs_cloud)) }
+            item {
+                var v by remember { mutableStateOf(settings.autoPull) }
+                ToggleRow(stringResource(R.string.gs_auto_pull), v, {
+                    v = it; settings.autoPull = it; LauncherLog.log("Settings: auto-pull → $it")
+                }, subtitle = stringResource(R.string.gs_auto_pull_subtitle))
+            }
+            item {
+                var v by remember { mutableStateOf(settings.autoPush) }
+                ToggleRow(stringResource(R.string.gs_auto_push), v, {
+                    v = it; settings.autoPush = it; LauncherLog.log("Settings: auto-push → $it")
+                }, subtitle = stringResource(R.string.gs_auto_push_subtitle))
+            }
+
+            item { SectionHeader(stringResource(R.string.gs_storage)) }
+            items(Games.visible(), key = { it.id }) { game ->
+                SettingRow(
+                    game.name,
+                    subtitle = stringResource(R.string.gs_storage_game),
+                ) {
+                    TrailingLabel(sizes[game.id]?.let(DiskUsage::format) ?: stringResource(R.string.gs_calculating))
+                }
+            }
+            item {
+                SettingRow(
+                    stringResource(R.string.gs_cache),
+                    subtitle = stringResource(R.string.gs_cache_subtitle),
+                    enabled = !clearingCache && PortState.running == null && (cacheSize ?: 0L) > 0L,
+                    onClick = ::confirmClearCache,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TrailingLabel(
+                            when {
+                                clearingCache -> stringResource(R.string.settings_clear_cache_working)
+                                else -> cacheSize?.let(DiskUsage::format) ?: stringResource(R.string.gs_calculating)
+                            },
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        TrailingLabel(stringResource(R.string.gs_cache_clear), accent = true)
+                    }
+                }
+            }
+
+            item { SectionHeader(stringResource(R.string.gs_support)) }
+            item {
+                SettingRow(
+                    stringResource(R.string.gs_logs),
+                    subtitle = stringResource(R.string.gs_logs_subtitle),
+                    onClick = { startActivity(Intent(this@SettingsActivity, LogActivity::class.java)) },
+                )
+            }
+
+            item { SectionHeader(stringResource(R.string.gs_about)) }
+            item {
+                val version = remember {
+                    runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"
+                }
+                SettingRow(
+                    stringResource(R.string.gs_version, version),
+                    subtitle = stringResource(R.string.gs_version_subtitle),
+                )
+            }
+            item {
+                SettingRow(
+                    stringResource(R.string.gs_licences),
+                    subtitle = stringResource(R.string.gs_licences_subtitle),
+                    onClick = { page = Page.Licences },
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun TrailingLabel(text: String, accent: Boolean = false) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (accent) Palette.AccentBright else Palette.Text,
+        )
+    }
+
+    @Composable
+    private fun LicencesPage() {
+        val files = remember { assets.list("notices").orEmpty().sorted() }
+        val first = remember { FocusRequester() }
+        LaunchedEffect(Unit) {
+            withFrameNanos { }
+            runCatching { first.requestFocus() }
+        }
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 40.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(files.size) { i ->
+                SettingRow(
+                    files[i],
+                    modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
+                    onClick = { page = Page.Licence(files[i]) },
+                )
+            }
+        }
     }
 
     /**
-     * Back to the porting screen, with nothing stale behind it.
-     *
-     * SetupActivity is the app's entry point and works out what to show from
-     * what is on disk, which is now "a game that needs building"; its onResume
-     * re-reads that, so a reused instance is as correct as a new one.
-     *
-     * CLEAR_TOP finishes everything above it in the task -- this screen and the
-     * launcher behind it, both of which are describing a game that no longer
-     * exists -- and SINGLE_TOP delivers to the existing instance rather than
-     * stacking a second. finishAffinity is deliberately not used: it would
-     * close the task this has just started an activity into.
+     * One licence, a paragraph per row. Each paragraph takes focus in turn, so
+     * the D-pad scrolls the text and the focused one is always marked.
      */
-    private fun startPorting() {
-        try {
-            startActivity(
-                Intent(this, SetupActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            )
-            finish()
-        } catch (t: Throwable) {
-            LauncherLog.log("could not open the porting screen: $t")
-            finish()
+    @Composable
+    private fun LicencePage(file: String) {
+        val paragraphs = remember(file) {
+            runCatching { assets.open("notices/$file").bufferedReader().use { it.readText() } }
+                .getOrDefault("")
+                .split(Regex("\\n\\s*\\n"))
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+        }
+        val first = remember { FocusRequester() }
+        LaunchedEffect(file) {
+            withFrameNanos { }
+            runCatching { first.requestFocus() }
+        }
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 40.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            items(paragraphs.size) { i ->
+                val interaction = remember { MutableInteractionSource() }
+                val focused by interaction.collectIsFocusedAsState()
+                val shape = RoundedCornerShape(8.dp)
+                Text(
+                    paragraphs[i],
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace, fontSize = 13.sp),
+                    color = if (focused) Palette.Text else Palette.Muted,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 900.dp)
+                        .let { if (i == 0) it.focusRequester(first) else it }
+                        .clip(shape)
+                        .background(if (focused) Palette.Surface else Color.Transparent)
+                        .border(if (focused) 2.dp else 0.dp, if (focused) Palette.Dim else Color.Transparent, shape)
+                        .focusable(interactionSource = interaction)
+                        .padding(10.dp),
+                )
+            }
         }
     }
 }

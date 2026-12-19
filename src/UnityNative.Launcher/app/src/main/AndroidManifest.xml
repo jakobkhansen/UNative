@@ -19,7 +19,7 @@
 
     <!--
       Library AAR manifest. AGP merges this into the host (game)
-      manifest when Unity packages the APK. By declaring LauncherActivity
+      manifest when Unity packages the APK. By declaring HomeActivity
       with MAIN+LAUNCHER here, our Activity wins the "user clicks the
       app icon" slot.
 
@@ -58,7 +58,7 @@
             android:name="android.game_mode_config"
             android:resource="@xml/game_mode_config" />
         <!--
-          LauncherActivity runs in a dedicated ":launcher" process so
+          HomeActivity runs in a dedicated ":launcher" process so
           that when the Unity-side game calls `System.exit(0)` on quit
           (the default behaviour of UnityPlayerActivity → finish()
           → process exit when it's the only activity left in its
@@ -71,18 +71,37 @@
           SharedPreferences / save files / extracted bundles remain
           accessible from both. They just can't share live in-memory
           state — which we don't need.
+
+          tools/depot-to-apk/build.sh writes the APK's real manifest;
+          this one only has to keep AGP satisfied.
         -->
         <activity
-            android:name="dev.unitynative.launcher.LauncherActivity"
+            android:name="dev.unitynative.launcher.HomeActivity"
             android:exported="true"
             android:label="@string/launcher_app_name"
             android:process=":launcher"
+            android:theme="@style/Theme.UnityNative"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name="dev.unitynative.launcher.GamePageActivity"
+            android:exported="false"
+            android:process=":launcher"
+            android:theme="@style/Theme.UnityNative"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+
+        <activity
+            android:name="dev.unitynative.launcher.PlayShortcutActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:process=":launcher"
+            android:theme="@style/Theme.UnityNative"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
 
         <activity
             android:name="dev.unitynative.launcher.LoginActivity"

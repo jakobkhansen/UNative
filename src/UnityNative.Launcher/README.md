@@ -13,10 +13,14 @@ assembles the player image, all on the device.
 ```
 app/src/main/
 ├── kotlin/dev/unitynative/launcher/
-│   ├── SetupActivity.kt        # first-run flow: one question, one button, one bar
-│   ├── LauncherActivity.kt     # the menu once the game is built
+│   ├── HomeActivity.kt         # the front door: game covers, search, filter (Compose)
+│   ├── GamePageActivity.kt     # one game: Play/Port, cloud saves, its settings, mods, uninstall
+│   ├── SettingsActivity.kt     # accounts, cloud-save toggles, storage, logs, licences
+│   ├── PlayShortcutActivity.kt # where a home-screen shortcut lands
+│   ├── GameLauncher.kt         # starting a game: checks, cloud pull/push, DLC, the game's process
+│   ├── LauncherUi.kt           # theme and the gamepad-first controls the screens share
+│   ├── SetupActivity.kt        # porting flow: one question, one button, one bar
 │   ├── LoginActivity.kt        # Steam sign-in, incl. QR
-│   ├── SettingsActivity.kt     # the toggles the game reads at launch
 │   ├── UnityFetcher.kt         # Unity's editor pieces and Android module
 │   ├── UnityDex.kt             # dexes Unity's player classes on the device
 │   ├── ToolchainFetcher.kt     # clang + NDK sysroot
@@ -44,7 +48,10 @@ java -classpath "<player-module>/Tools/gradle/lib/gradle-launcher-8.11.jar" \
 
 No Gradle wrapper is checked in; the Android player module carries Gradle
 8.11, which is what the build uses. `collectRuntimeDeps` materialises the
-runtime classpath so the packaging step can dex it.
+runtime classpath so the packaging step can dex it, and unpacks each AAR's
+resources (`runtime-deps/aar-res/`) with the list of packages that need an R
+class, which `build.sh` compiles and links (Compose and Material 3 look their
+own resources up at runtime).
 
 ## Notes
 

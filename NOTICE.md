@@ -41,8 +41,12 @@ Stated first because it is the point of the whole design:
 ### Apache License 2.0
 
 * **D8** (`assets/d8.zip`) — Copyright (c) The Android Open Source Project
-* **AndroidX** (annotation, startup, tracing) — Copyright (c) The Android Open
-  Source Project
+* **AndroidX** (annotation, startup, tracing, core, activity, lifecycle,
+  savedstate, emoji2, appcompat-resources and their support libraries) and
+  **Jetpack Compose** (runtime, ui, foundation, animation, Material 3 and
+  Material icons core) — Copyright (c) The Android Open Source Project
+* **Coil** (image loading for the launcher's cover art) — Copyright (c) Coil
+  Contributors
 * **Kotlin standard library** and **kotlinx** (coroutines, serialization, io) —
   Copyright (c) JetBrains s.r.o. and Kotlin Programming Language contributors
 * **Ktor** — Copyright (c) JetBrains s.r.o.

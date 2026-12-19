@@ -1,4 +1,4 @@
-// LoginActivity — the Steam sign-in screen launched by LauncherActivity.
+// LoginActivity — the Steam sign-in screen, opened from Settings.
 //
 // Two ways in, both live at once: the QR code for anyone with the Steam mobile
 // app, and account name + password for everyone else. The second is not a

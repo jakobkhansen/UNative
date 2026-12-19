@@ -1,11 +1,11 @@
 // SettingsStore — thin SharedPreferences wrapper for the launcher's
 // user-tweakable behaviour flags. Kept deliberately tiny: raw key/value
-// access, no observer plumbing — Settings UI reads/writes directly and the
-// consumers (LauncherActivity) re-read on every relevant lifecycle event.
+// access, no observer plumbing — the settings screens read/write directly and
+// the consumers (GameLauncher) re-read on every relevant lifecycle event.
 //
 // Two kinds of setting, in two files:
 //
-//   launcher-wide   `launcher_settings`: auto launch, auto pull, auto push.
+//   launcher-wide   `launcher_settings`: auto pull, auto push.
 //                   What the launcher does, whichever game is selected.
 //
 //   per game        `launcher_settings.<game id>`: what the game is told at
@@ -39,15 +39,6 @@ class SettingsStore(context: Context, private val fixedGame: Game? = null) {
     fun has(feature: String): Boolean = game.has(feature)
 
     // ── launcher-wide ──────────────────────────────────────────────────
-
-    /**
-     * Start the game as soon as the app is opened, as if Launch had been
-     * tapped -- so auto-pull, the mods check and the build checks all still
-     * run first. Launcher-only, so not exported to the game. Default OFF.
-     */
-    var autoLaunch: Boolean
-        get() = prefs.getBoolean(KEY_AUTO_LAUNCH, false)
-        set(value) { prefs.edit().putBoolean(KEY_AUTO_LAUNCH, value).apply() }
 
     var autoPull: Boolean
         get() = prefs.getBoolean(KEY_AUTO_PULL, false)
@@ -219,7 +210,6 @@ class SettingsStore(context: Context, private val fixedGame: Game? = null) {
         const val FEATURE_PERFORMANCE_MODE = "performance-mode"
 
         private const val PREFS_NAME = "launcher_settings"
-        private const val KEY_AUTO_LAUNCH = "auto_launch"
         private const val KEY_AUTO_PULL = "auto_pull"
         private const val KEY_AUTO_PUSH = "auto_push"
         private const val KEY_PERF_OVERLAY = "perf_overlay"

@@ -97,12 +97,6 @@ class SetupActivity : Activity() {
          */
         const val EXTRA_CHOOSE_SOURCE = "dev.unitynative.launcher.extra.CHOOSE_SOURCE"
 
-        // Where setup hands off to. The launcher is the app's home screen --
-        // Steam login, cloud saves, and the button that starts the game; this
-        // screen exists only to get the device to the point where that screen
-        // has something to launch.
-        private const val LAUNCHER_ACTIVITY_CLASS = "dev.unitynative.launcher.LauncherActivity"
-
         // Mirrors the layout Android installs, so the engine's own library
         // lookup can be pointed at it. GameActivity documents why.
         private const val ABI = "arm64"
@@ -128,9 +122,6 @@ class SetupActivity : Activity() {
     /** The secondary button is "Sign in to GOG" (the first screen), set by [refresh]. */
     private var secondaryIsGog = false
     private var busy = false
-    // Opened from the app icon, and not yet forwarded on. Cleared at the first
-    // onResume, so only that forward can carry the launcher's auto-launch.
-    private var openedFromIcon = false
     // Set by an action to explain what just happened; cleared when the next
     // one starts. Null means the state summary is shown instead.
     private var message: String? = null
@@ -174,12 +165,12 @@ class SetupActivity : Activity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        if (busy && PortState.running == Games.current.id) PortState.running = null
         scope.cancel()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        openedFromIcon = savedInstanceState == null && intent?.action == Intent.ACTION_MAIN
         setContentView(buildUi())
         // Forks a process, so it cannot be answered from refresh(). Warmed
         // once here; every later ask reads the cached result.
@@ -212,8 +203,6 @@ class SetupActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        val autoLaunch = openedFromIcon
-        openedFromIcon = false
         if (busy) return
         // Anything already downloaded is moved into place without being asked
         // for: the user has no way of knowing that a file in one directory has
@@ -227,7 +216,7 @@ class SetupActivity : Activity() {
         // not somewhere to send anybody: forwarding would put the launcher
         // back up with the new mod still not in the game, and the Rebuild
         // button that led here would have visibly done nothing.
-        if (isBuilt() && !modsPending()) startLauncher(autoLaunch)
+        if (isBuilt() && !modsPending()) startLauncher()
     }
 
     // ── what state are we in ───────────────────────────────────────────────
@@ -275,7 +264,7 @@ class SetupActivity : Activity() {
      *
      * The folder's contents only, never the switches: a toggle is applied at
      * startup by the gate the weaver wove around each patch, so it is already
-     * true of the build that exists. [LauncherActivity] asks this same
+     * true of the build that exists. [GameLauncher] asks this same
      * question before launching and has to get the same answer, or the two
      * screens send each other in a circle.
      */
@@ -704,6 +693,8 @@ class SetupActivity : Activity() {
      */
     private fun setBusy(running: Boolean, sub: String = "", fraction: Float = -1f, note: String = "") {
         busy = running
+        // For Home's "Porting..." label.
+        PortState.running = if (running) Games.current.id else null
         if (running) message = null
         primary.visibility = if (running) View.GONE else View.VISIBLE
         secondary.visibility = if (running) View.GONE else View.VISIBLE
@@ -1741,15 +1732,17 @@ class SetupActivity : Activity() {
     }
 
     /**
-     * [autoLaunch]: this is the app being opened, so the launcher may start
-     * the game straight away if the user has asked for that in Settings.
+     * Back to the game's page, now that there is something to play. Its
+     * existing instance if it is under this screen (CLEAR_TOP finishes
+     * everything above it, SINGLE_TOP reuses it), a new one if not.
      */
-    private fun startLauncher(autoLaunch: Boolean = false) {
-        LauncherLog.log("Setup complete, opening $LAUNCHER_ACTIVITY_CLASS")
+    private fun startLauncher() {
+        LauncherLog.log("Setup complete, opening the game page")
         try {
             startActivity(
-                Intent().setClassName(packageName, LAUNCHER_ACTIVITY_CLASS)
-                    .putExtra(LauncherActivity.EXTRA_AUTO_LAUNCH, autoLaunch),
+                Intent(this, GamePageActivity::class.java)
+                    .putExtra(GamePageActivity.EXTRA_GAME_ID, Games.current.id)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             )
             // Setup is done and there is nothing to come back to: leaving it
             // on the stack would put it behind the back button forever.
