@@ -208,7 +208,7 @@ step_5_apk_shell() {
         launcher_block=$(cat <<'XML'
         <meta-data android:name="android.game_mode_config"
                    android:resource="@xml/game_mode_config" />
-        <activity android:name="dev.unitynative.launcher.SetupActivity"
+        <activity android:name="dev.unitynative.launcher.GamesActivity"
             android:exported="true" android:process=":launcher"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
@@ -217,6 +217,10 @@ step_5_apk_shell() {
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name="dev.unitynative.launcher.SetupActivity"
+            android:exported="false" android:process=":launcher"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
         <activity android:name="dev.unitynative.launcher.LauncherActivity"
             android:exported="false" android:process=":launcher"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"

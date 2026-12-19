@@ -33,6 +33,9 @@ class LauncherActivity : Activity() {
         /** Set by setup only when the app was just opened from its icon. */
         const val EXTRA_AUTO_LAUNCH = "dev.unitynative.launcher.extra.AUTO_LAUNCH"
 
+        /** Which game GameActivity is for. Must match GameActivity.EXTRA_GAME. */
+        const val EXTRA_GAME = "dev.unitynative.GAME"
+
         // The game is the depot-built player in this same package. It is not
         // Unity's own activity: dev.unitynative.shell.GameActivity owns the
         // window and points the engine's library lookup at app storage.
@@ -721,6 +724,8 @@ class LauncherActivity : Activity() {
             // resume of the still-living launcher.
             val intent = Intent().apply {
                 setClassName(packageName, UNITY_ACTIVITY_CLASS)
+                // GameActivity's storage is the game's; see its getFilesDir.
+                putExtra(EXTRA_GAME, Games.current.id)
             }
             // Written here rather than when the user changes a setting: this
             // is the moment the game will read them, so it is the moment they
@@ -741,7 +746,7 @@ class LauncherActivity : Activity() {
 
     private fun ensureBuildReady(): Boolean {
         val ready = try {
-            BuildInstallation.isReady(File(filesDir, "pkg"), buildSignature)
+            BuildInstallation.isReady(File(Games.internalDir(this), "pkg"), buildSignature)
         } catch (e: java.io.IOException) {
             LauncherLog.log("Could not check the installed build", e)
             false
@@ -868,7 +873,7 @@ class LauncherActivity : Activity() {
         android.app.AlertDialog.Builder(this)
             .setTitle("The game's files are missing")
             .setMessage(
-                "Silksong reads its content from the game's files every time it starts, and " +
+                "${Games.current.shortName} reads its content from the game's files every time it starts, and " +
                     "they are no longer on this device, so the game cannot start.\n\n" +
                     "Download them from Steam again, or choose a folder with them. The tools " +
                     "and the engine are still here, so this will not take as long as the " +

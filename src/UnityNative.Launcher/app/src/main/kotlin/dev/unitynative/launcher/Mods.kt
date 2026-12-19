@@ -39,7 +39,7 @@ object Mods {
      * BepInEx.Paths finds at runtime for configs.
      */
     fun dir(context: android.content.Context): File =
-        File(context.getExternalFilesDir(null), "mods")
+        File(Games.externalDir(context), "mods")
 
     fun configDir(mods: File): File = File(mods, "config")
 

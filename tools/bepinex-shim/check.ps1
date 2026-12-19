@@ -27,7 +27,7 @@ param(
     # Where the game's own assemblies live. Any depot copy will do.
     [string]$Depot,
     # Unity's Android player assemblies, as fetched by `make player`.
-    [string]$Player = "$env:USERPROFILE\.cache\silksong\unity-player\android\Variations\il2cpp\Managed",
+    [string]$Player = "$env:USERPROFILE\.cache\unitynative\unity-player\android\Variations\il2cpp\Managed",
     # Re-copy the staged assembly set even if one is already cached.
     [switch]$Fresh
 )
@@ -40,7 +40,7 @@ $src  = Join-Path $PSScriptRoot 'src'
 
 if (-not $Depot) {
     $roots = @()
-    if ($env:SILKSONG_DEPOT) { $roots += $env:SILKSONG_DEPOT }
+    if ($env:UNITYNATIVE_DEPOT) { $roots += $env:UNITYNATIVE_DEPOT }
     $roots += (Join-Path (Split-Path -Parent $repo) 'silksong-install')
 
     $managed = $roots |
@@ -53,7 +53,7 @@ if (-not $Depot) {
         Write-Error @"
 No depot found. Looked in:
 $($roots | ForEach-Object { "  $_" } | Out-String)
-Pass -Depot <path to ..._Data\Managed>, or set SILKSONG_DEPOT.
+Pass -Depot <path to ..._Data\Managed>, or set UNITYNATIVE_DEPOT.
 "@
     }
     $Depot = $managed.FullName
@@ -72,7 +72,7 @@ function Invoke-Dotnet {
     param([string[]]$Arguments, [string]$LogName)
 
     # Redirected to files rather than piped, for the reason
-    # tools/silksong-patches/check.ps1 spells out: MSBuild writing to a
+    # tools/patches/check.ps1 spells out: MSBuild writing to a
     # console handle while PowerShell buffers the pipeline deadlocks.
     $log = Join-Path $work $LogName
     $proc = Start-Process dotnet -ArgumentList $Arguments -NoNewWindow -PassThru `
@@ -90,7 +90,7 @@ function Invoke-Dotnet {
 #
 # Engine assemblies from the Android player, game assemblies from the depot:
 # the same split PackageCompiler.patchReferences uses, and the same one
-# tools/silksong-patches/check.ps1 uses for the patches.
+# tools/patches/check.ps1 uses for the patches.
 
 $engine = @(
     'UnityEngine.CoreModule','UnityEngine.InputLegacyModule','UnityEngine.UIModule',

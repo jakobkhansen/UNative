@@ -165,11 +165,11 @@ Studio-generated wrapper is not supported.
 
 ## Editing the patches
 
-The port's own game code lives in `tools/silksong-patches/src/` and is compiled
+The port's own game code lives in `core/patches/<module>/` and `games/<name>/patches/` and is compiled
 on the device. Two things to know:
 
 - Every entry point must also be listed in
-  `tools/silksong-patches/entrypoints.json`. One that is not listed is silently
+  its module's or game's `entrypoints.json`. One that is not listed is silently
   never called.
 - Changing a patch forces the conversion and native compile to run again, so
   allow a few minutes.
@@ -229,7 +229,7 @@ dotnet run --project .\tools\mod-weaver\tests\ModWeaver.RegressionTests.csproj -
 ### Check before you build
 
 ```sh
-pwsh tools/silksong-patches/check.ps1
+pwsh tools/patches/check.ps1 -Game silksong
 ```
 
 Compiles every patch source against your depot in about ten seconds, exactly as
@@ -245,7 +245,7 @@ missing `TeamCherry.TK2D` reference.
 It needs Unity's player assemblies (`make player`) and a copy of the game's own.
 The depot is **not** in the checkout: it is 15 GB of your game and nothing in
 the repo implies it belongs there. By default this looks for
-`silksong-install/` beside the repo; `SILKSONG_DEPOT` or `-Depot` point it
+`silksong-install/` beside the repo; `UNITYNATIVE_DEPOT` or `-Depot` point it
 anywhere.
 
 Use the **Linux** depot specifically. It ships shaders precompiled to Vulkan

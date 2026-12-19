@@ -35,8 +35,8 @@ import java.util.concurrent.atomic.AtomicReference
 
 object DepotFetcher {
 
-    /** Hollow Knight: Silksong. */
-    const val APP_ID = 1030300
+    /** The current game's Steam app, from its game.json. */
+    val APP_ID: Int get() = Games.current.steamOrThrow.appId
 
     /**
      * The Linux depot.
@@ -46,12 +46,12 @@ object DepotFetcher {
      * are what the IL2CPP converter is fed. The Windows depot would need a
      * different path for both.
      */
-    const val DEPOT_ID = 1030303
+    val DEPOT_ID: Int get() = Games.current.steamOrThrow.depotId
 
     /** The depot's own layout, and what the build pipeline looks for. */
-    const val DATA_DIR = "Hollow Knight Silksong_Data"
+    val DATA_DIR: String get() = Games.current.dataDir
 
-    private const val BRANCH = "public"
+    private val BRANCH: String get() = Games.current.steamOrThrow.branch
 
     /**
      * Writes were what was starved, not connections: with one file written at
@@ -239,7 +239,7 @@ object DepotFetcher {
                             // Without this the downloader picks the depots for
                             // the platform it is running on, which here is
                             // Android and is not a platform this game ships.
-                            os = "linux",
+                            os = Games.current.steamOrThrow.os,
                             depot = listOf(DEPOT_ID),
                         )
                     )

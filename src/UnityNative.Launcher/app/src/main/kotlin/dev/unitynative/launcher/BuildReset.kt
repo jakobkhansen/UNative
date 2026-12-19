@@ -68,17 +68,17 @@ object BuildReset {
      * this must not be called on the main thread.
      */
     fun clear(context: Context, removeGameFiles: Boolean = false): Long {
-        BuildInstallation.invalidate(File(context.filesDir, "pkg"))
+        BuildInstallation.invalidate(File(Games.internalDir(context), "pkg"))
         var freed = 0L
 
-        val external = context.getExternalFilesDir(null)
+        val external = Games.externalDir(context)
         if (external != null) {
             for (name in EXTERNAL) freed += remove(File(external, name))
         } else {
             LauncherLog.log("clear: no external files dir; the build may be left behind")
         }
 
-        for (name in INTERNAL) freed += remove(File(context.filesDir, name))
+        for (name in INTERNAL) freed += remove(File(Games.internalDir(context), name))
 
         if (removeGameFiles) {
             // A folder the user picked is forgotten, never deleted: whatever is
@@ -186,10 +186,10 @@ object BuildReset {
      * rebuild that does not start from nothing.
      */
     fun clearEngine(context: Context, unity: File): Long {
-        BuildInstallation.invalidate(File(context.filesDir, "pkg"))
+        BuildInstallation.invalidate(File(Games.internalDir(context), "pkg"))
         var freed = removeChildren(unity, keep = UNITY_KEEP)
 
-        val external = context.getExternalFilesDir(null)
+        val external = Games.externalDir(context)
         if (external != null) {
             freed += removeChildren(File(external, "build"), keep = BUILD_KEEP)
             freed += remove(File(external, "staging"))
@@ -197,7 +197,7 @@ object BuildReset {
             LauncherLog.log("clear: no external files dir; the old engine's build may be left behind")
         }
 
-        for (name in listOf("pkg", "unity-dex")) freed += remove(File(context.filesDir, name))
+        for (name in listOf("pkg", "unity-dex")) freed += remove(File(Games.internalDir(context), name))
 
         LauncherLog.log("clear: freed ${freed / 1024 / 1024} MB of the previous engine")
         return freed
@@ -283,7 +283,7 @@ object BuildReset {
     private fun clearPreferences(context: Context) {
         // Unity's own naming. Matches the file seen on device:
         // shared_prefs/<package>.v2.playerprefs.xml
-        clear(context, "${context.packageName}.v2.playerprefs", "the game's settings")
+        clear(context, "${context.packageName}.v2.playerprefs.${Games.current.id}", "the game's settings")
         clear(context, "launcher_settings", "the launcher's settings")
     }
 
@@ -303,8 +303,8 @@ object BuildReset {
 
     /** True once there is something worth clearing. */
     fun hasBuild(context: Context): Boolean {
-        if (File(File(context.filesDir, "pkg"), ".built").isFile) return true
-        val external = context.getExternalFilesDir(null) ?: return false
+        if (File(File(Games.internalDir(context), "pkg"), ".built").isFile) return true
+        val external = Games.externalDir(context) ?: return false
         return File(external, "build").isDirectory
     }
 

@@ -73,7 +73,7 @@ object UnityDex {
     private const val UNITY_PLAYER_CLASS = "com.unity3d.player.UnityPlayerForActivityOrService"
 
     /** Where the dexed player classes live once built. */
-    fun outputDir(context: Context): File = File(context.filesDir, "unity-dex")
+    fun outputDir(context: Context): File = File(Games.internalDir(context), "unity-dex")
 
     private fun outputJar(context: Context): File = File(outputDir(context), "classes.jar")
 

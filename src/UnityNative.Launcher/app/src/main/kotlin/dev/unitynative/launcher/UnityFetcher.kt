@@ -113,14 +113,16 @@ object UnityFetcher {
      * il2cpp.dll is byte-identical to 6000.0.50f1's. See
      * tools/depot-to-apk/README.md.
      *
+     * The mapping is the game's to give: unity.engineForGame in its
+     * game.json. The case above is Silksong's.
+     *
      * A game's own version is not always one an older engine can stand in
      * for: from 6000.0.61f1 the game's UnityEngine.UI calls
      * RectTransform.sendChildDimensionsChange, which earlier engine
      * assemblies do not have, and il2cpp refuses to convert it against them.
      */
-    internal val ENGINE_FOR_GAME = mapOf(
-        "6000.0.50f1-uum-100966-branch1" to "6000.0.52f1",
-    )
+    internal val ENGINE_FOR_GAME: Map<String, String>
+        get() = Games.current.engineForGame
 
     /** A public release's version: 6000.0.61f1, without any branch suffix. */
     private val PUBLIC_VERSION = Regex("""^\d+\.\d+\.\d+[abfp]\d+""")
@@ -238,7 +240,7 @@ object UnityFetcher {
 
     /** Everything lands under here, and is skipped if already present. */
     fun rootFor(context: android.content.Context): File =
-        File(context.getExternalFilesDir(null), "unity")
+        File(Games.externalDir(context), "unity")
 
     data class Progress(
         val step: String,

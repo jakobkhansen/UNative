@@ -157,7 +157,7 @@ class SettingsStore(context: Context) {
      * from what the user last chose.
      */
     fun exportForGame(context: Context) {
-        val dir = context.getExternalFilesDir(null) ?: return
+        val dir = Games.externalDir(context) ?: return
         val text = buildString {
             val perf = perfOverlayMode
             append(KEY_PERF_OVERLAY).append('=').append(perf != PerfOverlayMode.OFF).append('\n')

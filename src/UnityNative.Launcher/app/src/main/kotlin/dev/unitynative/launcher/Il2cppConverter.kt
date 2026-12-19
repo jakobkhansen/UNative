@@ -48,7 +48,7 @@ object Il2cppConverter {
      * execute, and internal storage is the scarce kind.
      */
     fun rootFor(context: android.content.Context): File =
-        File(context.getExternalFilesDir(null), "build")
+        File(Games.externalDir(context), "build")
 
     fun cppDir(root: File): File = File(root, "cpp")
     fun dataDir(root: File): File = File(root, "data")
@@ -531,7 +531,7 @@ object Il2cppConverter {
      * so the call site is rewritten here, while it is still IL and after the
      * assemblies have been staged but before they are turned into C++.
      *
-     * See tools/silksong-io/src/SafeIo.cs: File.Replace fails outright on some
+     * See core/safe-io/src/SafeIo.cs: File.Replace fails outright on some
      * devices, and the game commits every save and every shared-data write
      * through it. The helper tries the original call first, so on a device
      * where saving already worked this changes nothing at all.

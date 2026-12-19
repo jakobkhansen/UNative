@@ -26,6 +26,64 @@ public class GameActivity extends PlayerActivity
 {
     private static final String TAG = "UnityNativeShell";
 
+    // ── Which game ──────────────────────────────────────────────────────────
+    //
+    // One APK, several games. Each game's build and files live under
+    // games/<id>/ in both of the app's storage roots, and the game is the one
+    // the launcher selected (Games.select writes it to these preferences, with
+    // commit, before launching) unless the intent names one.
+    //
+    // Rather than teach every path in here, and the engine, about that,
+    // getFilesDir and getExternalFilesDir(null) are themselves pointed at the
+    // game's directories. Everything below that resolves a file through them
+    // -- the installed player, the content link, the logs -- is then per game,
+    // and so is Unity's Application.persistentDataPath, which the engine reads
+    // from this activity: the saves and the launcher's game-settings.txt are
+    // there. Unity's PlayerPrefs are a SharedPreferences file it names after
+    // the package, so that name gets the game's id too.
+    public static final String EXTRA_GAME = "dev.unitynative.GAME";
+    private String gameId;
+
+    private String gameId()
+    {
+        if (gameId == null)
+        {
+            android.content.Intent intent = getIntent();
+            String id = intent != null ? intent.getStringExtra(EXTRA_GAME) : null;
+            if (id == null)
+                id = super.getSharedPreferences("games", MODE_PRIVATE).getString("current", null);
+            gameId = id;
+        }
+        return gameId;
+    }
+
+    private java.io.File forGame(java.io.File base)
+    {
+        String id = gameId();
+        if (base == null || id == null) return base;
+        java.io.File dir = new java.io.File(base, "games/" + id);
+        dir.mkdirs();
+        return dir;
+    }
+
+    @Override public java.io.File getFilesDir()
+    {
+        return forGame(super.getFilesDir());
+    }
+
+    @Override public java.io.File getExternalFilesDir(String type)
+    {
+        java.io.File base = super.getExternalFilesDir(type);
+        return type == null ? forGame(base) : base;
+    }
+
+    @Override public android.content.SharedPreferences getSharedPreferences(String name, int mode)
+    {
+        String id = gameId();
+        if (id != null && name != null && name.endsWith(".v2.playerprefs")) name = name + "." + id;
+        return super.getSharedPreferences(name, mode);
+    }
+
     // The engine does not dlopen its libraries by path, and does not go
     // looking for them on disk. It asks Java:
     //
@@ -404,7 +462,7 @@ public class GameActivity extends PlayerActivity
         // one wins.
         java.io.File[] candidates = {
             recordedContentDir(ext),
-            new java.io.File(ext, "depot/Hollow Knight Silksong_Data/StreamingAssets/aa"),
+            downloadedContentDir(ext),
             new java.io.File(ext, "aa"),
         };
         java.io.File target = null;
@@ -444,6 +502,17 @@ public class GameActivity extends PlayerActivity
      * which is deprecated because it does not reliably work. Same arrangement
      * the game's settings already use, in the same directory.
      */
+    // Where a depot the app downloaded keeps its bundles: depot/<Game>_Data/.
+    private static java.io.File downloadedContentDir(java.io.File ext)
+    {
+        java.io.File[] dirs = new java.io.File(ext, "depot").listFiles();
+        if (dirs == null) return null;
+        for (java.io.File d : dirs)
+            if (d.isDirectory() && d.getName().endsWith("_Data"))
+                return new java.io.File(d, "StreamingAssets/aa");
+        return null;
+    }
+
     private static java.io.File recordedContentDir(java.io.File ext)
     {
         java.io.File f = new java.io.File(ext, "content-path.txt");

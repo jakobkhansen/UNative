@@ -22,6 +22,9 @@ class UnityNativeApp : Application() {
     // point in the process where that is possible.
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
+        // Which game this process is for decides where its Unity dex is, so
+        // before the injection below.
+        Games.init(this)
         UnityDex.inject(this)
     }
 

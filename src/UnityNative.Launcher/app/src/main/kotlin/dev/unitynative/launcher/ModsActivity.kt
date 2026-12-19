@@ -140,7 +140,7 @@ class ModsActivity : Activity() {
         val reports = Mods.lastReport(root).associateBy { it.file }
         val stale = Mods.isStale(mods, root, assets)
         val ready = try {
-            BuildInstallation.isReady(File(filesDir, "pkg"), buildSignature)
+            BuildInstallation.isReady(File(Games.internalDir(this), "pkg"), buildSignature)
         } catch (e: java.io.IOException) {
             LauncherLog.log("Could not check the installed build", e)
             false

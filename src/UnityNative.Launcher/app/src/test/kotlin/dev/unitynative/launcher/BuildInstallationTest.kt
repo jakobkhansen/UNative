@@ -12,6 +12,8 @@ import java.io.File
 import java.io.IOException
 
 class BuildInstallationTest {
+    @org.junit.Before fun selectGame() { TestGames.useSilksong() }
+
     @get:Rule val temp = TemporaryFolder()
     private lateinit var pkg: File
     private lateinit var mods: File

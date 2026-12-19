@@ -117,11 +117,10 @@ object PackageCompiler {
 
     // ── the patches ────────────────────────────────────────────────────────
 
-    private const val PATCHES = "SilksongPatches.dll"
-    private const val PATCH_ASSETS = "ondevice/patches"
+    private fun patchFile(): String = "${Games.current.patchAssembly}.dll"
 
     /** Our own code, once compiled. Added to the build, not substituted into it. */
-    fun patchAssembly(root: File): File = File(outputDir(root), PATCHES)
+    fun patchAssembly(root: File): File = File(outputDir(root), patchFile())
 
     fun patchesPresent(root: File): Boolean = patchAssembly(root).length() > 0
 
@@ -134,6 +133,11 @@ object PackageCompiler {
      * reference the game's own types directly instead of reaching them by
      * reflection, so a signature that has moved is a compile error rather
      * than a null at runtime.
+     *
+     * The sources are the core modules the game's game.json names
+     * (core/patches/<module>/ in the repo) and the game's own
+     * (games/<name>/patches/), compiled together into one assembly. Their
+     * entrypoints.json files are merged into the one [entryPoints] returns.
      */
     fun compilePatches(
         unity: File,
@@ -146,13 +150,20 @@ object PackageCompiler {
         val csc = stageRoslyn(root) { done, total ->
             trySend(Progress("Fetching Roslyn", done.toFloat() / total, ToolchainFetcher.mb(done, total)))
         }
+        val game = Games.current
         val src = File(root, "patches").apply { deleteRecursively(); mkdirs() }
-        copyAssets(assets, PATCH_ASSETS, src)
+        val parts = game.coreModules.map { "core/patches/$it" to File(src, "core/$it") } +
+            ("${game.assetDir}/patches" to File(src, "game"))
+        for ((asset, dir) in parts) copyAssets(assets, asset, dir)
+        mergeEntryPoints(parts.map { it.second }, File(src, "entrypoints.json"))
 
-        val cs = File(src, "src").walkTopDown()
-            .filter { it.isFile && it.extension == "cs" }
-            .map { it.absolutePath }
-            .toList()
+        val cs = parts.flatMap { (_, dir) ->
+            dir.walkTopDown()
+                .onEnter { it.name != "tests" }
+                .filter { it.isFile && it.extension == "cs" }
+                .map { it.absolutePath }
+                .toList()
+        }
         if (cs.isEmpty()) throw IOException("no patch sources in the APK")
 
         val out = patchAssembly(root)
@@ -191,18 +202,30 @@ object PackageCompiler {
                     (errors.firstOrNull() ?: "exit ${result.code}").trim().take(300),
             )
         }
-        LauncherLog.log("SilksongPatches.dll: ${out.length()} bytes from ${cs.size} sources")
+        LauncherLog.log("${out.name}: ${out.length()} bytes from ${cs.size} sources (core: ${game.coreModules})")
         send(Progress("Patches ready", 1f, ""))
     }.flowOn(Dispatchers.IO)
 
-    /** What Unity is told to call, and when. Shipped beside the sources. */
+    /** Concatenates the entryPoints of every part that has an entrypoints.json. */
+    internal fun mergeEntryPoints(parts: List<File>, out: File) {
+        val all = org.json.JSONArray()
+        for (dir in parts) {
+            val f = File(dir, "entrypoints.json")
+            if (!f.isFile) continue
+            val rows = org.json.JSONObject(f.readText()).getJSONArray("entryPoints")
+            for (i in 0 until rows.length()) all.put(rows.getJSONObject(i))
+        }
+        out.writeText(org.json.JSONObject().put("entryPoints", all).toString(2))
+    }
+
+    /** What Unity is told to call, and when. Merged from the parts' own lists. */
     fun entryPoints(root: File): String? =
         File(root, "patches/entrypoints.json").takeIf { it.isFile }?.readText()
 
     // ── SafeIo ─────────────────────────────────────────────────────────────
 
-    private const val IO = "SilksongIo.dll"
-    private const val IO_ASSETS = "ondevice/silksong-io"
+    private const val IO = "SafeIo.dll"
+    private const val IO_ASSETS = "ondevice/safe-io"
 
     /** Named for the converter, which stages it and then rewrites against it. */
     const val IO_ASSEMBLY = IO
@@ -221,7 +244,7 @@ object PackageCompiler {
      * other is a cycle. UnityEngine is allowed and is not one: nothing in the
      * engine references the game.
      *
-     * See tools/silksong-io/src/SafeIo.cs for what it is for -- in short,
+     * See core/safe-io/src/SafeIo.cs for what it is for -- in short,
      * File.Replace does not work on some devices and the game commits every
      * save through it.
      */
@@ -236,7 +259,7 @@ object PackageCompiler {
         val csc = stageRoslyn(root) { done, total ->
             trySend(Progress("Fetching Roslyn", done.toFloat() / total, ToolchainFetcher.mb(done, total)))
         }
-        val src = File(root, "silksong-io").apply { deleteRecursively(); mkdirs() }
+        val src = File(root, "safe-io").apply { deleteRecursively(); mkdirs() }
         copyAssets(assets, IO_ASSETS, src)
 
         val cs = File(src, "src").walkTopDown()
@@ -247,7 +270,7 @@ object PackageCompiler {
 
         val out = ioAssembly(root)
         out.parentFile.mkdirs()
-        val rsp = File(root, "silksong-io.rsp")
+        val rsp = File(root, "safe-io.rsp")
         rsp.printWriter().use { w ->
             w.println("-target:library")
             w.println("-out:\"${out.absolutePath}\"")
@@ -283,7 +306,7 @@ object PackageCompiler {
                 ?: result.output.trim().lines().takeLast(3).joinToString(" | ").ifBlank { "exit ${result.code}" }
             throw IOException("SafeIo did not compile (${errors.size} errors): ${detail.trim().take(400)}")
         }
-        LauncherLog.log("SilksongIo.dll: ${out.length()} bytes from ${cs.size} source(s)")
+        LauncherLog.log("SafeIo.dll: ${out.length()} bytes from ${cs.size} source(s)")
         send(Progress("Save fix ready", 1f, ""))
     }.flowOn(Dispatchers.IO)
 

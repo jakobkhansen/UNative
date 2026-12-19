@@ -77,7 +77,7 @@ object SaveDir {
      * storage is not mounted.
      */
     fun of(context: Context): File {
-        val external = context.getExternalFilesDir(null) ?: context.filesDir
+        val external = Games.externalDir(context) ?: Games.internalDir(context)
         return File(external, SUBDIR)
     }
 

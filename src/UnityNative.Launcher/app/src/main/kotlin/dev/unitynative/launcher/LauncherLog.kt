@@ -144,9 +144,11 @@ object LauncherLog {
         // launch that dies before that point -- or one whose process cannot
         // see external storage at all -- leaves all three untouched and the
         // report says only "it did not start". See GameActivity.boot().
-        out.add(File(context.filesDir, "$GAME_BOOT_NAME.prev"))
-        out.add(File(context.filesDir, GAME_BOOT_NAME))
-        context.getExternalFilesDir(null)?.let {
+        // Per game: GameActivity keeps its files under games/<id>/.
+        val internal = Games.internalDir(context)
+        out.add(File(internal, "$GAME_BOOT_NAME.prev"))
+        out.add(File(internal, GAME_BOOT_NAME))
+        Games.externalDir(context)?.let {
             out.add(File(it, "$ERROR_LOG_NAME.prev"))
             out.add(File(it, ERROR_LOG_NAME))
             out.add(File(it, "$GAME_LOG_NAME.prev"))

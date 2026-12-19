@@ -51,7 +51,7 @@ object GogFetcher {
     private const val REPORT_EVERY = 8L shl 20
 
     /** Where the installer is downloaded. Not under the depot: an unpack empties that first. */
-    fun dir(context: Context): File? = context.getExternalFilesDir(null)?.let { File(it, DIR) }
+    fun dir(context: Context): File? = Games.externalDir(context)?.let { File(it, DIR) }
 
     /** A download that was started and has not finished. */
     fun partial(context: Context): File? =
@@ -96,10 +96,10 @@ object GogFetcher {
 
         send(DepotCopy.Progress(STEP, -1f, "checking your GOG library"))
         if (!GogApi.owns(context, GogInstaller.PRODUCT_ID)) {
-            throw IOException("this GOG account does not own Hollow Knight: Silksong")
+            throw IOException("this GOG account does not own ${Games.current.name}")
         }
         val installer = pick(GogApi.installers(context, GogInstaller.PRODUCT_ID))
-            ?: throw IOException("GOG offers no Linux installer for Silksong")
+            ?: throw IOException("GOG offers no Linux installer for ${Games.current.shortName}")
         val file = installer.files.singleOrNull()
             ?: throw IOException("GOG's Linux installer is in ${installer.files.size} parts, which this app cannot put together")
         LauncherLog.log("gog: installer ${installer.id} ${installer.version} (${installer.language}), ${file.size} bytes")

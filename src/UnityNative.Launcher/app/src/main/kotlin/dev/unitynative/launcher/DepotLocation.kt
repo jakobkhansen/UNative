@@ -109,7 +109,7 @@ object DepotLocation {
 
     /** The app's own depot directory on each volume. Where a download goes. */
     fun appDirs(context: Context): List<File> =
-        context.getExternalFilesDirs(null).filterNotNull().map { File(it, "depot") }
+        context.getExternalFilesDirs(null).filterNotNull().map { File(it, "games/${Games.current.id}/depot") }
 
     /**
      * The depot to use, or the primary app directory when there is none.
@@ -177,7 +177,7 @@ object DepotLocation {
     // ── the pointer ────────────────────────────────────────────────────────
 
     private fun pointerFile(context: Context): File? =
-        context.getExternalFilesDir(null)?.let { File(it, POINTER) }
+        Games.externalDir(context)?.let { File(it, POINTER) }
 
     /** The folder the user picked, if they have picked one. */
     fun picked(context: Context): File? {
@@ -224,7 +224,7 @@ object DepotLocation {
     fun forget(context: Context) {
         picked(context)?.let { File(it, MARKER).delete() }
         pointerFile(context)?.delete()
-        context.getExternalFilesDir(null)?.let { File(it, CONTENT_POINTER).delete() }
+        Games.externalDir(context)?.let { File(it, CONTENT_POINTER).delete() }
     }
 
     /**
@@ -237,9 +237,9 @@ object DepotLocation {
      * folder does not need a rebuild to take effect.
      */
     fun relink(context: Context, depot: File) {
-        PlayerImage.linkContent(context.filesDir, depot)
+        PlayerImage.linkContent(Games.internalDir(context), depot)
         val content = contentDir(depot) ?: return
-        val out = context.getExternalFilesDir(null)?.let { File(it, CONTENT_POINTER) } ?: return
+        val out = Games.externalDir(context)?.let { File(it, CONTENT_POINTER) } ?: return
         try {
             if (out.isFile && out.readText().trim() == content.absolutePath) return
             val tmp = File(out.parentFile, "$CONTENT_POINTER.part")
@@ -325,13 +325,13 @@ object DepotLocation {
         // finds nothing: a macOS copy keeps its data a level deeper than that
         // search goes, so without this it would be turned away as empty.
         PlayerImage.wrongBuildProblem(dir)?.let {
-            return "$it.\n\nIn Steam, install Silksong for Linux, or download depot " +
+            return "$it.\n\nIn Steam, install ${Games.current.shortName} for Linux, or download depot " +
                 "${DepotFetcher.DEPOT_ID} with DepotDownloader, and choose that folder instead."
         }
         val data = PlayerImage.depotData(dir)
         if (data == null) {
             return "no game files in there: ${PlayerImage.depotProblem(dir)}.\n\n" +
-                "What has to be in the folder is \"Hollow Knight Silksong_Data\" and " +
+                "What has to be in the folder is \"${Games.current.dataDir}\" and " +
                 "everything beside it, from the game's Linux files."
         }
         // The data directory is copied into the app whole. With the game's
@@ -341,7 +341,7 @@ object DepotLocation {
         if (data == dir && !dir.name.endsWith("_Data") && isTopLevel(dir)) {
             return "the game's files are loose in that folder rather than in a folder of their " +
                 "own, and the app copies the game's whole folder into itself.\n\n" +
-                "Put them in a folder of their own first, for example ${File(dir, "Silksong")}, " +
+                "Put them in a folder of their own first, for example ${File(dir, Games.current.shortName)}, " +
                 "and choose that."
         }
         return null

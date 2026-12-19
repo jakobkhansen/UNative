@@ -370,12 +370,78 @@ tasks.named("preBuild") { dependsOn(stageBundleSurgery) }
 // directory, a leftover copy of a renamed file is a duplicate type and a
 // build failure with a confusing message ("already contains a definition
 // for ..." naming a file that looks perfectly fine in the repo).
-val stagePatches by tasks.registering(Sync::class) {
-    from(rootProject.file("../../tools/silksong-patches/src")) { into("src") }
-    from(rootProject.file("../../tools/silksong-patches/entrypoints.json"))
-    into(layout.projectDirectory.dir("src/main/assets/ondevice/patches"))
+//
+// Per game: games/<name>/ in the repo becomes assets/games/<id>/ -- its
+// game.json, its icon and its patches -- and assets/games/catalog.json lists
+// the ids. The shared patch modules and recipes under core/ become
+// assets/core/. tests/ directories are never staged: the device compiles every
+// .cs it is given.
+val gamesRoot: File = rootProject.file("../../games")
+val coreRoot: File = rootProject.file("../../core")
+
+// Must match the steps Recipe.kt knows. Checked here so that a typo in a
+// game.json fails the build on the PC, not a port on somebody's phone.
+val knownSteps = setOf(
+    "acquire", "engine", "unity-package:inputsystem", "safe-io", "patches", "mods",
+    "il2cpp", "native", "player-image", "content-retarget",
+)
+
+fun readGame(dir: File): Map<*, *> {
+    val file = File(dir, "game.json")
+    val json = groovy.json.JsonSlurper().parse(file) as Map<*, *>
+    fun fail(msg: String): Nothing = throw GradleException("${file.path}: $msg")
+    if (json["schema"] != 1) fail("schema must be 1")
+    val id = json["id"] as? String ?: fail("no id")
+    if (!Regex("[a-z0-9][a-z0-9-]*").matches(id)) fail("id \"$id\" must be lower-case letters, digits and dashes")
+    for (key in listOf("name", "dataDir")) if (json[key] !is String) fail("no $key")
+    (json["icon"] as? String)?.let { if (!File(dir, it).isFile) fail("icon $it does not exist") }
+    when (val recipe = json["recipe"]) {
+        "standard", null -> Unit
+        is List<*> -> recipe.forEach { if (it !in knownSteps) fail("unknown recipe step \"$it\"") }
+        else -> fail("recipe must be \"standard\" or a list of steps")
+    }
+    val core = ((json["patches"] as? Map<*, *>)?.get("core") as? List<*>).orEmpty()
+    core.forEach { if (!File(coreRoot, "patches/$it").isDirectory) fail("no core patch module \"$it\"") }
+    return json
 }
-tasks.named("preBuild") { dependsOn(stagePatches) }
+
+val gameDirs: List<File> = gamesRoot.listFiles { f -> File(f, "game.json").isFile }.orEmpty().sortedBy { it.name }
+
+val stageGames by tasks.registering(Sync::class) {
+    val catalog = layout.projectDirectory.file("src/main/assets/games/catalog.json").asFile
+    val ids = gameDirs.map { dir ->
+        val json = readGame(dir)
+        val id = json["id"] as String
+        from(dir) {
+            include("game.json")
+            (json["icon"] as? String)?.let { include(it) }
+            into(id)
+        }
+        from(File(dir, "patches")) {
+            exclude("**/tests/**", "**/*.md")
+            into("$id/patches")
+        }
+        id
+    }
+    if (ids.toSet().size != ids.size) throw GradleException("two games share an id: $ids")
+    inputs.property("ids", ids)
+    into(catalog.parentFile)
+    preserve { include("catalog.json") }
+    doLast {
+        catalog.writeText(groovy.json.JsonOutput.toJson(ids) + "\n")
+    }
+}
+tasks.named("preBuild") { dependsOn(stageGames) }
+
+val stageCore by tasks.registering(Sync::class) {
+    from(File(coreRoot, "patches")) {
+        exclude("**/tests/**", "**/*.md")
+        into("patches")
+    }
+    from(File(coreRoot, "recipes")) { into("recipes") }
+    into(layout.projectDirectory.dir("src/main/assets/core"))
+}
+tasks.named("preBuild") { dependsOn(stageCore) }
 
 // SafeIo, staged the same way and for the same reasons, but kept apart from
 // the patches above because it is compiled apart from them. The patches are
@@ -384,8 +450,8 @@ tasks.named("preBuild") { dependsOn(stagePatches) }
 // INTO it, and two assemblies that reference each other is a cycle no
 // compiler will accept. Separate directory, separate compile, one direction.
 val stageIo by tasks.registering(Sync::class) {
-    from(rootProject.file("../../tools/silksong-io/src")) { into("src") }
-    into(layout.projectDirectory.dir("src/main/assets/ondevice/silksong-io"))
+    from(File(coreRoot, "safe-io/src")) { into("src") }
+    into(layout.projectDirectory.dir("src/main/assets/ondevice/safe-io"))
 }
 tasks.named("preBuild") { dependsOn(stageIo) }
 

@@ -147,8 +147,8 @@ player: ## Fetch Unity's Android player module (instead of installing Unity)
 # patch is guarded by `#if UNITY_ANDROID`, so it compiled 2 of 31 files and
 # proved nothing about the rest, and the DLL it produced went unused once the
 # device started compiling the sources itself.
-check: ## Compile-check the patch sources against your depot (fast, thorough)
-	@pwsh -NoProfile -File tools/silksong-patches/check.ps1
+check: ## Compile-check a game's patches against its depot (GAME=silksong)
+	@pwsh -NoProfile -File tools/patches/check.ps1 -Game $(or $(GAME),silksong)
 
 # The same question, asked about somebody else's mod.
 #

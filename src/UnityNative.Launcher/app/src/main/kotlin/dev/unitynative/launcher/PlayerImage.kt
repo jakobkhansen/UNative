@@ -118,7 +118,7 @@ object PlayerImage {
      * tree, made by install below.
      */
     fun contentRootFor(context: android.content.Context): String =
-        "/data/user/0/${context.packageName}/files/aa"
+        "/data/user/0/${context.packageName}/files/games/${Games.current.id}/aa"
 
     fun isPresent(root: File): Boolean =
         File(imageDir(root), "globalgamemanagers").isFile &&
@@ -746,7 +746,7 @@ object PlayerImage {
      * is what they typed and the platform is what they got wrong.
      */
     fun wrongBuildProblem(depot: File): String? = foreignBuild(depot)?.let {
-        "that is the ${it.label} version of Silksong (depot ${it.depot}). " +
+        "that is the ${it.label} version of ${Games.current.shortName} (depot ${it.depot}). " +
             "This port is built from the Linux version, depot ${DepotFetcher.DEPOT_ID}"
     }
 
@@ -927,11 +927,12 @@ object PlayerImage {
         }
 
         PackageCompiler.entryPoints(root)?.let { text ->
+            val assembly = PackageCompiler.patchAssembly(root).nameWithoutExtension
             val entries = org.json.JSONObject(text).getJSONArray("entryPoints")
             for (i in 0 until entries.length()) {
                 val e = entries.getJSONObject(i)
                 register(
-                    "SilksongPatches",
+                    assembly,
                     e.optString("nameSpace", ""),
                     e.getString("className"),
                     e.getString("methodName"),

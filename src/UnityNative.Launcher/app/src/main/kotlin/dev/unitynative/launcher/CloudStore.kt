@@ -245,6 +245,8 @@ class SteamCloudStore(credentials: TokenStore.Credentials) : CloudStore {
          * SteamOnlineSubsystem.UserId is GetSteamID().GetAccountID(). See
          * [canonicalPrefix].
          */
-        const val CLOUD_ROOT = "%WinAppDataLocalLow%Team Cherry/Hollow Knight Silksong/"
+        val CLOUD_ROOT: String
+            get() = Games.current.steamCloudRoot
+                ?: throw java.io.IOException("${Games.current.name} has no Steam Cloud layout in its game.json")
     }
 }

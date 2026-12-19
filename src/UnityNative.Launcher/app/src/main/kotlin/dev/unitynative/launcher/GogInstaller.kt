@@ -48,10 +48,10 @@ import java.util.zip.CRC32
 object GogInstaller {
 
     /** Hollow Knight: Silksong on GOG. */
-    const val PRODUCT_ID = "1558393671"
+    val PRODUCT_ID: String get() = Games.current.gogOrThrow.productId
 
     /** Where the game is inside the installer's ZIP. */
-    internal const val GAME_PREFIX = "data/noarch/game/"
+    internal val GAME_PREFIX: String get() = Games.current.gogOrThrow.installerPrefix
 
     /** MojoSetup's description of the installer: name, version, build, language, product id. */
     private const val GAME_INFO = "data/noarch/gameinfo"
@@ -97,7 +97,7 @@ object GogInstaller {
     // ── what was chosen ────────────────────────────────────────────────────
 
     private fun choiceFile(context: Context): File? =
-        context.getExternalFilesDir(null)?.let { File(it, CHOICE) }
+        Games.externalDir(context)?.let { File(it, CHOICE) }
 
     /** The installer the user picked, if it has not been unpacked yet. */
     fun chosen(context: Context): Uri? {
@@ -323,7 +323,7 @@ object GogInstaller {
         /** Why this is not an installer the port can be built from, or null. */
         fun problem(): String? {
             info?.productId?.let { id ->
-                if (id != PRODUCT_ID) return "that is the GOG installer for ${info.name}, not for Silksong"
+                if (id != PRODUCT_ID) return "that is the GOG installer for ${info.name}, not for ${Games.current.name}"
             }
             if (files.isEmpty()) return "that file is not a GOG game installer"
             if (files.none { isLast(it.second) }) {
@@ -331,7 +331,7 @@ object GogInstaller {
             }
             if (files.none { it.second == "UnityPlayer.so" }) {
                 return "that is not the Linux installer. This port is built from the Linux version " +
-                    "of Silksong, which GOG offers as a .sh file"
+                    "of ${Games.current.name}, which GOG offers as a .sh file"
             }
             return null
         }

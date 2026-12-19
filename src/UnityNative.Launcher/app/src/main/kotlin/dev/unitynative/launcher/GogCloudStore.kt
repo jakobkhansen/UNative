@@ -190,11 +190,11 @@ class GogCloudStore private constructor(
             GogAuth.gameClient(context)?.let { return it }
             val builds = getJson("https://content-system.gog.com/products/${GogInstaller.PRODUCT_ID}/os/windows/builds?generation=2")
             val link = builds.optJSONArray("items")?.optJSONObject(0)?.optString("link").orEmpty()
-            if (link.isEmpty() || !GogApi.isTrustedGogUrl(link)) throw IOException("GOG lists no Windows build for Silksong")
+            if (link.isEmpty() || !GogApi.isTrustedGogUrl(link)) throw IOException("GOG lists no Windows build for ${Games.current.shortName}")
             val manifest = JSONObject(String(inflateIfCompressed(getBytes(link)), Charsets.UTF_8))
             val id = manifest.optString("clientId")
             val secret = manifest.optString("clientSecret")
-            if (id.isEmpty() || secret.isEmpty()) throw IOException("Silksong's GOG build names no cloud client")
+            if (id.isEmpty() || secret.isEmpty()) throw IOException("${Games.current.shortName}'s GOG build names no cloud client")
             GogAuth.keepGameClient(context, id, secret)
             return id to secret
         }

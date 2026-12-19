@@ -15,6 +15,8 @@ import java.nio.channels.FileChannel
 import java.nio.file.StandardOpenOption
 
 class GogInstallerTest {
+    @org.junit.Before fun selectGame() { TestGames.useSilksong() }
+
     @get:Rule val temp = TemporaryFolder()
 
     private val game = mapOf(
@@ -86,7 +88,7 @@ class GogInstallerTest {
     @Test fun anotherGamesInstallerIsRefused() {
         val sh = installer(productId = "1207664663", name = "Hollow Knight")
         open(sh) { installer ->
-            assertEquals("that is the GOG installer for Hollow Knight, not for Silksong", installer.problem())
+            assertEquals("that is the GOG installer for Hollow Knight, not for ${Games.current.name}", installer.problem())
         }
     }
 }

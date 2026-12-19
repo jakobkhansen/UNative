@@ -1,0 +1,16 @@
+{
+  "_comment": [
+    "The shared build every game starts from. A game's game.json either says",
+    "\"recipe\": \"standard\" to run exactly this, or lists its own steps --",
+    "usually these with its extra steps placed between them.",
+    "",
+    "acquire        get the game files (Steam download, GOG, or a folder copy)",
+    "engine         fetch the Unity Android player + IL2CPP, dex the player,",
+    "               fetch the native toolchain, stage the .NET runtime",
+    "patches        compile the game's patches (core modules + games/<name>/patches)",
+    "il2cpp         convert the managed assemblies to C++",
+    "native         compile and link libil2cpp.so on the device",
+    "player-image   assemble and install the player image (data.apk)"
+  ],
+  "steps": ["acquire", "engine", "patches", "il2cpp", "native", "player-image"]
+}

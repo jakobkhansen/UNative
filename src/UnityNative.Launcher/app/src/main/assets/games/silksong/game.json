@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "id": "silksong",
+  "name": "Hollow Knight: Silksong",
+  "shortName": "Silksong",
+  "developer": "Team Cherry",
+  "icon": "icon.png",
+  "hidden": false,
+
+  "dataDir": "Hollow Knight Silksong_Data",
+
+  "unity": {
+    "engineForGame": {
+      "6000.0.50f1-uum-100966-branch1": "6000.0.52f1"
+    }
+  },
+
+  "stores": {
+    "steam": { "appId": 1030300, "depotId": 1030303, "os": "linux", "branch": "public" },
+    "gog": { "productId": "1558393671", "installerPrefix": "data/noarch/game/" }
+  },
+
+  "cloud": {
+    "steam": { "root": "%WinAppDataLocalLow%Team Cherry/Hollow Knight Silksong/" }
+  },
+
+  "patches": {
+    "assembly": "SilksongPatches",
+    "core": ["base", "perf", "inputsystem", "dualscreen"]
+  },
+
+  "features": ["dualscreen", "mods", "skip-intro", "top-hud", "wide-aspect", "perf-overlay", "direct-present"],
+
+  "recipe": [
+    "acquire",
+    "engine",
+    "unity-package:inputsystem",
+    "safe-io",
+    "patches",
+    "mods",
+    "il2cpp",
+    "native",
+    "player-image",
+    "content-retarget"
+  ]
+}

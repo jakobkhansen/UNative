@@ -63,7 +63,7 @@ import java.util.concurrent.atomic.AtomicLong
 object CloudSync {
 
     // Hollow Knight: Silksong. Same as the .NET launcher.
-    const val APP_ID = 1030300
+    val APP_ID: Int get() = Games.current.steamOrThrow.appId
 
     // Cloud transfers are latency-bound: every file is its own
     // begin/commit RPC pair plus a CDN round-trip, and Steam has no

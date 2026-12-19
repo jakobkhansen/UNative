@@ -1,0 +1,8 @@
+{
+  "_comment": "This module's entry points. A game that lists the module in game.json patches.core gets them, ahead of its own; see core/patches/README.md.",
+  "entryPoints": [
+    { "className": "TapLatch", "methodName": "Bootstrap", "loadTypes": 1 },
+    { "className": "TriggerClick", "methodName": "Bootstrap", "loadTypes": 1 },
+    { "className": "PadEventOrder", "methodName": "Bootstrap", "loadTypes": 1 }
+  ]
+}

@@ -12,6 +12,8 @@ import java.io.File
 import java.io.IOException
 
 class DepotCopyTest {
+    @org.junit.Before fun selectGame() { TestGames.useSilksong() }
+
     @get:Rule val temp = TemporaryFolder()
     private lateinit var source: File
     private lateinit var dest: File
