@@ -20,7 +20,7 @@ object BuildInstallation {
      * fixed per screen. The assets cannot change under a running process, so
      * the walk over them is done once per engine.
      */
-    fun signature(assets: AssetManager, engine: String): String = signatures.getOrPut(engine) {
+    fun signature(assets: AssetManager, engine: String): String = signatures.getOrPut("${Games.current.id}|$engine") {
         val md = MessageDigest.getInstance("SHA-256")
         // The engine is not among the assets -- it is downloaded on the device
         // -- but a game built against one engine cannot run on another, so a
@@ -34,9 +34,15 @@ object BuildInstallation {
                 for (name in names) walk("$path/$name")
             }
         }
+        // The tools, the shared patch modules and recipes, and this game's
+        // own folder (game.json and patches): a change to any of them is a
+        // different build. Another game's folder is not.
         walk("ondevice")
-        // Earlier markers could survive an interrupted same-APK mod rebuild.
-        "2|" + md.digest().joinToString("") { "%02x".format(it) }.take(16)
+        walk("core")
+        walk(Games.current.assetDir)
+        // 3: the content link moved to files/a/<key> (PlayerImage.contentRoot),
+        // and a catalog repointed for the old layout points at nothing.
+        "3|" + md.digest().joinToString("") { "%02x".format(it) }.take(16)
     }
 
     private fun haveOutputs(pkg: File): Boolean {

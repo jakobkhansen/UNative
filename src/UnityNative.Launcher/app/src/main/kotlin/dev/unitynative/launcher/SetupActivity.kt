@@ -1622,7 +1622,7 @@ class SetupActivity : Activity() {
                                 .collect { setBusy(true, it.step, it.fraction, it.detail) }
                             setBusy(true, "packing the player image", -1f, "")
                             withContext(Dispatchers.IO) {
-                                PlayerImage.install(out, pkgDir, Games.internalDir(this@SetupActivity), depot)
+                                PlayerImage.install(out, pkgDir, File(PlayerImage.contentRootFor(this@SetupActivity)), depot)
                                 PlayerImage.markCurrent(out, depot)
                             }
                         }

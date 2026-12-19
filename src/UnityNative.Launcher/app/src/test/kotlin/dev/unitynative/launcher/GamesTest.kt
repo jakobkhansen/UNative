@@ -69,5 +69,18 @@ class GamesTest {
         assertEquals("N", rows.getJSONObject(1).getString("nameSpace"))
     }
 
+    @Test fun contentRootsFitTheCatalogsField() {
+        val pkg = "com.jakobkhansen.unitynative"
+        assertEquals("/data/data/$pkg/files/a/silksong", PlayerImage.contentRoot(pkg, "silksong"))
+        val long = PlayerImage.contentRoot(pkg, "a-game-with-a-very-long-id")
+        assertTrue(long.toByteArray().size <= PlayerImage.CATALOG_PATH_BYTES)
+        assertEquals(long, PlayerImage.contentRoot(pkg, "a-game-with-a-very-long-id"))
+        assertTrue(long != PlayerImage.contentRoot(pkg, "a-game-with-a-very-long-id2"))
+        for (dir in TestGames.dirs()) {
+            val root = PlayerImage.contentRoot(pkg, TestGames.load(dir).id)
+            assertTrue(root, root.toByteArray().size <= PlayerImage.CATALOG_PATH_BYTES)
+        }
+    }
+
     private fun json(recipe: String) = """{"schema": 1, "id": "test", "name": "Test", "dataDir": "Test_Data", "recipe": $recipe}"""
 }

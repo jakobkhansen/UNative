@@ -453,9 +453,9 @@ public class GameActivity extends PlayerActivity
     // correct for a depot the app downloaded itself.
     private void linkContent()
     {
-        java.io.File link = new java.io.File(getFilesDir(), "aa");
+        java.io.File link = contentLink();
         java.io.File ext = getExternalFilesDir(null);
-        if (ext == null) return;
+        if (ext == null || link == null) return;
 
         // The launcher's answer first, then where a download leaves the
         // bundles, then the staging directory used before one exists. First
@@ -479,6 +479,7 @@ public class GameActivity extends PlayerActivity
             // stale link, and is left alone.
             if (link.isDirectory() && !isSymlink(link)) return;
             link.delete();
+            link.getParentFile().mkdirs();
             android.system.Os.symlink(target.getAbsolutePath(), link.getAbsolutePath());
             android.util.Log.i(TAG, "content: " + link + " -> " + target);
         }
@@ -492,6 +493,30 @@ public class GameActivity extends PlayerActivity
     {
         try { return !f.getCanonicalPath().equals(f.getAbsolutePath()); }
         catch (java.io.IOException e) { return false; }
+    }
+
+    // The path the game's catalog was repointed at: /data/data/<pkg>/files/a/<key>,
+    // inside a 56-byte budget. Must match PlayerImage.contentRoot in the launcher.
+    private java.io.File contentLink()
+    {
+        String id = gameId();
+        if (id == null) return null;
+        String prefix = "/data/data/" + getPackageName() + "/files/a/";
+        int room = 56 - prefix.length();
+        if (room < 6) return null;
+        String key = id;
+        if (id.length() > room)
+        {
+            try
+            {
+                byte[] d = java.security.MessageDigest.getInstance("SHA-1").digest(id.getBytes("UTF-8"));
+                StringBuilder hex = new StringBuilder();
+                for (byte b : d) hex.append(String.format("%02x", b));
+                key = hex.substring(0, room);
+            }
+            catch (Exception e) { return null; }
+        }
+        return new java.io.File(prefix + key);
     }
 
     /**

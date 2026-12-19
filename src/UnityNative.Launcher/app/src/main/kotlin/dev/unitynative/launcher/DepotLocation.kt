@@ -237,7 +237,7 @@ object DepotLocation {
      * folder does not need a rebuild to take effect.
      */
     fun relink(context: Context, depot: File) {
-        PlayerImage.linkContent(Games.internalDir(context), depot)
+        PlayerImage.linkContent(File(PlayerImage.contentRootFor(context)), depot)
         val content = contentDir(depot) ?: return
         val out = Games.externalDir(context)?.let { File(it, CONTENT_POINTER) } ?: return
         try {

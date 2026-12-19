@@ -58,7 +58,7 @@ object BuildReset {
     private val EXTERNAL = listOf("build", "staging", "depot-staging")
 
     /** Under filesDir, on internal storage. */
-    private val INTERNAL = listOf("pkg", "unity-dex", "aa")
+    private val INTERNAL = listOf("pkg", "unity-dex")
 
     /**
      * Deletes the build, and the game's files too when [removeGameFiles].
@@ -79,6 +79,8 @@ object BuildReset {
         }
 
         for (name in INTERNAL) freed += remove(File(Games.internalDir(context), name))
+        // The content link: unlinked, never followed (see deleteTree).
+        freed += remove(File(PlayerImage.contentRootFor(context)))
 
         if (removeGameFiles) {
             // A folder the user picked is forgotten, never deleted: whatever is

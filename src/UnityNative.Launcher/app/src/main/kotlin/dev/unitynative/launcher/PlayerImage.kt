@@ -116,9 +116,28 @@ object PlayerImage {
      * depot's real path is far past the budget before the game's own
      * directory name is even counted. The short path is a symlink to the real
      * tree, made by install below.
+     *
+     * One per game, so that building one game never moves the content of
+     * another that may be running: files/a/<key>, where the key is the game's
+     * id when it fits and a hash of it when it does not. /data/data rather
+     * than /data/user/0 for the two bytes. GameActivity.contentLink computes
+     * the same path and must stay in step with this.
      */
-    fun contentRootFor(context: android.content.Context): String =
-        "/data/user/0/${context.packageName}/files/games/${Games.current.id}/aa"
+    fun contentRootFor(context: android.content.Context, game: Game = Games.current): String =
+        contentRoot(context.packageName, game.id)
+
+    const val CATALOG_PATH_BYTES = 56
+
+    internal fun contentRoot(packageName: String, id: String): String {
+        val prefix = "/data/data/$packageName/files/a/"
+        val room = CATALOG_PATH_BYTES - prefix.toByteArray().size
+        if (room < 6) throw IOException("the package name $packageName leaves no room for a content path")
+        val key = if (id.length <= room) id else sha1Hex(id).take(room)
+        return prefix + key
+    }
+
+    private fun sha1Hex(s: String): String =
+        MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
 
     fun isPresent(root: File): Boolean =
         File(imageDir(root), "globalgamemanagers").isFile &&
@@ -377,7 +396,7 @@ object PlayerImage {
      * the depot, reached through a link at the short path the catalog was
      * repointed at.
      */
-    fun install(root: File, pkgDir: File, filesDir: File, depot: File) {
+    fun install(root: File, pkgDir: File, contentLink: File, depot: File) {
         val out = File(pkgDir, "data.apk")
         pkgDir.mkdirs()
 
@@ -411,7 +430,7 @@ object PlayerImage {
         // The catalog's content root is a fixed 56-byte field, which fits an
         // internal path and not the depot's real one -- the game's directory
         // name alone is most of the budget. So the short path is a link.
-        linkContent(filesDir, depot)
+        linkContent(contentLink, depot)
         LauncherLog.log("packed $entries file(s) into $out (${out.length()} bytes)")
     }
 
@@ -423,11 +442,12 @@ object PlayerImage {
      * changing. Skipping the pack must not also skip this, or the game comes
      * up with no content and a catalog pointing at nothing.
      */
-    fun linkContent(filesDir: File, depot: File) {
+    fun linkContent(link: File, depot: File) {
         depotData(depot)?.let { data ->
             val content = File(data, "StreamingAssets/aa")
             if (content.isDirectory) {
-                ToolchainFetcher.symlink(content.absolutePath, File(filesDir, "aa"))
+                link.parentFile?.mkdirs()
+                ToolchainFetcher.symlink(content.absolutePath, link)
             }
         }
     }
