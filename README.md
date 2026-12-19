@@ -1,4 +1,11 @@
-# Silksong Android
+# Unity Native
+
+An Android launcher that turns your own copies of Unity PC games into native
+arm64 Android builds, on the device itself. It grew out of
+[SilksongAndroid](https://github.com/jakobkhansen/SilksongAndroid) and is being
+generalised to support several games, each described by its own build recipe.
+
+The rest of this README still describes the Silksong port it started from.
 
 **Hollow Knight: Silksong** Android port with dual-screen capabilites, optional
 Steam integration for game files and cloud saves, and the same for the GOG version.

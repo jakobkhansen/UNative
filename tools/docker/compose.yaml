@@ -37,7 +37,7 @@ services:
         # a repeat build's ~10 minutes of D8 into a cache hit -- which is the
         # difference between a container build being usable and being something
         # you start and walk away from. Same directory a host build uses.
-        - silksong-build:/root/.cache/silksong
+        - unitynative-build:/root/.cache/unitynative
         # The host's NuGet cache. bundle-surgery pins both of its packages, so
         # with them already extracted here the restore needs no network at all
         # -- which matters on a machine whose policy blocks api.nuget.org.
@@ -85,4 +85,4 @@ services:
 volumes:
   silksong-gradle:
   silksong-unity-player:
-  silksong-build:
+  unitynative-build:

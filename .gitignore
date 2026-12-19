@@ -4,7 +4,7 @@ obj/
 .vs/
 
 # The built APK. Nothing else lands here -- the staging tree and the fetched
-# player module live under ~/.cache/silksong, outside the checkout.
+# player module live under ~/.cache/unitynative, outside the checkout.
 /build/
 
 PLAN.md
@@ -13,19 +13,19 @@ PLAN.md
 .claude/
 
 # Gradle build intermediates. Per-machine paths; never commit.
-src/SilksongLauncher.Launcher/app/build/
+src/UnityNative.Launcher/app/build/
 
 # CMake's own working tree for the monojni build. Absolute paths to the NDK,
 # regenerated from CMakeLists.txt on any machine that builds.
-src/SilksongLauncher.Launcher/app/.cxx/
+src/UnityNative.Launcher/app/.cxx/
 
 # The Gradle wrapper Android Studio writes when the project is opened. Nothing
 # builds with it: tools/depot-to-apk drives Gradle out of the Unity player
 # module (8.11), and the wrapper pins a version that fails to configure this
 # project at all. Keeping it out avoids offering a broken second way to build.
-src/SilksongLauncher.Launcher/gradle/wrapper/
-src/SilksongLauncher.Launcher/gradlew
-src/SilksongLauncher.Launcher/gradlew.bat
+src/UnityNative.Launcher/gradle/wrapper/
+src/UnityNative.Launcher/gradlew
+src/UnityNative.Launcher/gradlew.bat
 
 # adb logcat dumps and pulled device state from a debugging session. Useful
 # while a bug is open, meaningless afterwards, and megabytes either way.
@@ -45,7 +45,7 @@ tools/depot-to-apk/dev.env
 # script, bundle-surgery's build output, and the patch sources. Committing them
 # would mean two copies of the same file with nothing keeping them in step --
 # and a stale one has already shipped in an APK once, which cost an afternoon.
-src/SilksongLauncher.Launcher/app/src/main/assets/ondevice/
+src/UnityNative.Launcher/app/src/main/assets/ondevice/
 
 # Caches the release workflow bind-mounts into the build container: Unity's
 # Android player module, NuGet packages, and the keystore it materialises from

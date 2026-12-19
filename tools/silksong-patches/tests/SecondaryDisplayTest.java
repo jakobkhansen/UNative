@@ -1,4 +1,4 @@
-package dev.silksong.shell;
+package dev.unitynative.shell;
 
 public final class SecondaryDisplayTest
 {

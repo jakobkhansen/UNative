@@ -34,7 +34,7 @@ try {
         (Join-Path $shell 'FrameDeadline.java') `
         (Join-Path $tests 'SecondaryDisplayTest.java')
     if ($LASTEXITCODE -ne 0) { throw 'Secondary-display test compilation failed' }
-    java -cp ($javaOut + [System.IO.Path]::PathSeparator + $cp) dev.silksong.shell.SecondaryDisplayTest
+    java -cp ($javaOut + [System.IO.Path]::PathSeparator + $cp) dev.unitynative.shell.SecondaryDisplayTest
     if ($LASTEXITCODE -ne 0) { throw 'Secondary-display regression tests failed' }
 }
 finally {

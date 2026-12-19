@@ -4,7 +4,7 @@ Everything runs through `tools/depot-to-apk/dev.sh`. One command rebuilds the
 launcher, repackages the APK and installs it, in about three minutes.
 
 The APK lands in `build/`. Everything else the build produces or downloads
-lives under `~/.cache/silksong` (override with `SILKSONG_CACHE`, `BUILD_ROOT`
+lives under `~/.cache/unitynative` (override with `UNITYNATIVE_CACHE`, `BUILD_ROOT`
 or `PLAYER_ROOT`).
 
 ## Setup
@@ -159,7 +159,7 @@ are not trusted and need one cached rebuild.
 
 The launcher has filesystem-backed JVM regressions for these checkpoints, for the copy, for
 unpacking and downloading GOG's installer, and for GOG's cloud-save protocol.
-Run `:app:testReleaseUnitTest --tests dev.silksong.launcher.BuildInstallationTest --tests dev.silksong.launcher.DepotCopyTest --tests dev.silksong.launcher.GogInstallerTest --tests dev.silksong.launcher.GogFetcherTest --tests dev.silksong.launcher.GogCloudStoreTest`
+Run `:app:testReleaseUnitTest --tests dev.unitynative.launcher.BuildInstallationTest --tests dev.unitynative.launcher.DepotCopyTest --tests dev.unitynative.launcher.GogInstallerTest --tests dev.unitynative.launcher.GogFetcherTest --tests dev.unitynative.launcher.GogCloudStoreTest`
 with the player module's Gradle, the same one used by `dev.sh`; the Android
 Studio-generated wrapper is not supported.
 
@@ -270,7 +270,7 @@ So the dual-screen code ships these diagnostics, switched on by a file rather
 than compiled in:
 
 ```sh
-F=/sdcard/Android/data/com.jakobkhansen.silksong/files/dualscreen_v2
+F=/sdcard/Android/data/com.jakobkhansen.unitynative/files/dualscreen_v2
 
 adb shell "echo 'probe=1'    > $F"   # dump the inventory hierarchy to logcat
 adb shell "echo 'testcard=1' > $F"   # draw the second screen's test card
@@ -281,11 +281,11 @@ adb shell "echo 'map_diag=1' > $F"   # log the map panel's state as it changes
 # and page to the log but writes no files -- writing them all locks the device
 # up hard enough to need adb to recover it.
 adb shell "echo 'sprite_dump=UI_tool_slot' > $F"
-adb pull /sdcard/Android/data/com.jakobkhansen.silksong/files/sprites
+adb pull /sdcard/Android/data/com.jakobkhansen.unitynative/files/sprites
 
 adb shell "rm -f $F"                 # back to normal
 
-adb shell am force-stop com.jakobkhansen.silksong   # settings are read once per process
+adb shell am force-stop com.jakobkhansen.unitynative   # settings are read once per process
 adb logcat -d | grep DsProbe
 ```
 

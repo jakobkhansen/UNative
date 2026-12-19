@@ -1,4 +1,4 @@
-package dev.silksong.shell;
+package dev.unitynative.shell;
 
 import android.app.Activity;
 import android.content.Intent;
@@ -33,7 +33,7 @@ import com.unity3d.player.UnityPlayerForActivityOrService;
 //
 //   - com.unity3d.player.* is not in this APK. These types resolve at runtime
 //     from the dex the app builds on the device out of the player module it
-//     downloads (see SilksongApp and UnityDex). They are on the compile
+//     downloads (see UnityNativeApp and UnityDex). They are on the compile
 //     classpath here and nowhere in the shipped dex, which is exactly the
 //     distinction that matters.
 public class PlayerActivity extends Activity implements IUnityPlayerLifecycleEvents

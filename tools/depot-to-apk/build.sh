@@ -42,8 +42,8 @@ OUT="${OUT:-$BUILD_ROOT/depot-apk}"
 APK_DIR="${APK_DIR:-$REPO_ROOT/build}"
 STEPS="${STEPS:-5,6}"
 
-PKG="${PKG:-com.jakobkhansen.silksong}"
-APP_LABEL="${APP_LABEL:-Hollow Knight: Silksong}"
+PKG="${PKG:-com.jakobkhansen.unitynative}"
+APP_LABEL="${APP_LABEL:-Unity Native}"
 # The version the engine reports, which every serialized file is normalised to:
 # the game's files may carry another (the game before its 6000.0.61f1 update
 # was stamped with an internal 6000.0.50f1 branch, and is built with
@@ -91,7 +91,7 @@ fail() { printf '\033[31m[forge] FAIL:\033[0m %s\n' "$*" >&2; exit 1; }
 # Where the launcher's build output lands. Both the shell step and the
 # packaging step need it -- one for the classes, the other for the native
 # libraries that come with them -- so it is resolved once, here.
-LAUNCHER_OUT="$REPO_ROOT/src/SilksongLauncher.Launcher/app/build/outputs"
+LAUNCHER_OUT="$REPO_ROOT/src/UnityNative.Launcher/app/build/outputs"
 LAUNCHER_AAR="${LAUNCHER_AAR:-$LAUNCHER_OUT/aar/app-release.aar}"
 LAUNCHER_DEPS="${LAUNCHER_DEPS:-$LAUNCHER_OUT/runtime-deps}"
 
@@ -119,11 +119,11 @@ fi
 # The APK's filename, which is what a person downloading it sees.
 #
 # Named after the project and its version rather than the application id: a
-# file called com.jakobkhansen.silksong.apk says nothing useful in a downloads
+# file called com.jakobkhansen.unitynative.apk says nothing useful in a downloads
 # folder, and says nothing at all about which build it is. VERSION at the repo
 # root is the single source of truth, and dev.sh and the Makefile derive the
 # same name from the same file.
-APK_NAME="${APK_NAME:-SilksongAndroid-$VERSION_NAME.apk}"
+APK_NAME="${APK_NAME:-UnityNative-$VERSION_NAME.apk}"
 
 if [[ -z "${VERSION_CODE:-}" ]]; then
     _core="${VERSION_NAME%%-*}"
@@ -167,7 +167,7 @@ VARIATION="$AP/Variations/il2cpp/Release"
 # for its package with the same IDs (aapt2 --extra-packages), and dex its
 # classes together with the runtime JARs its dependencies need. Build it with:
 #
-#   cd src/SilksongLauncher.Launcher && gradle :app:assembleRelease :app:collectRuntimeDeps
+#   cd src/UnityNative.Launcher && gradle :app:assembleRelease :app:collectRuntimeDeps
 #
 # Without it the APK still builds and boots straight into the game, which is
 # what the on-device pipeline wants -- it has no Kotlin toolchain.
@@ -202,13 +202,13 @@ step_5_apk_shell() {
         app_attrs='android:debuggable="true"'
     fi
     if (( have_launcher )); then
-        app_attrs="$app_attrs"' android:name="dev.silksong.launcher.SilksongApp" android:appCategory="game"'
+        app_attrs="$app_attrs"' android:name="dev.unitynative.launcher.UnityNativeApp" android:appCategory="game"'
         # The launcher screens sit in their own process so that the game
         # calling System.exit on quit does not take them with it.
         launcher_block=$(cat <<'XML'
         <meta-data android:name="android.game_mode_config"
                    android:resource="@xml/game_mode_config" />
-        <activity android:name="dev.silksong.launcher.SetupActivity"
+        <activity android:name="dev.unitynative.launcher.SetupActivity"
             android:exported="true" android:process=":launcher"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
@@ -217,27 +217,27 @@ step_5_apk_shell() {
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name="dev.silksong.launcher.LauncherActivity"
+        <activity android:name="dev.unitynative.launcher.LauncherActivity"
             android:exported="false" android:process=":launcher"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
-        <activity android:name="dev.silksong.launcher.LoginActivity"
+        <activity android:name="dev.unitynative.launcher.LoginActivity"
             android:exported="false" android:process=":launcher"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
-        <activity android:name="dev.silksong.launcher.GogLoginActivity"
+        <activity android:name="dev.unitynative.launcher.GogLoginActivity"
             android:exported="false" android:process=":launcher"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
-        <activity android:name="dev.silksong.launcher.SettingsActivity"
+        <activity android:name="dev.unitynative.launcher.SettingsActivity"
             android:exported="false" android:process=":launcher"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
-        <activity android:name="dev.silksong.launcher.LogActivity"
+        <activity android:name="dev.unitynative.launcher.LogActivity"
             android:exported="false" android:process=":launcher"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
-        <activity android:name="dev.silksong.launcher.ModsActivity"
+        <activity android:name="dev.unitynative.launcher.ModsActivity"
             android:exported="false" android:process=":launcher"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
@@ -248,9 +248,9 @@ step_5_apk_shell() {
           that the next run never asks for a process whose predecessor is
           still being reaped.
         -->
-        <service android:name="dev.silksong.launcher.MonoService"
+        <service android:name="dev.unitynative.launcher.MonoService"
             android:exported="false" android:process=":builder" />
-        <service android:name="dev.silksong.launcher.MonoServiceAlt"
+        <service android:name="dev.unitynative.launcher.MonoServiceAlt"
             android:exported="false" android:process=":builder2" />
 XML
 )
@@ -363,7 +363,7 @@ $launcher_block
           both: the game is landscape, and a window the user has shaped by
           hand is the user's business.
         -->
-        <activity android:name="dev.silksong.shell.GameActivity"
+        <activity android:name="dev.unitynative.shell.GameActivity"
             android:exported="true" android:launchMode="singleTask"
             android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|layoutDirection|density"
             android:screenOrientation="sensorLandscape"
@@ -402,12 +402,12 @@ EOF
     "$(bt_tool "$bt" aapt2)" compile -o "$sh/res.zip" --dir "$sh/res"
     if (( have_launcher )); then
         # The launcher's own layouts and strings. Its compiled code refers to
-        # them through dev.silksong.launcher.R, which AGP would normally
+        # them through dev.unitynative.launcher.R, which AGP would normally
         # regenerate at app-build time with the final IDs; --extra-packages is
         # the same thing, emitting a second R.java for that package.
         "$(bt_tool "$bt" aapt2)" compile -o "$sh/res-launcher.zip" --dir "$sh/aar/res"
         link_res+=(-R "$sh/res-launcher.zip")
-        extra_pkg=(--extra-packages dev.silksong.launcher)
+        extra_pkg=(--extra-packages dev.unitynative.launcher)
     fi
     "$(bt_tool "$bt" aapt2)" link -o "$sh/base.apk" -I "$android_jar" \
         --manifest "$sh/AndroidManifest.xml" "${link_res[@]}" --auto-add-overlay \

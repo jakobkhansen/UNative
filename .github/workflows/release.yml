@@ -130,7 +130,7 @@ jobs:
             keytool -genkeypair -v -keystore "$RUNNER_TEMP/release.jks" \
               -storepass android -keypass android -alias silksong \
               -keyalg RSA -keysize 2048 -validity 30 \
-              -dname "CN=SilksongAndroid dry run, OU=CI, O=SilksongAndroid, C=US" >/dev/null
+              -dname "CN=UnityNative dry run, OU=CI, O=UnityNative, C=US" >/dev/null
             echo "::warning::No ANDROID_KEYSTORE_BASE64 secret; generated a throwaway key. Fine for a dry run, never for a release."
           else
             echo "::error::No ANDROID_KEYSTORE_BASE64 secret. A published APK needs a stable signing key or nobody can update in place. See the comment in this workflow."
@@ -171,9 +171,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .ci-cache/build
-          key: dex-${{ hashFiles('src/SilksongLauncher.Launcher/app/build.gradle.kts') }}-${{ github.sha }}
+          key: dex-${{ hashFiles('src/UnityNative.Launcher/app/build.gradle.kts') }}-${{ github.sha }}
           restore-keys: |
-            dex-${{ hashFiles('src/SilksongLauncher.Launcher/app/build.gradle.kts') }}-
+            dex-${{ hashFiles('src/UnityNative.Launcher/app/build.gradle.kts') }}-
             dex-
 
       - name: Build the APK
@@ -190,7 +190,7 @@ jobs:
             -v "$PWD:/workspace" \
             -v "$PWD/.ci-cache/unity-player:/opt/unity-player" \
             -v "$PWD/.ci-cache/nuget:/root/.nuget/packages" \
-            -v "$PWD/.ci-cache/build:/root/.cache/silksong" \
+            -v "$PWD/.ci-cache/build:/root/.cache/unitynative" \
             -e GRADLE_DAEMON=0 \
             -e DEBUGGABLE=0 \
             -e KEYSTORE=/workspace/.ci-cache/release.jks \
@@ -241,7 +241,7 @@ jobs:
             exit 1
           fi
 
-          out="SilksongAndroid-${{ steps.version.outputs.version }}.apk"
+          out="UnityNative-${{ steps.version.outputs.version }}.apk"
           # The build already names it this, but not if APK_NAME was overridden
           # somewhere; copying only when they differ keeps both cases working
           # and avoids cp refusing to copy a file onto itself.

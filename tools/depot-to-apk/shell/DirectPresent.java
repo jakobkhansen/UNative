@@ -1,4 +1,4 @@
-package dev.silksong.shell;
+package dev.unitynative.shell;
 
 import android.app.Activity;
 import android.os.Build;
@@ -45,7 +45,7 @@ import java.util.List;
 // the main thread, twice a second.
 final class DirectPresent implements Choreographer.FrameCallback
 {
-    private static final String TAG = "SilksongDirectPresent";
+    private static final String TAG = "UnityNativeDirectPresent";
     private static final String SETTINGS = "game-settings.txt";
     private static final String KEY = "direct_present";
     // Unity creates the second screen's Presentation late and recreates

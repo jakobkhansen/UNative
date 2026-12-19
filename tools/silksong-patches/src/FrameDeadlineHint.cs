@@ -53,7 +53,7 @@ public class FrameDeadlineHint : MonoBehaviour
                 enabled = false;
                 return;
             }
-            using (var cls = new AndroidJavaClass("dev.silksong.shell.FrameDeadline"))
+            using (var cls = new AndroidJavaClass("dev.unitynative.shell.FrameDeadline"))
                 _class = AndroidJNI.NewGlobalRef(cls.GetRawClass());
             _report = AndroidJNI.GetStaticMethodID(_class, "report", "(J)V");
             if (_report == IntPtr.Zero) throw new MissingMethodException("FrameDeadline.report");

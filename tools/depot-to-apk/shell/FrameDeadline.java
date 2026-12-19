@@ -1,4 +1,4 @@
-package dev.silksong.shell;
+package dev.unitynative.shell;
 
 import android.content.Context;
 import android.os.Build;
@@ -40,7 +40,7 @@ import java.util.List;
 // Only active with Direct present, the mode that needs the deadline.
 final class FrameDeadline
 {
-    private static final String TAG = "SilksongFrameDeadline";
+    private static final String TAG = "UnityNativeFrameDeadline";
     static final long MARGIN_NS = 4_000_000L;
     static final long MIN_TARGET_NS = 2_000_000L;
     private static final long LOG_EVERY_NS = 10_000_000_000L;

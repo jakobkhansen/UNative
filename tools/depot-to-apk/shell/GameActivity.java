@@ -1,4 +1,4 @@
-package dev.silksong.shell;
+package dev.unitynative.shell;
 
 import android.os.Build;
 import android.os.Bundle;
@@ -24,7 +24,7 @@ import android.view.WindowManager;
 // side looks for.
 public class GameActivity extends PlayerActivity
 {
-    private static final String TAG = "SilksongShell";
+    private static final String TAG = "UnityNativeShell";
 
     // The engine does not dlopen its libraries by path, and does not go
     // looking for them on disk. It asks Java:
@@ -282,11 +282,11 @@ public class GameActivity extends PlayerActivity
             if (data.isFile()) addAssetPath(data.getAbsolutePath());
             else if (obbFile().isFile()) addAssetPath(obbFile().getAbsolutePath());
 
-            android.util.Log.i("SilksongShell", "package staged: apk=" + apk + " lib=" + lib);
+            android.util.Log.i("UnityNativeShell", "package staged: apk=" + apk + " lib=" + lib);
         }
         catch (Exception e)
         {
-            android.util.Log.e("SilksongShell", "could not stage the package: " + e);
+            android.util.Log.e("UnityNativeShell", "could not stage the package: " + e);
         }
     }
 

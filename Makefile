@@ -25,18 +25,18 @@ ADB     ?= adb
 # Windows path whose backslashes are already eaten -- C:Usersjakobhansen --
 # which is a valid-looking relative path that silently writes to the wrong
 # place. This yields /c/Users/... on Windows and $HOME everywhere else.
-SILKSONG_CACHE ?= $(shell cd ~ && pwd)/.cache/silksong
-BUILD_ROOT  ?= $(SILKSONG_CACHE)/build
-PLAYER_ROOT ?= $(SILKSONG_CACHE)/unity-player
+UNITYNATIVE_CACHE ?= $(shell cd ~ && pwd)/.cache/unitynative
+BUILD_ROOT  ?= $(UNITYNATIVE_CACHE)/build
+PLAYER_ROOT ?= $(UNITYNATIVE_CACHE)/unity-player
 # The one build output that belongs in the repo.
 APK_DIR ?= build
-export SILKSONG_CACHE BUILD_ROOT PLAYER_ROOT APK_DIR
+export UNITYNATIVE_CACHE BUILD_ROOT PLAYER_ROOT APK_DIR
 # Kept in step with dev.sh; only used by the targets that talk to the device.
-PKG     ?= com.jakobkhansen.silksong
+PKG     ?= com.jakobkhansen.unitynative
 # The APK is named for the project and its version, not the application id, so
 # that a downloaded file says what it is. Same VERSION file build.sh reads.
 VERSION ?= $(shell tr -d ' \t\r\n' < VERSION 2>/dev/null)
-APK     ?= $(APK_DIR)/SilksongAndroid-$(VERSION).apk
+APK     ?= $(APK_DIR)/UnityNative-$(VERSION).apk
 FILES   := /sdcard/Android/data/$(PKG)/files
 
 .PHONY: help dev dev-fast device-wipe install logcat game-logcat build-log \
@@ -106,7 +106,7 @@ game-reset: ## Make the app rebuild the game (keeps tools and depot)
 	@echo "Press Start porting in the app."
 
 logcat: ## Stream our logs
-	$(ADB) logcat -v time SilksongLauncher:V DualScreen:V AndroidRuntime:E *:S
+	$(ADB) logcat -v time UnityNative:V DualScreen:V AndroidRuntime:E *:S
 
 game-logcat: ## Stream Unity's logs from the running game
 	$(ADB) logcat -v brief Unity:V *:S
@@ -161,4 +161,4 @@ mod-check: ## Check a plugin against the shims (PLUGIN=a.dll[,b.dll])
 	@pwsh -NoProfile -File tools/bepinex-shim/check.ps1 -Plugin $(PLUGIN)
 
 clean: ## Remove build outputs
-	rm -rf "$(BUILD_ROOT)" "$(APK_DIR)" src/SilksongLauncher.Launcher/app/build tools/bundle-surgery/bin tools/bundle-surgery/obj tools/mod-weaver/bin tools/mod-weaver/obj
+	rm -rf "$(BUILD_ROOT)" "$(APK_DIR)" src/UnityNative.Launcher/app/build tools/bundle-surgery/bin tools/bundle-surgery/obj tools/mod-weaver/bin tools/mod-weaver/obj
