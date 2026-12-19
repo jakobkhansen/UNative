@@ -16,6 +16,7 @@ package dev.unitynative.launcher
 
 import android.content.Context
 import java.io.Closeable
+import java.io.IOException
 
 /** A save file in the cloud. [path] is the store's own name for it; [basename] is the file's name on the device. */
 data class CloudFile(val path: String, val basename: String, val size: Long, val timestampUnix: Long)
@@ -23,6 +24,13 @@ data class CloudFile(val path: String, val basename: String, val size: Long, val
 interface CloudStore : Closeable {
     /** For the log: "Steam Cloud", "GOG cloud". */
     val label: String
+
+    /**
+     * Who the cloud belongs to, as CloudSync records it beside what this
+     * device and that cloud last agreed on: "steam:<account>", "gog:<user>".
+     * A different account's cloud is a different set of saves.
+     */
+    val account: String
 
     /**
      * The save files directly in the game's save folder, and nothing below
@@ -49,14 +57,29 @@ sealed class CloudAccount {
     /** Signs in to the store. Network: not on the main thread. */
     abstract suspend fun open(context: Context): CloudStore
 
+    /** Whether [game]'s saves can sync with this kind of account at all. See [SaveProfile]. */
+    abstract fun syncs(game: Game): Boolean
+
     data class Steam(val credentials: TokenStore.Credentials) : CloudAccount() {
         override val label get() = "Steam"
-        override suspend fun open(context: Context): CloudStore = SteamCloudStore(credentials)
+        override suspend fun open(context: Context): CloudStore {
+            val game = Games.current
+            val layout = SaveProfile.require(game).steam
+                ?: throw IOException("${game.name} has no Steam Cloud saves")
+            return SteamCloudStore(credentials, game.steamOrThrow.appId, layout)
+        }
+        override fun syncs(game: Game) = game.steam != null && SaveProfile.of(game)?.steam != null
     }
 
     object Gog : CloudAccount() {
         override val label get() = "GOG"
-        override suspend fun open(context: Context): CloudStore = GogCloudStore.open(context)
+        override suspend fun open(context: Context): CloudStore {
+            val game = Games.current
+            val layout = SaveProfile.require(game).gog
+                ?: throw IOException("${game.name} has no GOG cloud saves")
+            return GogCloudStore.open(context, layout)
+        }
+        override fun syncs(game: Game) = game.gog != null && SaveProfile.of(game)?.gog != null
     }
 
     companion object {
@@ -81,13 +104,18 @@ sealed class CloudAccount {
             val steam = TokenStore(context)
             if (steam.read() != null) {
                 steam.clear()
+                DlcOwnership.forget(context)
                 LauncherLog.log("Signed out of Steam: signed in to GOG instead")
             }
         }
 
         fun signOut(context: Context, account: CloudAccount) {
             when (account) {
-                is Steam -> TokenStore(context).clear()
+                is Steam -> {
+                    TokenStore(context).clear()
+                    // DLC is the signed-in account's: nobody signed in owns none.
+                    DlcOwnership.forget(context)
+                }
                 Gog -> GogAuth.signOut(context)
             }
             LauncherLog.log("Signed out of ${account.label}")
@@ -107,12 +135,17 @@ sealed class CloudAccount {
  * Steam Cloud, through a Steam session signed in for the length of one
  * operation -- the same lifetime CloudSync always gave it.
  *
- * Steam names a save by its desktop path,
+ * Steam names a save by its desktop path, e.g.
  *   %WinAppDataLocalLow%Team Cherry/Hollow Knight Silksong/<accountId>/user1.dat
- * where the device has only `user1.dat`, so the account's folder is worked
- * out here ([prefix]) and the rest of the app sees basenames.
+ *   %GameInstall%saves/slot_0.mp
+ * where the device has only the file's name, so the save folder's prefix is
+ * worked out here ([SteamCloudLayout]) and the rest of the app sees basenames.
  */
-class SteamCloudStore(credentials: TokenStore.Credentials) : CloudStore {
+class SteamCloudStore(
+    private val credentials: TokenStore.Credentials,
+    private val appId: Int,
+    private val layout: SaveProfile.Steam,
+) : CloudStore {
 
     private val session = SteamSession()
     private val cloud: SteamCloudClient
@@ -129,124 +162,134 @@ class SteamCloudStore(credentials: TokenStore.Credentials) : CloudStore {
 
     override val label get() = "Steam Cloud"
 
+    override val account get() = "steam:${credentials.accountName}"
+
     /** Derived from the first listing, and kept for uploads of new files. */
     private var prefix: String? = null
 
     override fun list(): List<CloudFile> {
-        val all = cloud.enumerateFiles(CloudSync.APP_ID)
-        val p = derivePrefix(all, canonicalPrefix())
+        val all = cloud.enumerateFiles(appId)
+        val p = SteamCloudLayout.prefix(all.map { it.filename }, layout, accountId())
         prefix = p
-        val root = filterRootLevel(all, p)
+        val root = all.filter { SteamCloudLayout.isInFolder(it.filename, p, layout) }
         if (root.size != all.size) {
             LauncherLog.log(
-                "Cloud: ignoring ${all.size - root.size} non-root cloud entr(ies) " +
+                "Cloud: ignoring ${all.size - root.size} cloud entr(ies) outside $p " +
                     "(Restore_Points etc. — desktop-only backups)",
             )
         }
-        return root.map { CloudFile(it.filename, sanitizeFilename(it.filename), it.size, it.timestampUnix) }
+        return root.map { CloudFile(it.filename, SteamCloudLayout.basename(it.filename), it.size, it.timestampUnix) }
     }
 
     override fun pathFor(basename: String): String =
-        (prefix ?: derivePrefix(cloud.enumerateFiles(CloudSync.APP_ID), canonicalPrefix()).also { prefix = it }) + basename
+        (prefix ?: SteamCloudLayout.prefix(cloud.enumerateFiles(appId).map { it.filename }, layout, accountId())
+            .also { prefix = it }) + basename
 
-    override fun download(file: CloudFile): ByteArray = cloud.downloadFile(CloudSync.APP_ID, file.path)
+    override fun download(file: CloudFile): ByteArray = cloud.downloadFile(appId, file.path)
 
     override fun upload(path: String, content: ByteArray, mtimeUnix: Long) {
-        cloud.uploadFile(appId = CloudSync.APP_ID, cloudPath = path, rawContent = content, timestampUnix = mtimeUnix)
+        cloud.uploadFile(appId = appId, cloudPath = path, rawContent = content, timestampUnix = mtimeUnix)
     }
 
     override fun delete(file: CloudFile) {
-        cloud.deleteFile(CloudSync.APP_ID, file.path)
+        cloud.deleteFile(appId, file.path)
     }
 
     override fun close() = session.close()
 
-    /**
-     * Derives the cloud-path directory prefix (everything up to and
-     * including the last '/') of the user's root save folder.
-     *
-     * [canonical] (`<root><accountId>/`, the folder the desktop game
-     * itself writes) wins whenever the cloud is empty or already holds
-     * something under it. An empty cloud used to fall back to the bare
-     * root with no account folder, and Steam silently dropped every
-     * upload there — a first push from Android never reached the cloud.
-     *
-     * Otherwise we sniff the cloud entry with the FEWEST path segments:
-     * Silksong on desktop scatters historical backups across
-     * `Restore_Points1/`, `Restore_Points2/` etc., and we want the
-     * prefix those folders live UNDER, not one of the subfolders.
-     */
-    private fun derivePrefix(cloudFiles: List<SteamCloudClient.CloudFile>, canonical: String): String {
-        if (cloudFiles.isEmpty() || cloudFiles.any { it.filename.startsWith(canonical) }) return canonical
-        val shortest = cloudFiles.minBy { f -> f.filename.count { it == '/' } }
-        val lastSlash = shortest.filename.lastIndexOf('/')
-        return if (lastSlash >= 0) shortest.filename.substring(0, lastSlash + 1) else canonical
+    /** The signed-in account's 32-bit id, which `{accountId}` stands for. */
+    private fun accountId(): Long {
+        val id = session.steamClient.steamID?.accountID ?: 0L
+        if (id == 0L) throw RuntimeException("Steam did not report an account id for this sign-in")
+        return id
     }
+}
 
-    /** `<root><accountId>/` for the signed-in user. */
-    private fun canonicalPrefix(): String {
-        val accountId = session.steamClient.steamID?.accountID ?: 0L
-        if (accountId == 0L) throw RuntimeException("Steam did not report an account id for this sign-in")
-        return "$CLOUD_ROOT$accountId/"
-    }
+/**
+ * Where a game's saves are in Steam Cloud, worked out from what is there.
+ * Pure, for the tests; [SteamCloudStore] is the only caller.
+ */
+internal object SteamCloudLayout {
 
     /**
-     * Keeps only the cloud entries whose path is exactly
-     * `<prefix><basename>` — i.e., directly under the root save
-     * folder, no intermediate subdirectories. Drops things like
+     * The cloud-path prefix (everything up to and including the last '/') of
+     * the save folder.
      *
-     *   `%WinAppDataLocalLow%/…/85122579/Restore_Points1/user2.dat.bak4`
+     * With a known root -- Silksong's `<root><accountId>/`, the folder the
+     * desktop game itself writes -- that wins whenever the cloud is empty or
+     * already holds something under it. An empty cloud used to fall back to
+     * the bare root with no account folder, and Steam silently dropped every
+     * upload there -- a first push from Android never reached the cloud.
+     * Otherwise the entry with the FEWEST path segments is sniffed: Silksong
+     * on desktop scatters historical backups across `Restore_Points1/`,
+     * `Restore_Points2/` etc., and the prefix wanted is the one those folders
+     * live UNDER, not one of the subfolders.
      *
-     * which are Silksong desktop's "Steam Cloud Conflict UI" historical
-     * snapshots; the Android game neither reads nor writes them, and
-     * keeping them in our analysis caused basename collisions with
-     * the root entries that broke push/pull symmetry (the same local
-     * file would sometimes upload to the subfolder path and leave the
-     * actual root entry stale).
+     * Without one -- Cult of the Lamb's Auto-Cloud, whose root token Steam
+     * spells per platform -- the root is read off the entries already in the
+     * save folder, anchored on the folder's name rather than on the shortest
+     * path: a guess that is wrong would upload saves to a path no desktop
+     * client ever looks at. The most common spelling wins if there is more
+     * than one, and the fallback root is used only when there are none.
      */
-    private fun filterRootLevel(cloudFiles: List<SteamCloudClient.CloudFile>, prefix: String) =
-        cloudFiles.filter { cf ->
-            // No remaining slash → file sits directly under the prefix.
-            // (If the file doesn't even share the prefix it'll also pass
-            // this check — but then it's an unrelated entry from some
-            // other Silksong client layout, and matching it by basename
-            // is the best we can do anyway. Empirically Silksong only
-            // emits one prefix scheme.)
-            !cf.filename.removePrefix(prefix).contains('/')
+    fun prefix(names: List<String>, layout: SaveProfile.Steam, accountId: Long): String {
+        val folder = layout.folder.replace("{accountId}", accountId.toString())
+        val sub = if (folder.isEmpty()) "" else "$folder/"
+        if (layout.root != null) {
+            val canonical = layout.root + sub
+            if (names.isEmpty() || names.any { it.startsWith(canonical) }) return canonical
+            val shortest = names.minBy { f -> f.count { it == '/' } }
+            val lastSlash = shortest.lastIndexOf('/')
+            return if (lastSlash >= 0) shortest.substring(0, lastSlash + 1) else canonical
         }
+        return names
+            .mapNotNull { raw ->
+                val name = normalise(raw)
+                val slash = name.lastIndexOf('/')
+                if (slash < 0) return@mapNotNull null
+                val parent = name.substring(0, slash).substringAfterLast('/').substringAfterLast('%')
+                if (parent.equals(folder.substringAfterLast('/'), ignoreCase = true)) name.substring(0, slash + 1) else null
+            }
+            .groupingBy { it }
+            .eachCount()
+            .maxByOrNull { it.value }
+            ?.key
+            ?: (layout.fallbackRoot.orEmpty() + sub)
+    }
 
-    // Steam cloud filenames for Silksong come back with Windows-style
-    // "remote save root" path prefixes — e.g.
-    //   %WinAppDataLocalLow%Team Cherry/Hollow Knight Silksong/85122579/user1.dat
-    // The leading %TOKEN% segment is a Steam-defined path variable that
-    // expands per-platform on the desktop client; the directory tail is
-    // the Windows save layout (per-Steam-ID subfolder). None of that
-    // applies on Android — Silksong reads bare userN.dat (and its
-    // .bak / _<version> sidecars) from <persistentDataPath>/default/.
-    //
-    // Strip everything up to and including the last '/' so we end up
-    // with just the basename. Also strip any "user://" prefix (Godot/
-    // Unity convention Steam sometimes prepends) and normalise
-    // backslashes that show up on legacy Windows-format entries.
-    private fun sanitizeFilename(raw: String): String {
-        val normalised = raw.removePrefix("user://").replace('\\', '/')
+    /**
+     * Whether a cloud entry is directly in the save folder at [prefix].
+     *
+     * Drops things like
+     *   `%WinAppDataLocalLow%/…/85122579/Restore_Points1/user2.dat.bak4`
+     * which are Silksong desktop's "Steam Cloud Conflict UI" historical
+     * snapshots; the Android game neither reads nor writes them, and keeping
+     * them caused basename collisions with the root entries that broke
+     * push/pull symmetry.
+     *
+     * With a known root, an entry that does not share the prefix passes too
+     * when it has no folder at all -- matching it by basename is the best
+     * that can be done, and it is what Silksong has always done. Without one,
+     * only entries under the prefix count.
+     */
+    fun isInFolder(raw: String, prefix: String, layout: SaveProfile.Steam): Boolean {
+        if (layout.root != null) return !raw.removePrefix(prefix).contains('/')
+        val name = normalise(raw)
+        if (!name.startsWith(prefix, ignoreCase = true)) return false
+        val rest = name.substring(prefix.length)
+        return rest.isNotEmpty() && !rest.contains('/')
+    }
+
+    /**
+     * The file's name on the device: everything after the last '/'. Steam
+     * sometimes prepends "user://", and legacy Windows-format entries use
+     * backslashes.
+     */
+    fun basename(raw: String): String {
+        val normalised = normalise(raw)
         val lastSlash = normalised.lastIndexOf('/')
         return if (lastSlash >= 0) normalised.substring(lastSlash + 1) else normalised
     }
 
-    private companion object {
-        /**
-         * Root of Silksong's cloud paths. `%WinAppDataLocalLow%` is Steam's
-         * per-platform path token; on Windows the desktop client expands it
-         * to LocalLow/Team Cherry/…, on Linux to a platform-equivalent path.
-         *
-         * Saves live one folder deeper, in `<root><accountId>/`: the desktop
-         * game's save dir is persistentDataPath + "/" + UserId, and
-         * SteamOnlineSubsystem.UserId is GetSteamID().GetAccountID(). See
-         * [canonicalPrefix].
-         */
-        val CLOUD_ROOT: String
-            get() = Games.current.steamCloudRoot
-                ?: throw java.io.IOException("${Games.current.name} has no Steam Cloud layout in its game.json")
-    }
+    private fun normalise(raw: String): String = raw.removePrefix("user://").replace('\\', '/')
 }

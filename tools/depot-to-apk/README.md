@@ -105,10 +105,29 @@ behind. Android needs `[21]` alone.
 Android player's copy (3.57 MB), not the depot's Linux one (5.59 MB), or the
 engine reports `File's Build target is: 5`.
 
-**Unity 6's `classes.jar` has `UnityPlayer` but no `UnityPlayerActivity`.** The
-Java source ships at `PlaybackEngines/AndroidPlayer/Source/`; it must be compiled
-with `javac`, jarred, then run through `d8`. It also requires a string resource
-named `game_view_content_description` or it throws at startup.
+**Unity's `classes.jar` has `UnityPlayer` but no `UnityPlayerActivity`.** The
+shell's own `PlayerActivity` hosts the player instead, compiled once against
+Unity 6's `classes.jar` and bound at runtime to whichever engine the game uses:
+Unity 6 constructs `UnityPlayerForActivityOrService` and shows its
+`getFrameLayout()`, Unity 2022.3's `UnityPlayer` is itself the `FrameLayout`.
+Calls that exist on `UnityPlayer` in both are made directly; the rest
+(`getFrameLayout`, `lowMemory`, `onTrimMemory(MemoryUsage)`,
+`permissionResponse`) are bound by reflection. `build.sh` also compiles the
+shell against 2022.3's jar (`CHECK_PLAYER_JARS`), and `tools/patches/test.ps1`
+runs the Unity 6 build of it against both. Either engine requires a string
+resource named `game_view_content_description` or it throws at startup.
+
+**One game per process.** An engine stays loaded once started, so the game
+activity's process belongs to the first game it starts. `GameActivity` records
+`<pid> <game id>` in the app's `files/game-process.txt` and ends the process
+rather than start a second game in it; the launcher ends it before starting a
+different game. Before the engine loads, the game is exported to native code as
+`UNITYNATIVE_GAME`, `UNITYNATIVE_GAME_FILES` (its internal directory) and
+`UNITYNATIVE_GAME_EXTERNAL` (its external directory).
+
+**Input diagnostics are opt-in per game.** An empty file named
+`input-diagnostics` in the game's external directory logs every key event the
+activity sees under the `UnityNativeInput` tag.
 
 **`resources.arsc` must be stored uncompressed** for Android R and later.
 

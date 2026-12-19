@@ -120,8 +120,8 @@ object DepotLocation {
      *
      * Another platform's build does not count as holding the game: it has the
      * same data directory and cannot be built from, so passing over it lets a
-     * working Linux copy elsewhere be found instead of being shadowed by the
-     * Windows one that happens to be listed first.
+     * working copy of the right platform's build elsewhere be found instead of
+     * being shadowed by the wrong one that happens to be listed first.
      */
     fun resolve(context: Context): File? =
         candidates(context).firstOrNull { usable(it) }
@@ -325,20 +325,23 @@ object DepotLocation {
         // finds nothing: a macOS copy keeps its data a level deeper than that
         // search goes, so without this it would be turned away as empty.
         PlayerImage.wrongBuildProblem(dir)?.let {
-            return "$it.\n\nIn Steam, install ${Games.current.shortName} for Linux, or download depot " +
+            return "$it.\n\nIn Steam, install ${Games.current.shortName} for ${platform()}, or download depot " +
                 "${DepotFetcher.DEPOT_ID} with DepotDownloader, and choose that folder instead."
         }
         val data = PlayerImage.depotData(dir)
         if (data == null) {
+            val root = PlayerImage.copyRootName()
             return "no game files in there: ${PlayerImage.depotProblem(dir)}.\n\n" +
-                "What has to be in the folder is \"${Games.current.dataDir}\" and " +
-                "everything beside it, from the game's Linux files."
+                "What has to be in the folder is \"$root\" and " +
+                (if (root == Games.current.dataDir) "everything beside it" else "everything in it") +
+                ", from the game's ${platform()} files."
         }
-        // The data directory is copied into the app whole. With the game's
-        // files loose in the chosen folder, that folder IS the data directory:
+        // The copy root is copied into the app whole. With the game's files
+        // loose in the chosen folder, that folder IS the data directory:
         // fine when it is a folder of their own, and not when it is Documents,
         // which would be copied into the app with everything else in it.
-        if (data == dir && !dir.name.endsWith("_Data") && isTopLevel(dir)) {
+        val root = PlayerImage.copyRoot(dir)
+        if (root == dir && !dir.name.endsWith("_Data") && !dir.name.endsWith(".app") && isTopLevel(dir)) {
             return "the game's files are loose in that folder rather than in a folder of their " +
                 "own, and the app copies the game's whole folder into itself.\n\n" +
                 "Put them in a folder of their own first, for example ${File(dir, Games.current.shortName)}, " +
@@ -346,6 +349,9 @@ object DepotLocation {
         }
         return null
     }
+
+    /** The platform this port is built from, as the screen calls it. */
+    private fun platform(): String = PlayerImage.osLabel(PlayerImage.expectedOs())
 
     /** A volume's root, or a folder directly in it such as Documents. */
     private fun isTopLevel(dir: File): Boolean {

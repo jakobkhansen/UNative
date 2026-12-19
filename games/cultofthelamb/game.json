@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "id": "cultofthelamb",
+  "name": "Cult of the Lamb",
+  "developer": "Massive Monster",
+  "icon": "icon.png",
+  "hidden": false,
+
+  "dataDir": "Cult Of The Lamb.app/Contents/Resources/Data",
+
+  "stores": {
+    "steam": { "appId": 1313140, "depotId": 1313142, "os": "macos", "branch": "public", "dlc": true,
+               "otherDepots": { "windows": 1313141 } }
+  },
+
+  "cloud": {
+    "dir": "saves",
+    "files": ["*.json", "*.mp"],
+    "adopt": ["saves", "backup"],
+    "steam": { "folder": "saves", "fallbackRoot": "%GameInstall%" }
+  },
+
+  "player": {
+    "graphicsApis": [21],
+    "hdrMode": 2,
+    "shaders": "metal"
+  },
+
+  "fmod": {
+    "macho": "Cult Of The Lamb.app/Contents/PlugIns/fmodstudio.bundle/Contents/MacOS/fmodstudio"
+  },
+
+  "ilPatches": "cultofthelamb",
+
+  "patches": {
+    "assembly": "CotlAndroid.Runtime",
+    "core": ["base", "perf"]
+  },
+
+  "features": ["skip-intro", "perf-overlay", "performance-mode", "direct-present"],
+
+  "recipe": [
+    "acquire",
+    "engine",
+    "engine-patch:gamepad-keys",
+    "patches",
+    "il-patches",
+    "il2cpp",
+    "native",
+    "fmod-bridge",
+    "steam-stub",
+    "player-image",
+    "content-retarget"
+  ],
+
+  "dev": {
+    "depot": "cultofthelamb-install-macos"
+  }
+}

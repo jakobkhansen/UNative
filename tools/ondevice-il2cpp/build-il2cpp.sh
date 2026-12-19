@@ -105,6 +105,11 @@ DEF="-DANDROID -DHAVE_INTTYPES_H -DNDEBUG -DTARGET_ARM64 -DGC_NOT_DLL \
      -DIL2CPP_ENABLE_WRITE_BARRIERS=1 -DIL2CPP_INCREMENTAL_TIME_SLICE=3 \
      -DIL2CPP_DEFAULT_DATA_DIR_PATH=Data \
      -D__ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__"
+# What one Unity line needs and another does not (EngineProfile.il2cppDefines
+# in the launcher; 2022.3 adds -DIL2CPP_HAVE_GNU_STRERROR_R=1). Appended only
+# when set, so a build without it keeps the flag signature below -- and every
+# object it guards -- exactly as it was.
+[ -n "${IL2CPP_DEFINES:-}" ] && DEF="$DEF $IL2CPP_DEFINES"
 # Unity builds il2cpp with exceptions on and RTTI off; mismatching either
 # produces link-time surprises rather than compile errors.
 #

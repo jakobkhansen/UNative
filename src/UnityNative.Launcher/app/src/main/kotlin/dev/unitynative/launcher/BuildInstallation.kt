@@ -42,13 +42,25 @@ object BuildInstallation {
         walk(Games.current.assetDir)
         // 3: the content link moved to files/a/<key> (PlayerImage.contentRoot),
         // and a catalog repointed for the old layout points at nothing.
-        "3|" + md.digest().joinToString("") { "%02x".format(it) }.take(16)
+        // Recipe.versions is empty for a game that uses none of the
+        // transformations it versions, so such a game's signature is unchanged.
+        "3|" + md.digest().joinToString("") { "%02x".format(it) }.take(16) + Recipe.versions(Games.current)
+    }
+
+    /**
+     * Libraries a game's recipe installs beside libil2cpp.so, which it cannot
+     * start without.
+     */
+    internal fun requiredLibraries(game: Game): List<String> = buildList {
+        if (Recipe.FMOD_BRIDGE in game.recipe) add(FmodLibrary.LIBRARY)
+        if (Recipe.STEAM_STUB in game.recipe) add(SteamStub.GAME_LIBRARY)
     }
 
     private fun haveOutputs(pkg: File): Boolean {
         val data = File(pkg, "data.apk")
         val engine = File(pkg, "lib/arm64/libil2cpp.so")
-        return data.isFile && data.length() > 0 && engine.isFile && engine.length() > 0
+        return data.isFile && data.length() > 0 && engine.isFile && engine.length() > 0 &&
+            requiredLibraries(Games.current).all { File(pkg, "lib/arm64/$it").length() > 0 }
     }
 
     fun isReady(pkg: File, signature: String): Boolean {

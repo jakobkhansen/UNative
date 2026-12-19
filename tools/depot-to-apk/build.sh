@@ -157,9 +157,25 @@ AP="${AP:-$UNITY_DIR/PlaybackEngines/AndroidPlayer}"
 VARIATION="$AP/Variations/il2cpp/Release"
 # ─── Step 5: the APK shell ──────────────────────────────────────────────────
 #
-# Unity 6's classes.jar contains UnityPlayer but NOT UnityPlayerActivity — the
-# Editor generates that into the Gradle project. Unity does ship its source, so
-# it can be compiled directly and no Editor run is needed.
+# Unity's classes.jar contains the player but no activity to host it; the
+# Editor generates that into the Gradle project. The shell's own
+# PlayerActivity does that job instead (see shell/PlayerActivity.java).
+#
+# One shell serves every engine a game may use. It is compiled once, against
+# the Unity 6 player module in $AP, and binds at runtime to whichever player
+# classes the game's process was given (UnityDex grafts that game's own
+# classes.jar on at start). It must therefore also compile against the other
+# engines' jars; CHECK_PLAYER_JARS lists them (colon-separated), and defaults
+# to the Unity 2022.3 module fetched for Cult of the Lamb when it is present.
+# tools/patches/test.ps1 runs the Unity 6 build of the shell against each.
+#
+# The manifest below is the same for both engines: they read the same
+# optional unity.* meta-data (none of which is set, so both take their
+# defaults), need the same game_view_content_description string, and accept
+# the same activity attributes. What cannot be shared is the process: an
+# engine, once loaded, stays loaded, so the game activity's process runs one
+# game for its whole life (GameActivity.claimProcess; the launcher ends it
+# before starting a different game).
 #
 # The launcher is merged in here too, when its AAR has been built. There is no
 # Gradle in this pipeline, so the parts AGP would normally do are done by hand:
@@ -461,6 +477,22 @@ EOF
     "$jdk/jar" --create --file "$sh/activity.jar" -C "$sh/javaout" .
     changed+=("$sh/activity.jar")
 
+    # The same sources against every other engine's player classes, into a
+    # throwaway directory: a call that only Unity 6 has would compile above
+    # and fail at runtime under the other engine. See the step's header.
+    local check_jars="${CHECK_PLAYER_JARS-${XDG_CACHE_HOME:-$HOME/.cache}/unitynative/unity-player-2022.3.62f2/android/Variations/il2cpp/Release/Classes/classes.jar}"
+    local other_jar
+    local -a other_jars
+    IFS=':' read -r -a other_jars <<< "$check_jars"
+    for other_jar in "${other_jars[@]}"; do
+        [[ -n "$other_jar" && -f "$other_jar" ]] || continue
+        rm -rf "$sh/javacheck"; mkdir -p "$sh/javacheck"
+        "$jdk/javac" --release 17 -nowarn -cp "$other_jar${cp#"$unity_classes"}" -d "$sh/javacheck" "${srcs[@]}" \
+            || fail "the shell does not compile against $other_jar"
+        log "  shell also compiles against $other_jar"
+    done
+    rm -rf "$sh/javacheck"
+
     # Dexing dominates a rebuild, and almost none of its input moves: the
     # launcher's runtime JARs are the same bytes every time. They are dexed
     # once into a cache keyed by that input set, and later builds merge the
@@ -502,8 +534,10 @@ EOF
     # with no JVM to install. Verified on device: it dexes Unity's classes.jar
     # in about two seconds.
     #
-    # This is Google's tool under Apache-2.0, not Unity's and not the game's,
-    # so unlike everything else here it can travel in the APK. ~3.5 MB.
+    # This is Google's tool, BSD-3-Clause with its bundled libraries under their
+    # own licences, not Unity's and not the game's, so unlike everything else
+    # here it can travel in the APK. ~3.5 MB. The jar's own LICENSE, which
+    # lists those bundled libraries, travels with it into assets/notices.
     #
     # Cached on the jar's identity: dexing it takes ~40s and it never changes
     # between builds.
@@ -521,6 +555,8 @@ EOF
             rm -rf "$d8cache/raw"
         fi
         cp -f "$d8cache/d8.zip" "$sh/d8.zip"
+        unzip -p "$d8jar" LICENSE > "$sh/D8-LICENSE"
+        [[ -s "$sh/D8-LICENSE" ]] || fail "d8.jar has no LICENSE to ship beside it"
         log "  d8 for the device: $(du -h "$sh/d8.zip" | cut -f1)"
     else
         fail "no d8.jar under $bt/lib -- the device cannot dex Unity's classes without it"
@@ -544,7 +580,7 @@ step_6_package() {
     # packaging run that did not refresh one of these files shipped a stale
     # copy of the on-device build script, and the only symptom was the game
     # crashing on launch twenty minutes later.
-    rm -rf "$stage/lib" "$stage/assets/aa" "$stage/assets/ondevice"
+    rm -rf "$stage/lib" "$stage/assets/aa" "$stage/assets/ondevice" "$stage/assets/notices"
     rm -f "$stage"/classes*.dex "$stage/AndroidManifest.xml" "$stage/resources.arsc"
     mkdir -p "$stage/lib/arm64-v8a"
     # Nothing Unity-made and nothing game-derived is staged here, and there is
@@ -560,7 +596,7 @@ step_6_package() {
     # well past one file.
     cp -f "$sh/dex"/classes*.dex "$stage/"
     # The dexer the device needs to turn Unity's downloaded classes.jar into
-    # dex. Google's tool, Apache-2.0, so it can ship here.
+    # dex. Google's tool, so it can ship here; see the d8 step for its licence.
     if [[ -f "$sh/d8.zip" ]]; then
         mkdir -p "$stage/assets"
         cp -f "$sh/d8.zip" "$stage/assets/d8.zip"
@@ -576,6 +612,20 @@ step_6_package() {
     # dies on the first zstd chunk with a NoClassDefFoundError.
     if [[ -d "$LAUNCHER_DEPS/jni/arm64-v8a" ]]; then
         cp -f "$LAUNCHER_DEPS/jni/arm64-v8a"/*.so "$stage/lib/arm64-v8a/" 2>/dev/null || true
+    fi
+    # The licences of what ships, as NOTICE.md lists them. SPIRV-Cross is
+    # compiled into libshadertool.so (the Metal/D3D11 shader conversion), so
+    # its licence is required exactly when that library is in the APK; CMake
+    # leaves a copy in the launcher's native build tree.
+    mkdir -p "$stage/assets/notices"
+    cp -f "$REPO_ROOT/LICENSE" "$REPO_ROOT/NOTICE.md" "$stage/assets/notices/"
+    if [[ -f "$sh/d8.zip" ]]; then cp -f "$sh/D8-LICENSE" "$stage/assets/notices/"; fi
+    if [[ -f "$stage/lib/arm64-v8a/libshadertool.so" ]]; then
+        local cross_license
+        cross_license=$(find "$REPO_ROOT/src/UnityNative.Launcher/app/.cxx" "$REPO_ROOT/src/UnityNative.Launcher/app/build" \
+            -name SPIRV-Cross-LICENSE -type f -print -quit 2>/dev/null || true)
+        [[ -n "$cross_license" ]] || fail "libshadertool.so ships but its SPIRV-Cross licence is missing; rebuild the launcher"
+        cp -f "$cross_license" "$stage/assets/notices/"
     fi
     ( cd "$stage" && unzip -qo "$sh/base.apk" )
 

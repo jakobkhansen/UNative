@@ -292,6 +292,11 @@ object NativeBuild {
         assets.open(SCRIPT_ASSET).use { input ->
             script.outputStream().use { out -> input.copyTo(out) }
         }
-        return script to pieces.mapValues { it.value.absolutePath }
+        // Only when the engine's line has any: an unset variable leaves the
+        // script's flags, and so its object cache, exactly as they were.
+        val defines = UnityFetcher.profile(unity).il2cppDefines
+        val env = pieces.mapValues { it.value.absolutePath } +
+            (if (defines.isNotEmpty()) mapOf("IL2CPP_DEFINES" to defines) else emptyMap())
+        return script to env
     }
 }

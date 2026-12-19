@@ -84,6 +84,104 @@ public class GameActivity extends PlayerActivity
         return super.getSharedPreferences(name, mode);
     }
 
+    // ── The game, as native code sees it ────────────────────────────────────
+    //
+    // Native libraries a game loads besides the engine (a Steam stub, an audio
+    // bridge) need the same per-game answers Java gets from the overrides
+    // above, and have no Context to ask. So they are exported to the process
+    // environment, before the engine -- and through it everything it loads --
+    // is started:
+    //
+    //   UNITYNATIVE_GAME           the game's id
+    //   UNITYNATIVE_GAME_FILES     its internal directory (getFilesDir above)
+    //   UNITYNATIVE_GAME_EXTERNAL  its external directory (getExternalFilesDir(null))
+    //
+    // A value that does not exist is unset rather than left over.
+    static final String ENV_GAME = "UNITYNATIVE_GAME";
+    static final String ENV_GAME_FILES = "UNITYNATIVE_GAME_FILES";
+    static final String ENV_GAME_EXTERNAL = "UNITYNATIVE_GAME_EXTERNAL";
+
+    private void exportGameEnvironment()
+    {
+        java.io.File ext = getExternalFilesDir(null);
+        setenv(ENV_GAME, gameId());
+        setenv(ENV_GAME_FILES, getFilesDir().getAbsolutePath());
+        setenv(ENV_GAME_EXTERNAL, ext == null ? null : ext.getAbsolutePath());
+    }
+
+    private static void setenv(String name, String value)
+    {
+        try
+        {
+            if (value == null) android.system.Os.unsetenv(name);
+            else android.system.Os.setenv(name, value, true);
+            android.util.Log.i(TAG, name + "=" + value);
+        }
+        catch (android.system.ErrnoException e)
+        {
+            android.util.Log.e(TAG, "could not set " + name + ": " + e);
+        }
+    }
+
+    // ── One game per process ────────────────────────────────────────────────
+    //
+    // Each game brings its own engine: UnityDex grafts that game's player
+    // classes onto the class loader when the process starts, and the engine
+    // libraries, once loaded, stay loaded. Neither can be swapped in a live
+    // process, so a process that has started one game can never start
+    // another -- a different Unity version would run against the wrong
+    // classes, and even the same version would find the old game's libil2cpp
+    // already in memory.
+    //
+    // The launcher ends this process before it starts a different game. This
+    // is the backstop for when it did not: rather than boot the wrong engine,
+    // the process ends, and the launcher underneath is what the user sees.
+    // Starting the game again then gets a fresh process.
+    //
+    // The game this process belongs to is also written down, with the pid,
+    // in the app's (not the game's) internal files directory, so the
+    // launcher can tell whether the live process is the game it is about to
+    // start -- bring it back -- or another one -- end it first.
+    static final String GAME_PROCESS = "game-process.txt";
+    private static String s_processGame;
+
+    private void claimProcess()
+    {
+        String id = gameId();
+        if (s_processGame != null && !s_processGame.equals(id)) endProcess(id);
+        s_processGame = id;
+        try
+        {
+            java.io.File f = new java.io.File(getApplicationContext().getFilesDir(), GAME_PROCESS);
+            java.io.Writer w = new java.io.OutputStreamWriter(new java.io.FileOutputStream(f), "UTF-8");
+            try { w.write(android.os.Process.myPid() + " " + (id == null ? "" : id) + "\n"); }
+            finally { w.close(); }
+        }
+        catch (Exception e)
+        {
+            android.util.Log.w(TAG, "could not record the game process: " + e);
+        }
+    }
+
+    private void endProcess(String requested)
+    {
+        appendError("this process already runs " + s_processGame + " and cannot start "
+            + requested + "; ending it so the next launch gets a fresh one");
+        boot("refused: process belongs to " + s_processGame);
+        android.os.Process.killProcess(android.os.Process.myPid());
+        System.exit(0);
+    }
+
+    @Override protected void onNewIntent(android.content.Intent intent)
+    {
+        // singleTask: starting the game while this one is alive lands here,
+        // whichever game it names.
+        String requested = intent != null ? intent.getStringExtra(EXTRA_GAME) : null;
+        if (requested != null && s_processGame != null && !requested.equals(s_processGame))
+            endProcess(requested);
+        super.onNewIntent(intent);
+    }
+
     // The engine does not dlopen its libraries by path, and does not go
     // looking for them on disk. It asks Java:
     //
@@ -527,14 +625,21 @@ public class GameActivity extends PlayerActivity
      * which is deprecated because it does not reliably work. Same arrangement
      * the game's settings already use, in the same directory.
      */
-    // Where a depot the app downloaded keeps its bundles: depot/<Game>_Data/.
+    // Where a depot the app downloaded keeps its bundles: depot/<Game>_Data/
+    // for a Linux or Windows depot, depot/<Game>.app/Contents/Resources/Data/
+    // for a macOS one.
     private static java.io.File downloadedContentDir(java.io.File ext)
     {
         java.io.File[] dirs = new java.io.File(ext, "depot").listFiles();
         if (dirs == null) return null;
         for (java.io.File d : dirs)
-            if (d.isDirectory() && d.getName().endsWith("_Data"))
+        {
+            if (!d.isDirectory()) continue;
+            if (d.getName().endsWith("_Data"))
                 return new java.io.File(d, "StreamingAssets/aa");
+            if (d.getName().endsWith(".app"))
+                return new java.io.File(d, "Contents/Resources/Data/StreamingAssets/aa");
+        }
         return null;
     }
 
@@ -603,7 +708,7 @@ public class GameActivity extends PlayerActivity
     // regex per line during a level load is a cost with nothing to show for
     // it. Deliberately wider than any one bug -- the exception that explains a
     // lost save is a FileStream constructor throwing, and its own text
-    // mentions neither saving nor Silksong.
+    // mentions neither saving nor the game.
     //
     // "Fatal signal" is what libc writes from the dying process when the
     // engine segfaults. It is the ONLY part of a native crash we can see: the
@@ -1007,6 +1112,11 @@ public class GameActivity extends PlayerActivity
         // this is the only line that survives a launch in which either of
         // those is what went wrong. See boot().
         boot("onCreate: external=" + describeExternal());
+        // Before anything can load native code: this process's engine is
+        // decided by the first game it starts, and the libraries a game loads
+        // read where its files are from the environment.
+        claimProcess();
+        exportGameEnvironment();
         // First, so that everything below it is in the file too: the engine
         // install and the content link are the other two things that fail on
         // hardware we do not have.
@@ -1019,7 +1129,7 @@ public class GameActivity extends PlayerActivity
         // Each step is announced BEFORE it runs, so the last line in the file
         // is the one that did not finish.
         boot("installEngine");
-        // Before super.onCreate: that is where UnityPlayerActivity constructs
+        // Before super.onCreate: that is where PlayerActivity constructs
         // the player, which is what triggers the engine's own library loading.
         installEngine();
         boot("addNativeLibraryPath");
@@ -1028,7 +1138,7 @@ public class GameActivity extends PlayerActivity
         stagePackageLayout();
         boot("linkContent");
         linkContent();
-        boot("UnityPlayerActivity.onCreate");
+        boot("PlayerActivity.onCreate");
         super.onCreate(savedInstanceState);
         boot("created");
         directPresent = DirectPresent.create(this);

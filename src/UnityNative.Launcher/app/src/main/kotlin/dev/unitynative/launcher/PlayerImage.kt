@@ -13,6 +13,14 @@
 // is byte-identical to a desktop run. The two edits that are plain byte pokes
 // are done directly rather than shelling out for them.
 //
+// A depot without a Vulkan slice -- a macOS build, game.json "player.shaders":
+// "metal" (see PlayerOptions) -- takes the other road through [build]: every
+// top-level serialized file is copied, and the shaders in them are recompiled
+// from Metal to SPIR-V by bundle-surgery and libshadertool (vulkan-shaders,
+// and retarget-tree --convert-shaders for the content). That road is Cult of
+// the Lamb's, carried over from its own port; without the option nothing on
+// it runs.
+//
 // Two things in here are easy to get wrong and silent when they are:
 //
 //   "unity default resources" is an ENGINE built-in, shipped per platform, so
@@ -55,8 +63,32 @@ object PlayerImage {
     private const val SURGERY_ASSET_DIR = "ondevice/bundle-surgery"
     private const val SURGERY_DLL = "BundleSurgery.dll"
 
-    /** 21 = Vulkan. Android has no OpenGLCore, which is what a Linux build leaves. */
-    private const val GRAPHICS_APIS = "21"
+    /** The game's player options; see [PlayerOptions]. */
+    private val options: PlayerOptions get() = PlayerOptions.of(Games.current)
+
+    /**
+     * The Metal road's versions, for the inputs that are not files: how its
+     * image is assembled and how its shaders are converted. An image (or a
+     * content tree) made by an older build is not current, however unchanged
+     * the files it was made from. Carried over from the Cult of the Lamb port
+     * with their values there, so its builds and these mean the same thing.
+     */
+    private const val IMAGE_LAYOUT = 6
+    private const val SHADER_CONVERSION = 9
+
+    /** For [BuildInstallation.signature], of games whose shaders are Metal. */
+    const val METAL_PIPELINE_VERSION = "$IMAGE_LAYOUT:$SHADER_CONVERSION"
+
+    /** The originals bundle-surgery reads Metal shaders back out of, beside StreamingAssets/aa. */
+    private const val METAL_ORIGINALS = "aa-metal"
+
+    /**
+     * The environment bundle-surgery needs to recompile shaders: where the
+     * native shader compiler is. It ships in the APK's own native library
+     * directory, which is the only executable place an installed app has.
+     */
+    internal fun shaderEnv(context: android.content.Context): Map<String, String> =
+        mapOf("SHADERTOOL" to File(context.applicationInfo.nativeLibraryDir, "libshadertool.so").absolutePath)
 
     /**
      * The version the engine reports. The game's files may be stamped with
@@ -180,12 +212,17 @@ object PlayerImage {
     private fun imageStamp(root: File, depot: File): String {
         val metadata = File(Il2cppConverter.dataDir(root), "Metadata/global-metadata.dat")
         val ggm = depotData(depot)?.let { File(it, "globalgamemanagers") }
+        val options = options
         return buildString {
             append(UnityFetcher.engineVersionFor(depot).orEmpty()).append('\n')
-            append(GRAPHICS_APIS).append('\n')
+            append(options.graphicsApisArg).append('\n')
             append(metadata.length()).append('/').append(metadata.lastModified()).append('\n')
             append(ggm?.length() ?: 0).append('/').append(ggm?.lastModified() ?: 0).append('\n')
             append(PackageCompiler.entryPoints(root).orEmpty())
+            // Only for the games that have them, so a game without either
+            // keeps the stamp it always had.
+            options.hdrMode?.let { append("\nhdr ").append(it) }
+            if (options.metalShaders) append("\nlayout ").append(IMAGE_LAYOUT).append("\nshaders ").append(SHADER_CONVERSION)
         }
     }
 
@@ -246,7 +283,8 @@ object PlayerImage {
             val m = f.lastModified()
             if (m > newest) newest = m
         }
-        return "$count/$bytes/$newest"
+        // The shader conversion is part of what a Metal tree was made with.
+        return (if (options.metalShaders) "$SHADER_CONVERSION/" else "") + "$count/$bytes/$newest"
     }
 
     /**
@@ -273,7 +311,9 @@ object PlayerImage {
         if (!File(converted, "Metadata/global-metadata.dat").isFile) {
             throw IOException("the conversion has not run: no global-metadata.dat")
         }
-        val engineResources = File(unity, "android/Data/Resources/unity default resources")
+        val options = options
+        val profile = UnityFetcher.profile(unity)
+        val engineResources = File(unity, "android/${profile.engineResources}")
         if (!engineResources.isFile) {
             throw IOException("the Android engine's built-in resources are missing: $engineResources")
         }
@@ -286,30 +326,35 @@ object PlayerImage {
         File(img, "Managed/Metadata").mkdirs()
         File(img, "Managed/Resources").mkdirs()
 
-        // The top-level .assets files carry the game's shaders, and each
-        // shader holds a slice per graphics API. Reducing them to the Vulkan
-        // slice and retargeting happens in one pass, straight from the depot,
-        // so the depot is the only input this step has.
-        val shaderFiles = listOf("globalgamemanagers.assets", "resources.assets") + numbered(data, SHARED_ASSETS)
-        for ((n, name) in shaderFiles.withIndex()) {
-            coroutineContext.ensureActive()
-            val src = File(data, name)
-            if (!src.isFile) continue
-            send(Progress("Retargeting shaders", (n.toFloat() / shaderFiles.size), name))
-            run(surgery, context, listOf("extract-vulkan-android", src.absolutePath, File(img, name).absolutePath))
-        }
+        if (options.metalShaders) {
+            assembleMetal(surgery, context, data, img)
+        } else {
+            // The top-level .assets files carry the game's shaders, and each
+            // shader holds a slice per graphics API. Reducing them to the Vulkan
+            // slice and retargeting happens in one pass, straight from the depot,
+            // so the depot is the only input this step has.
+            val shaderFiles = listOf("globalgamemanagers.assets", "resources.assets") + numbered(data, SHARED_ASSETS)
+            for ((n, name) in shaderFiles.withIndex()) {
+                coroutineContext.ensureActive()
+                val src = File(data, name)
+                if (!src.isFile) continue
+                send(Progress("Retargeting shaders", (n.toFloat() / shaderFiles.size), name))
+                run(surgery, context, listOf("extract-vulkan-android", src.absolutePath, File(img, name).absolutePath))
+            }
 
-        send(Progress("Assembling the player image", -1f, "copying"))
-        for (name in listOf(
-            "globalgamemanagers", "boot.config", "RuntimeInitializeOnLoads.json",
-            "ScriptingAssemblies.json", "app.info",
-        ) + numbered(data, LEVEL) + streamedData(data)) {
-            val f = File(data, name)
-            if (f.isFile) f.copyTo(File(img, name), overwrite = true)
+            send(Progress("Assembling the player image", -1f, "copying"))
+            for (name in listOf(
+                "globalgamemanagers", "boot.config", "RuntimeInitializeOnLoads.json",
+                "ScriptingAssemblies.json", "app.info",
+            ) + numbered(data, LEVEL) + streamedData(data)) {
+                val f = File(data, name)
+                if (f.isFile) f.copyTo(File(img, name), overwrite = true)
+            }
+            File(data, "Resources/unity_builtin_extra").takeIf { it.isFile }
+                ?.copyTo(File(img, "Resources/unity_builtin_extra"), overwrite = true)
         }
-        File(data, "Resources/unity_builtin_extra").takeIf { it.isFile }
-            ?.copyTo(File(img, "Resources/unity_builtin_extra"), overwrite = true)
-        engineResources.copyTo(File(img, "Resources/unity default resources"), overwrite = true)
+        // Where this engine's player looks for it, which is where its module keeps it.
+        engineResources.copyTo(File(img, profile.engineResourcesInImage), overwrite = true)
 
         File(converted, "Metadata/global-metadata.dat")
             .copyTo(File(img, "Managed/Metadata/global-metadata.dat"), overwrite = true)
@@ -322,25 +367,41 @@ object PlayerImage {
         }
 
         send(Progress("Normalising the player image", -1f, "version and platform"))
-        for (name in listOf(
-            "globalgamemanagers", "globalgamemanagers.assets", "resources.assets",
-        ) + numbered(data, LEVEL) + numbered(data, SHARED_ASSETS)) {
-            val f = File(img, name)
-            if (!f.isFile) continue
-            coroutineContext.ensureActive()
-            run(surgery, context, listOf("set-unity-version", f.absolutePath, unityVersion))
-            retargetToAndroid(f)
-        }
-        File(img, "Resources/unity_builtin_extra").takeIf { it.isFile }?.let {
-            run(surgery, context, listOf("set-unity-version", it.absolutePath, unityVersion))
-            retargetToAndroid(it)
+        if (options.metalShaders) {
+            // Every serialized file the image has, which on this road is
+            // every one the depot had, bar the engine's own.
+            val engineCopy = File(img, profile.engineResourcesInImage)
+            val serialized = img.listFiles().orEmpty().filter { it.isFile && isSerialized(it) && it != engineCopy } +
+                listOfNotNull(File(img, "Resources/unity_builtin_extra").takeIf { it.isFile })
+            for (f in serialized) {
+                coroutineContext.ensureActive()
+                if (serializedVersion(f) != unityVersion) {
+                    run(surgery, context, listOf("set-unity-version", f.absolutePath, unityVersion))
+                }
+                retargetToAndroid(f)
+            }
+        } else {
+            for (name in listOf(
+                "globalgamemanagers", "globalgamemanagers.assets", "resources.assets",
+            ) + numbered(data, LEVEL) + numbered(data, SHARED_ASSETS)) {
+                val f = File(img, name)
+                if (!f.isFile) continue
+                coroutineContext.ensureActive()
+                run(surgery, context, listOf("set-unity-version", f.absolutePath, unityVersion))
+                retargetToAndroid(f)
+            }
+            File(img, "Resources/unity_builtin_extra").takeIf { it.isFile }?.let {
+                run(surgery, context, listOf("set-unity-version", it.absolutePath, unityVersion))
+                retargetToAndroid(it)
+            }
         }
 
         // A built player keeps its resolved API list in BuildSettings, not in
         // the editor-only PlayerSettings table.
         val ggm = File(img, "globalgamemanagers")
-        run(surgery, context, listOf("set-graphics-apis", ggm.absolutePath, GRAPHICS_APIS))
+        run(surgery, context, listOf("set-graphics-apis", ggm.absolutePath, options.graphicsApisArg))
         run(surgery, context, listOf("set-build-version", ggm.absolutePath, unityVersion))
+        options.hdrMode?.let { run(surgery, context, listOf("set-hdr-mode", ggm.absolutePath, it.toString())) }
 
         setScriptingBackend(File(img, "boot.config"))
         registerPatches(img, root)
@@ -357,6 +418,7 @@ object PlayerImage {
         val aaOut = catalogDir(root)
         aaOut.deleteRecursively()
         val catalog = File(aaSrc, "catalog.bin")
+        val jsonCatalog = File(aaSrc, "catalog.json")
         if (catalog.isFile) {
             aaOut.mkdirs()
             catalog.copyTo(File(aaOut, "catalog.bin"), overwrite = true)
@@ -368,13 +430,106 @@ object PlayerImage {
             val patched = File(aaOut, "catalog.bin")
             val r = tryRun(surgery, context, listOf("patch-catalog-path", patched.absolutePath, patched.absolutePath, contentRoot))
             if (!r.ok) LauncherLog.log("catalog: already repointed, or ${r.output.trim().take(160)}")
+        } else if (jsonCatalog.isFile) {
+            // An older Addressables writes the catalog as JSON, each location
+            // spelled out, so there is no one content root to patch: every
+            // location is repointed instead, as text.
+            aaOut.mkdirs()
+            send(Progress("Repointing the catalog", -1f, contentRoot))
+            val repointed = repointCatalog(jsonCatalog, File(aaOut, "catalog.json"), contentRoot)
+            LauncherLog.log("catalog: $repointed bundle locations now under $contentRoot")
+            File(aaSrc, "settings.json").takeIf { it.isFile }
+                ?.copyTo(File(aaOut, "settings.json"), overwrite = true)
         } else {
-            LauncherLog.log("no catalog.bin under $aaSrc -- Addressables content will not resolve")
+            LauncherLog.log("no catalog.bin or catalog.json under $aaSrc -- Addressables content will not resolve")
         }
 
         LauncherLog.log("player image: ${img.walkTopDown().filter { it.isFile }.sumOf { it.length() } / 1024 / 1024} MB")
         send(Progress("Player image ready", 1f, ""))
     }.flowOn(Dispatchers.IO)
+
+    // ── the Metal road ─────────────────────────────────────────────────────
+
+    /**
+     * Copies a Metal depot's player data into [img] and recompiles its shaders.
+     *
+     * Every file at the top of the data directory is player data: the
+     * serialized files, their .resS and .resource streams, and the text files
+     * the player reads at startup. The macOS build carries each shader as
+     * Metal source only, so every program in the .assets files and in
+     * unity_builtin_extra is recompiled to SPIR-V and the shader rewritten as
+     * a Vulkan one -- which also stamps the file as Android. In one pass,
+     * straight from the depot, so the depot is the only input.
+     */
+    private suspend fun kotlinx.coroutines.channels.ProducerScope<Progress>.assembleMetal(
+        surgery: File,
+        context: android.content.Context,
+        data: File,
+        img: File,
+    ) {
+        val top = data.listFiles().orEmpty().filter { it.isFile }.sortedBy { it.name }
+        val withShaders = top.filter { it.name.endsWith(".assets") }
+        send(Progress("Assembling the player image", -1f, "copying"))
+        for (f in top) {
+            if (f in withShaders) continue
+            f.copyTo(File(img, f.name), overwrite = true)
+        }
+        File(data, "Resources/unity_builtin_extra").takeIf { it.isFile }
+            ?.copyTo(File(img, "Resources/unity_builtin_extra"), overwrite = true)
+
+        val targets = withShaders.map { it to File(img, it.name) } +
+            listOfNotNull(File(img, "Resources/unity_builtin_extra").takeIf { it.isFile }?.let { it to it })
+        val env = shaderEnv(context)
+        for ((n, pair) in targets.withIndex()) {
+            coroutineContext.ensureActive()
+            val (src, dst) = pair
+            send(Progress("Recompiling shaders for Vulkan", n.toFloat() / targets.size, src.name))
+            run(surgery, context, listOf("vulkan-shaders", src.absolutePath, dst.absolutePath), env) { line ->
+                if (line.contains("shaders")) LauncherLog.log("shaders ${src.name}: ${line.trim()}")
+            }
+        }
+    }
+
+    /** Serialized files have either no extension at all or ".assets". */
+    private fun isSerialized(f: File): Boolean =
+        f.name.endsWith(".assets") || !f.name.contains('.')
+
+    /** The Unity version stamped in a serialized file's header, if it has one. */
+    private fun serializedVersion(f: File): String? = runCatching {
+        f.inputStream().use { input ->
+            val head = ByteArray(128)
+            var n = 0
+            while (n < head.size) {
+                val r = input.read(head, n, head.size - n)
+                if (r <= 0) break
+                n += r
+            }
+            UnityFetcher.serializedFileVersion(head.copyOf(n))
+        }
+    }.getOrNull()
+
+    private const val RUNTIME_PATH_TOKEN = "{UnityEngine.AddressableAssets.Addressables.RuntimePath}"
+
+    /**
+     * Repoints every bundle location in a JSON content catalog at [contentRoot].
+     *
+     * A shipped catalog does not store absolute paths: each location is the
+     * RuntimePath token plus a relative path, and on Android the token would
+     * resolve inside the APK. A desktop build also writes those relative paths
+     * with backslashes. Rewritten as text, one location at a time, so nothing
+     * else in the file changes.
+     */
+    internal fun repointCatalog(src: File, dst: File, contentRoot: String): Int {
+        val text = src.readText()
+        val location = Regex(Regex.escape("\"$RUNTIME_PATH_TOKEN") + """((?:[^"\\]|\\.)*)"""")
+        var count = 0
+        val out = location.replace(text) { m ->
+            count++
+            "\"" + contentRoot.trimEnd('/') + m.groupValues[1].replace("\\\\", "/") + "\""
+        }
+        dst.writeText(out)
+        return count
+    }
 
     /**
      * Puts the image where the engine looks for it.
@@ -588,7 +743,16 @@ object PlayerImage {
                 val before = finished
                 // What retarget-tree is documented to print: "  N / M  (Ts)"
                 // every hundred bundles, which exec folds in with stdout.
-                val r = run(surgery, context, listOf("retarget-tree", group.absolutePath, group.absolutePath)) { line ->
+                // A Metal tree has its shaders recompiled on the way, from
+                // the originals kept beside it.
+                val args = if (options.metalShaders) {
+                    val originals = File(data, "StreamingAssets/$METAL_ORIGINALS/${group.name}").absolutePath
+                    listOf("retarget-tree", group.absolutePath, group.absolutePath, "--convert-shaders", "--originals", originals)
+                } else {
+                    listOf("retarget-tree", group.absolutePath, group.absolutePath)
+                }
+                val env = if (options.metalShaders) shaderEnv(context) else emptyMap()
+                val r = run(surgery, context, args, env) { line ->
                     PROGRESS.find(line)?.let { m ->
                         val n = m.groupValues[1].toIntOrNull() ?: return@let
                         publish(before + n)
@@ -621,12 +785,39 @@ object PlayerImage {
     private const val RETARGET_POLL_MS = 5_000L
 
     // ── the depot ──────────────────────────────────────────────────────────
+    //
+    // Where the game's data directory is comes from game.json "dataDir", a
+    // path relative to the depot root, in one of two layouts:
+    //
+    //   "<Game>_Data"                           a Linux or Windows build
+    //   "<Game>.app/Contents/Resources/Data"    a macOS build
+    //
+    // Its first segment is the depot's COPY ROOT: what a picked folder has to
+    // contain, and what DepotCopy takes into the app. For a "_Data" build that
+    // is the data directory itself. For a macOS build it is the whole .app
+    // bundle, because the port reads more of it than the data -- the FMOD
+    // Mach-O under Contents/PlugIns, for one. Anything game.json names by a
+    // path relative to the depot root is found through [depotFile].
+
+    /** The current game's dataDir, split at its copy root. */
+    private class Layout(val root: String, val inside: String) {
+        val isBundle: Boolean get() = root.endsWith(BUNDLE_SUFFIX, ignoreCase = true)
+    }
+
+    private fun layout(game: Game = Games.current): Layout {
+        val dataDir = game.dataDir.trim('/')
+        val slash = dataDir.indexOf('/')
+        return if (slash < 0) Layout(dataDir, "") else Layout(dataDir.substring(0, slash), dataDir.substring(slash + 1))
+    }
+
+    /** What a macOS application bundle is called, after the game's name. */
+    private const val BUNDLE_SUFFIX = ".app"
 
     /**
      * The depot's player data directory.
      *
      * Found rather than named: the directory carries the game's display name,
-     * which is not ours to hardcode and has a space in it.
+     * which a copy may not have kept, and has a space in it.
      *
      * Searched a few levels down rather than only in the depot's top level.
      * A hand-copied depot is a folder someone dragged across from a PC, and it
@@ -641,8 +832,15 @@ object PlayerImage {
      * data directory's own subtree (StreamingAssets/aa, thousands of bundles)
      * is never listed, which matters because this runs on the main thread
      * every time the setup screen is shown.
+     *
+     * For a macOS build the search is for the .app bundle (see [copyRoot]),
+     * and the data directory is where dataDir says it is inside that.
      */
     fun depotData(depot: File): File? {
+        val layout = layout()
+        if (layout.inside.isNotEmpty()) {
+            return copyRoot(depot)?.let { File(it, layout.inside) }?.takeIf { File(it, "globalgamemanagers").isFile }
+        }
         var level = childDirs(depot)
         var depth = 0
         while (true) {
@@ -654,6 +852,78 @@ object PlayerImage {
         // someone who copied the inside of the data directory rather than the
         // directory -- is still accepted, but never beats a real one below.
         return depot.takeIf { File(it, "globalgamemanagers").isFile }
+    }
+
+    /**
+     * The depot's copy root (see the section header): the data directory for
+     * a "_Data" build, the .app bundle for a macOS one. Null when there is no
+     * game in [depot].
+     */
+    fun copyRoot(depot: File): File? {
+        val layout = layout()
+        return when {
+            layout.inside.isEmpty() -> depotData(depot)
+            layout.isBundle -> appBundle(depot, layout)
+            else -> namedDir(depot, layout.root)
+        }
+    }
+
+    /** The relative path of globalgamemanagers inside the copy root: the file a copy is finished by. */
+    fun lastFileInCopyRoot(): String =
+        layout().inside.let { if (it.isEmpty()) "globalgamemanagers" else "$it/globalgamemanagers" }
+
+    /** What the copy root is called when the game is copied into the app: dataDir's first segment. */
+    fun copyRootName(): String = layout().root
+
+    /**
+     * A file in the depot by its path relative to the depot root, as
+     * game.json names it ("fmod.macho", say), wherever the copy root
+     * actually was found. Null when there is no game in [depot].
+     */
+    fun depotFile(depot: File, relative: String): File? {
+        val root = copyRoot(depot) ?: return null
+        val rootName = layout().root
+        val rel = relative.trim('/')
+        return when {
+            rel == rootName -> root
+            rel.startsWith("$rootName/") -> File(root, rel.substring(rootName.length + 1))
+            else -> root.parentFile?.let { File(it, rel) }
+        }
+    }
+
+    /**
+     * The game's .app bundle in [depot], or [depot] itself if it is one.
+     *
+     * Any bundle with a Contents/Resources counts, not only one with the
+     * game's own name: a copy may have been renamed. At one level, one with
+     * the game's name and its data wins, then one with its data, then the
+     * first -- so a bundle missing its data still reaches [depotProblem]
+     * as an unfinished copy rather than as nothing at all.
+     */
+    private fun appBundle(depot: File, layout: Layout): File? {
+        fun isBundle(f: File) = f.name.endsWith(BUNDLE_SUFFIX, ignoreCase = true) && File(f, "Contents/Resources").isDirectory
+        fun hasData(f: File) = File(f, "${layout.inside}/globalgamemanagers").isFile
+        var level = listOf(depot)
+        repeat(DEPOT_SEARCH_DEPTH + 1) {
+            val hits = level.filter(::isBundle)
+            if (hits.isNotEmpty()) {
+                return hits.firstOrNull { it.name.equals(layout.root, ignoreCase = true) && hasData(it) }
+                    ?: hits.firstOrNull(::hasData)
+                    ?: hits.first()
+            }
+            level = level.flatMap(::childDirs).filterNot { isBulkDir(it.name) }
+        }
+        return null
+    }
+
+    /** A directory called [name] in [depot] or a few levels below it, shallowest first. */
+    private fun namedDir(depot: File, name: String): File? {
+        var level = listOf(depot)
+        repeat(DEPOT_SEARCH_DEPTH + 1) {
+            level.firstOrNull { it.name.equals(name, ignoreCase = true) }?.let { return it }
+            level = level.flatMap(::childDirs).filterNot { isBulkDir(it.name) }
+        }
+        return null
     }
 
     /** How far below the depot root [depotData] will look. */
@@ -679,18 +949,21 @@ object PlayerImage {
         dir.listFiles().orEmpty().filter { it.isDirectory }.sortedBy { it.name }
 
     /**
-     * A desktop build of Silksong that is not the one this port is made from.
+     * A desktop build of the game for another platform than the one this
+     * port is made from: game.json "stores.steam.os" ([expectedOs]).
      *
-     * The port is built around the LINUX depot, 1030303, and only that one:
-     * the retarget reads the Linux player's shaders for their Vulkan slice,
-     * and the IL2CPP converter is fed the Linux player's assemblies. See
-     * [DepotFetcher.DEPOT_ID].
+     * Silksong's port is built around the LINUX depot, and only that one: the
+     * retarget reads the Linux player's shaders for their Vulkan slice, and
+     * the IL2CPP converter is fed the Linux player's assemblies. Cult of the
+     * Lamb's is built around the macOS depot: its shaders carry Metal source
+     * that is lowered to Vulkan, and its FMOD is the arm64 library the audio
+     * bridge loads.
      *
-     * Nothing used to check. Every desktop build has a "<game>_Data" folder
-     * with a globalgamemanagers in it, so a Windows or macOS copy passed for
-     * the real thing, and the build ran for four minutes and then died inside
-     * il2cpp -- which reported the exit code and not the reason, so the report
-     * that came back said only "il2cpp failed after 5s: exit 120".
+     * Nothing used to check. Every desktop build has a data folder with a
+     * globalgamemanagers in it, so a Windows or macOS copy of Silksong passed
+     * for the real thing, and the build ran for four minutes and then died
+     * inside il2cpp -- which reported the exit code and not the reason, so the
+     * report that came back said only "il2cpp failed after 5s: exit 120".
      *
      * The mechanism is worth stating, because it is not obvious that a wrong
      * platform should matter at all when the IL is the same IL. It is the
@@ -701,29 +974,56 @@ object PlayerImage {
      * are not shadowed by name and they land in the set. il2cpp is then
      * handed two class libraries from two profiles at once. That is the
      * failure the header of Il2cppConverter describes: it does not produce a
-     * message about profiles, it dies. The count is the tell -- the Linux
-     * depot makes a set of 186 assemblies, and the report that provoked this
-     * had 200.
+     * message about profiles, it dies. The count is the tell -- Silksong's
+     * Linux depot makes a set of 186 assemblies, and the report that provoked
+     * this had 200.
+     *
+     * [depot] is the other platform's Steam depot, when game.json
+     * "stores.steam.otherDepots" names it.
      */
-    enum class ForeignBuild(val depot: Int, val label: String) {
-        WINDOWS(1030301, "Windows"),
-        MACOS(1030302, "macOS"),
+    data class ForeignBuild(val os: String, val label: String, val depot: Int?)
+
+    /** The platform this port is built from: "stores.steam.os", else what dataDir implies. */
+    fun expectedOs(game: Game = Games.current): String =
+        game.steam?.os ?: if (layout(game).isBundle) "macos" else "linux"
+
+    /** How a platform is called on screen. */
+    fun osLabel(os: String): String = when (os) {
+        "linux" -> "Linux"
+        "windows" -> "Windows"
+        "macos" -> "macOS"
+        else -> os
+    }
+
+    private fun otherDepot(os: String): Int? =
+        Games.current.raw.optJSONObject("stores")?.optJSONObject("steam")?.optJSONObject("otherDepots")
+            ?.optInt(os, 0)?.takeIf { it > 0 }
+
+    /**
+     * The platforms whose player is in a directory listing, in the order they
+     * are told apart: by the player library, because it is named for its
+     * platform, it sits in a fixed place beside the data directory, and no
+     * build carries another's; or by a macOS application bundle.
+     */
+    private fun platformsIn(dir: File, names: Array<out String>): List<String> = buildList {
+        if (names.any { it.equals("UnityPlayer.so", ignoreCase = true) }) add("linux")
+        if (names.any { it.equals("UnityPlayer.dll", ignoreCase = true) }) add("windows")
+        if (names.any { it.equals("UnityPlayer.dylib", ignoreCase = true) } ||
+            names.any { it.endsWith(BUNDLE_SUFFIX, ignoreCase = true) && File(dir, it).isDirectory }
+        ) add("macos")
     }
 
     /**
-     * Which other platform's build this is, or null for the Linux one.
+     * Which other platform's build this is, or null for the right one (or
+     * none at all).
      *
-     * By the player library, because it is named for its platform, it sits in
-     * a fixed place beside the data directory, and no build carries another's.
-     * The macOS layout also gets its bundle recognised: the data directory
-     * there is "Contents/Resources/Data", a level deeper than [depotData]
-     * looks and not named "_Data" either, so a macOS copy would otherwise
-     * reach the screen as "no game data in it" -- true, unhelpful, and the
-     * kind of answer that has someone re-copying eight gigabytes.
-     *
-     * Finding the Linux player is an answer too, and it comes first because
-     * it is the common case: the right depot ends this at its own top level
-     * without listing anything else.
+     * Finding the right platform's player is an answer too, and it comes
+     * first in every directory because it is the common case: the right depot
+     * ends this at its own top level without listing anything else. The macOS
+     * layout gets its bundle recognised, so a macOS copy of a game built from
+     * Linux does not reach the screen as "no game data in it" -- true,
+     * unhelpful, and the kind of answer that has someone re-copying eight
+     * gigabytes.
      *
      * The walk matches [depotData]'s -- the same levels, for the same reason
      * -- except that the bulk directories are pruned. Nothing here needs to
@@ -733,21 +1033,14 @@ object PlayerImage {
      */
     fun foreignBuild(depot: File): ForeignBuild? {
         if (!depot.isDirectory) return null
+        val expected = expectedOs()
         var level = listOf(depot)
         var depth = 0
         while (level.isNotEmpty() && depth <= DEPOT_SEARCH_DEPTH) {
             for (dir in level) {
-                val names = dir.list().orEmpty()
-                if (names.any { it.equals("UnityPlayer.so", ignoreCase = true) }) return null
-                if (names.any { it.equals("UnityPlayer.dll", ignoreCase = true) }) {
-                    return ForeignBuild.WINDOWS
-                }
-                if (names.any { it.equals("UnityPlayer.dylib", ignoreCase = true) }) {
-                    return ForeignBuild.MACOS
-                }
-                if (names.any { it.endsWith(".app", ignoreCase = true) && File(dir, it).isDirectory }) {
-                    return ForeignBuild.MACOS
-                }
+                val found = platformsIn(dir, dir.list().orEmpty())
+                if (expected in found) return null
+                found.firstOrNull()?.let { return ForeignBuild(it, osLabel(it), otherDepot(it)) }
             }
             level = level.flatMap(::childDirs).filterNot { isBulkDir(it.name) }
             depth++
@@ -766,8 +1059,10 @@ object PlayerImage {
      * is what they typed and the platform is what they got wrong.
      */
     fun wrongBuildProblem(depot: File): String? = foreignBuild(depot)?.let {
-        "that is the ${it.label} version of ${Games.current.shortName} (depot ${it.depot}). " +
-            "This port is built from the Linux version, depot ${DepotFetcher.DEPOT_ID}"
+        val game = Games.current
+        "that is the ${it.label} version of ${game.shortName}" + it.depot?.let { d -> " (depot $d)" }.orEmpty() +
+            ". This port is built from the ${osLabel(expectedOs())} version" +
+            game.steam?.let { s -> ", depot ${s.depotId}" }.orEmpty()
     }
 
     /**
@@ -817,13 +1112,21 @@ object PlayerImage {
         depot.listFiles().orEmpty().isEmpty() -> "that folder is empty"
         DepotFetcher.isInterrupted(depot) -> "the download from Steam into it did not finish"
         GogInstaller.isUnfinished(depot) -> "unpacking the GOG installer into it did not finish"
-        foreignBuild(depot) != null -> "that is the ${foreignBuild(depot)?.label} build, not the Linux one"
+        foreignBuild(depot) != null ->
+            "that is the ${foreignBuild(depot)?.label} build, not the ${osLabel(expectedOs())} one"
         partialDataDir(depot) != null -> "a data folder is there, but the copy did not finish"
         else -> "no game data in it"
     }
 
-    /** A directory named like the game's data, but without the file that counts. */
+    /**
+     * A directory named like the game's data, but without the file that
+     * counts: for a macOS build, the .app bundle whose data is incomplete.
+     */
     private fun partialDataDir(depot: File): File? {
+        val layout = layout()
+        if (layout.inside.isNotEmpty()) {
+            return copyRoot(depot)?.takeIf { !File(it, "${layout.inside}/globalgamemanagers").isFile }
+        }
         var level = childDirs(depot)
         var depth = 0
         while (level.isNotEmpty() && depth < DEPOT_SEARCH_DEPTH) {
@@ -1018,9 +1321,10 @@ object PlayerImage {
         surgery: File,
         context: android.content.Context,
         args: List<String>,
+        env: Map<String, String> = emptyMap(),
         onLine: (String) -> Unit = {},
     ): Toolchain.Result {
-        val r = tryRun(surgery, context, args, onLine)
+        val r = tryRun(surgery, context, args, env, onLine)
         if (!r.ok) {
             val command = args.firstOrNull()
             val said = r.output.lines().map { it.trim() }.filter { it.isNotEmpty() }
@@ -1039,6 +1343,7 @@ object PlayerImage {
         surgery: File,
         context: android.content.Context,
         args: List<String>,
+        env: Map<String, String> = emptyMap(),
         onLine: (String) -> Unit = {},
     ): Toolchain.Result =
         MonoRuntime.exec(
@@ -1046,6 +1351,7 @@ object PlayerImage {
             surgery,
             args,
             cwd = surgery.parentFile,
+            env = env,
             onLine = onLine,
         )
 }

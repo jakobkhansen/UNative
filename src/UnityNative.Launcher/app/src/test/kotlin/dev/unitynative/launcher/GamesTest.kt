@@ -82,5 +82,82 @@ class GamesTest {
         }
     }
 
+    @Test fun newStepsAreCheckedForOrderAndTheirFields() {
+        val base = listOf("acquire", "engine", "il2cpp", "native", "player-image")
+        fun game(steps: List<String>, extra: String = "") = Game.parse(
+            """{"schema": 1, "id": "test", "name": "Test", "dataDir": "Test_Data", $extra
+               "recipe": ${steps.joinToString(",", "[", "]") { "\"$it\"" }}}""",
+            emptyList(),
+        )
+        val fields = """"ilPatches": "test", "fmod": {"macho": "Test.app/fmodstudio"},"""
+        val good = listOf("acquire", "engine", "engine-patch:gamepad-keys", "il-patches", "il2cpp", "native",
+            "fmod-bridge", "steam-stub", "player-image")
+        assertEquals(good, Recipe.of(game(good, fields)))
+        // Out of order.
+        assertThrows(IOException::class.java) {
+            Recipe.of(game(listOf("acquire", "engine", "il2cpp", "il-patches", "native", "player-image"), fields))
+        }
+        assertThrows(IOException::class.java) {
+            Recipe.of(game(listOf("acquire", "engine-patch:gamepad-keys", "engine", "il2cpp", "native", "player-image")))
+        }
+        assertThrows(IOException::class.java) {
+            Recipe.of(game(listOf("acquire", "engine", "fmod-bridge", "il2cpp", "native", "player-image"), fields))
+        }
+        // A step without the game.json field it needs.
+        assertThrows(IOException::class.java) { Recipe.of(game(base.take(2) + "il-patches" + base.drop(2))) }
+        assertThrows(IOException::class.java) { Recipe.of(game(base.take(3) + "fmod-bridge" + base.drop(3))) }
+    }
+
+    @Test fun silksongBuildsAsItAlwaysHas() {
+        val silksong = TestGames.load(File(TestGames.repo, "games/silksong"))
+        assertEquals(PlayerOptions(), PlayerOptions.of(silksong))
+        assertEquals("21", PlayerOptions.of(silksong).graphicsApisArg)
+        // Nothing appended to its installation signature, so an app update
+        // that only adds these does not make it build again.
+        assertEquals("", Recipe.versions(silksong))
+    }
+
+    @Test fun playerOptionsAreRead() {
+        fun options(player: String) = PlayerOptions.of(
+            Game.parse("""{"schema": 1, "id": "t", "name": "T", "dataDir": "T_Data", "player": $player}""", TestGames.standardRecipe),
+        )
+        val metal = options("""{"graphicsApis": [21, 11], "hdrMode": 2, "shaders": "metal"}""")
+        assertEquals(listOf(21, 11), metal.graphicsApis)
+        assertEquals("21,11", metal.graphicsApisArg)
+        assertEquals(2, metal.hdrMode)
+        assertTrue(metal.metalShaders)
+        assertEquals(PlayerOptions(), options("{}"))
+        assertThrows(IOException::class.java) { options("""{"shaders": "d3d11"}""") }
+        assertThrows(IOException::class.java) { options("""{"graphicsApis": []}""") }
+    }
+
+    @Test fun engineProfilesFollowTheUnityLine() {
+        assertEquals(EngineProfile.UNITY_2022_3, EngineProfile.of("2022.3.62f2"))
+        assertEquals(EngineProfile.UNITY_6000_0, EngineProfile.of("6000.0.61f1"))
+        assertEquals(EngineProfile.UNITY_6000_0, EngineProfile.of("6000.0.50f1-uum-100966-branch1"))
+        // A newer line builds like the nearest one below it until shown otherwise.
+        assertEquals(EngineProfile.UNITY_6000_0, EngineProfile.of("6000.2.1f1"))
+        assertEquals(EngineProfile.UNITY_2022_3, EngineProfile.of("2023.1.0f1"))
+        assertEquals("", EngineProfile.UNITY_6000_0.il2cppDefines)
+        assertEquals("Resources/unity default resources", EngineProfile.UNITY_6000_0.engineResourcesInImage)
+        assertEquals("unity default resources", EngineProfile.UNITY_2022_3.engineResourcesInImage)
+    }
+
+    @Test fun aJsonCatalogIsRepointedLocationByLocation() {
+        val src = temp.newFile("catalog.json").apply {
+            writeText(
+                """{"m_InternalIds":["{UnityEngine.AddressableAssets.Addressables.RuntimePath}\\StandaloneOSX\\a_b.bundle",""" +
+                    """"Assets/Keep.prefab","{UnityEngine.AddressableAssets.Addressables.RuntimePath}/x/c.bundle"]}""",
+            )
+        }
+        val out = File(temp.root, "out.json")
+        assertEquals(2, PlayerImage.repointCatalog(src, out, "/data/data/p/files/a/g/"))
+        assertEquals(
+            """{"m_InternalIds":["/data/data/p/files/a/g/StandaloneOSX/a_b.bundle",""" +
+                """"Assets/Keep.prefab","/data/data/p/files/a/g/x/c.bundle"]}""",
+            out.readText(),
+        )
+    }
+
     private fun json(recipe: String) = """{"schema": 1, "id": "test", "name": "Test", "dataDir": "Test_Data", "recipe": $recipe}"""
 }

@@ -40,7 +40,7 @@ APK     ?= $(APK_DIR)/UnityNative-$(VERSION).apk
 FILES   := /sdcard/Android/data/$(PKG)/files
 
 .PHONY: help dev dev-fast device-wipe install logcat game-logcat build-log \
-        game-reset check mod-check surgery player devices clean \
+        game-reset check mod-check surgery shadertool player devices clean \
         docker-image docker-apk docker-up docker-dev docker-down docker-shell
 
 help: ## Show this help
@@ -109,7 +109,7 @@ logcat: ## Stream our logs
 	$(ADB) logcat -v time UnityNative:V DualScreen:V AndroidRuntime:E *:S
 
 game-logcat: ## Stream Unity's logs from the running game
-	$(ADB) logcat -v brief Unity:V *:S
+	$(ADB) logcat -v brief Unity:V UnityNativeFmod:V *:S
 
 build-log: ## Show the on-device compile log
 	$(ADB) shell cat $(FILES)/build/compile.log
@@ -121,6 +121,17 @@ devices: ## List connected devices
 
 surgery: ## Build bundle-surgery (Gradle stages it into the APK)
 	dotnet build -c Release tools/bundle-surgery/BundleSurgery.csproj
+
+# libshadertool for this machine, so bundle-surgery can recompile shaders on a
+# PC as well (vulkan-shaders, retarget-tree --convert-shaders):
+#   SHADERTOOL=$(BUILD_ROOT)/shadertool-host/libshadertool.so dotnet tools/bundle-surgery/bin/Release/net8.0/BundleSurgery.dll ...
+# The library is shadertool.dll on Windows, where this needs a Visual Studio
+# developer environment (vcvarsall.bat x64 or arm64, matching dotnet). The
+# APK's copy is built by Gradle for arm64. The first build fetches and
+# compiles the pinned glslang, SPIRV-Tools, SPIRV-Cross, HLSLcc and SMOL-V.
+shadertool: ## Build libshadertool for the host (for testing bundle-surgery on a PC)
+	cmake -S tools/shadertool -B "$(BUILD_ROOT)/shadertool-host" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+	cmake --build "$(BUILD_ROOT)/shadertool-host" --target shadertool
 
 weaver: ## Build mod-weaver (Gradle stages it into the APK)
 	dotnet build -c Release tools/mod-weaver/ModWeaver.csproj
@@ -161,4 +172,4 @@ mod-check: ## Check a plugin against the shims (PLUGIN=a.dll[,b.dll])
 	@pwsh -NoProfile -File tools/bepinex-shim/check.ps1 -Plugin $(PLUGIN)
 
 clean: ## Remove build outputs
-	rm -rf "$(BUILD_ROOT)" "$(APK_DIR)" src/UnityNative.Launcher/app/build tools/bundle-surgery/bin tools/bundle-surgery/obj tools/mod-weaver/bin tools/mod-weaver/obj
+	rm -rf "$(BUILD_ROOT)" "$(APK_DIR)" src/UnityNative.Launcher/app/build src/UnityNative.Launcher/app/.cxx tools/bundle-surgery/bin tools/bundle-surgery/obj tools/mod-weaver/bin tools/mod-weaver/obj

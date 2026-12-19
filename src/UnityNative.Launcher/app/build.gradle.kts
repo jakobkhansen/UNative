@@ -28,9 +28,22 @@ android {
         ndk {
             abiFilters += "arm64-v8a"
         }
+
+        // AGP builds every shared library a CMake project defines, and the
+        // shader compiler's dependencies define some of their own. Name the
+        // ones the APK carries.
+        externalNativeBuild {
+            cmake {
+                targets += listOf("monojni", "directpresent", "shadertool", "unsteamstub", "fmodbridge")
+            }
+        }
     }
 
-    // monohost, the .NET host. See src/main/cpp/monohost.c for why the
+    // monohost, the .NET host, plus the native libraries the games' build
+    // steps and runtimes use: libshadertool (bundle-surgery's shader
+    // compiler), libfmodbridge (a macOS depot's FMOD on Android) and
+    // libunsteamstub (copied into a game as its Steam API). See
+    // src/main/cpp/CMakeLists.txt, and src/main/cpp/monohost.c for why the
     // runtime is Microsoft's android-arm64 build rather than a Linux one.
     externalNativeBuild {
         cmake {
@@ -330,10 +343,12 @@ val stageBundleSurgery by tasks.registering(Copy::class) {
             "BundleSurgery.dll", "BundleSurgery.runtimeconfig.json", "BundleSurgery.deps.json",
             "AssetsTools.NET.dll", "classdata.tpk",
             // Mono.Cecil rewrites the game's File.Replace call sites to SafeIo
-            // before il2cpp converts them -- see RedirectFileReplace.cs. Named
-            // here like the rest: this list is explicit so that a transitive
-            // package cannot quietly add a megabyte to the APK.
-            "Mono.Cecil.dll",
+            // before il2cpp converts them -- see RedirectFileReplace.cs -- and
+            // applies the games' IL patches (patch-game), which also need
+            // Mono.Cecil.Rocks. Named here like the rest: this list is
+            // explicit so that a transitive package cannot quietly add a
+            // megabyte to the APK.
+            "Mono.Cecil.dll", "Mono.Cecil.Rocks.dll",
         )
     }
     into(dest)
@@ -349,6 +364,19 @@ val stageBundleSurgery by tasks.registering(Copy::class) {
     }
 }
 tasks.named("preBuild") { dependsOn(stageBundleSurgery) }
+
+// The FMOD export stub, compiled on the device by the fmod-bridge step into
+// libfmodstudio.so (see src/main/cpp/fmodstudio/export_table.c). Only these two
+// generic sources ship; the export list they include, fmod_exports.inc, is
+// generated there from the user's own assemblies by `bundle-surgery
+// native-exports`.
+val stageFmodExports by tasks.registering(Sync::class) {
+    from(layout.projectDirectory.dir("src/main/cpp/fmodstudio")) {
+        include("export_table.c", "exports.S")
+    }
+    into(layout.projectDirectory.dir("src/main/assets/ondevice/fmod"))
+}
+tasks.named("preBuild") { dependsOn(stageFmodExports) }
 
 // The patches: our own game code, shipped as SOURCE and compiled on the
 // device against the user's own depot.
@@ -382,8 +410,8 @@ val coreRoot: File = rootProject.file("../../core")
 // Must match the steps Recipe.kt knows. Checked here so that a typo in a
 // game.json fails the build on the PC, not a port on somebody's phone.
 val knownSteps = setOf(
-    "acquire", "engine", "unity-package:inputsystem", "safe-io", "patches", "mods",
-    "il2cpp", "native", "player-image", "content-retarget",
+    "acquire", "engine", "engine-patch:gamepad-keys", "unity-package:inputsystem", "safe-io", "patches", "mods",
+    "il-patches", "il2cpp", "native", "fmod-bridge", "steam-stub", "player-image", "content-retarget",
 )
 
 fun readGame(dir: File): Map<*, *> {

@@ -74,6 +74,17 @@ BUILD_TOOLS_SHA256="e858c4b60069d0431051b225d384413b1643e1289b00a4825aed347f25bd
 # reports at startup ("Version '6000.0.61f1 (74a0adb02c31)'"). EDITOR_BYTES is
 # the whole archive, the most a read of it can ever need.
 case "$UNITY_VERSION" in
+    2022.3.62f2)
+        # Cult of the Lamb's. Its il2cpp tree sits further into the archive,
+        # so the first read is longer.
+        UNITY_CHANGESET=7670c08855a9
+        ANDROID_PKG_MD5=500d59fa9109354f9493d409c1a3ffd6
+        EDITOR_BYTES=4144360836
+        EDITOR_FIRST_TRY_DEFAULT=1024
+        EDITOR_FILES="Editor/Data/il2cpp/build/deploy/il2cpp.dll e6cfaa90be6f8af39e4e418abc27eb1f0d5b7a223fe0849ebf89a74a7688ceaa
+Editor/Data/il2cpp/libil2cpp/il2cpp-config.h c2514dbfaf939e905ab3a38eebab0f8c0a6fff1078eccc0449af86ed7e012969
+Editor/Data/MonoBleedingEdge/lib/mono/unityaot-linux/mscorlib.dll 1d977432b84c8c63362b0f66cad1d0a2caaab5c38788fafbdcfcdcb4861df9da"
+        ;;
     6000.0.52f1)
         UNITY_CHANGESET=9e4086222921
         ANDROID_PKG_MD5=cf56c6b46324f8e95f14063b4c5cfea8
@@ -91,7 +102,7 @@ Editor/Data/il2cpp/libil2cpp/il2cpp-config.h 50c73a112814ed24a9c36c067f5f0bc4fc9
 Editor/Data/MonoBleedingEdge/lib/mono/unityaot-linux/mscorlib.dll ac34797a4113d642776394e192cededc7de5b781761de8fac3725a75aa783e9b"
         ;;
     *)
-        echo "[fetch] Unity $UNITY_VERSION has no pinned digests here (6000.0.52f1, 6000.0.61f1)." >&2
+        echo "[fetch] Unity $UNITY_VERSION has no pinned digests here (2022.3.62f2, 6000.0.52f1, 6000.0.61f1)." >&2
         exit 1
         ;;
 esac
@@ -104,7 +115,7 @@ mkdir -p "$ROOT" "$ROOT/dl"
 # then, the guess doubles and the fetch is retried, up to the whole archive.
 # It is a starting point that saves 3.6 GB when it is right, not an assumption
 # that breaks when it is wrong.
-EDITOR_FIRST_TRY_MB="${EDITOR_FIRST_TRY_MB:-640}"
+EDITOR_FIRST_TRY_MB="${EDITOR_FIRST_TRY_MB:-${EDITOR_FIRST_TRY_DEFAULT:-640}}"
 
 # The editor archive is 4.29 GB and only about 155 MB of it is wanted. tar is
 # sequential and Unity packs it by walking a directory tree, so each

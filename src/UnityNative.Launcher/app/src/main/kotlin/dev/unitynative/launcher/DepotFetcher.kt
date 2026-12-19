@@ -39,16 +39,20 @@ object DepotFetcher {
     val APP_ID: Int get() = Games.current.steamOrThrow.appId
 
     /**
-     * The Linux depot.
+     * The depot the port is built from, for the platform game.json names
+     * ("stores.steam.os").
      *
-     * The port is built around the Linux build specifically: its shaders carry
-     * a Vulkan slice that Android can load once retargeted, and its assemblies
-     * are what the IL2CPP converter is fed. The Windows depot would need a
-     * different path for both.
+     * Each port is built around one platform's build specifically. Silksong's
+     * is the Linux build: its shaders carry a Vulkan slice that Android can
+     * load once retargeted, and its assemblies are what the IL2CPP converter
+     * is fed. Cult of the Lamb's is the macOS build: its shaders carry Metal
+     * source that is lowered to Vulkan, and its FMOD is the arm64 library the
+     * audio bridge loads. Another platform's depot would need a different
+     * path for both; see PlayerImage.foreignBuild.
      */
     val DEPOT_ID: Int get() = Games.current.steamOrThrow.depotId
 
-    /** The depot's own layout, and what the build pipeline looks for. */
+    /** The depot's data directory, relative to its root; see PlayerImage, "the depot". */
     val DATA_DIR: String get() = Games.current.dataDir
 
     private val BRANCH: String get() = Games.current.steamOrThrow.branch

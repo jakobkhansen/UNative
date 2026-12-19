@@ -16,12 +16,18 @@
   },
 
   "stores": {
-    "steam": { "appId": 1030300, "depotId": 1030303, "os": "linux", "branch": "public" },
+    "steam": { "appId": 1030300, "depotId": 1030303, "os": "linux", "branch": "public",
+               "otherDepots": { "windows": 1030301, "macos": 1030302 } },
     "gog": { "productId": "1558393671", "installerPrefix": "data/noarch/game/" }
   },
 
   "cloud": {
-    "steam": { "root": "%WinAppDataLocalLow%Team Cherry/Hollow Knight Silksong/" }
+    "dir": "default",
+    "files": ["*"],
+    "prune": ["*.bak*"],
+    "strandedTemps": ["*.dat.new"],
+    "steam": { "root": "%WinAppDataLocalLow%Team Cherry/Hollow Knight Silksong/", "folder": "{accountId}" },
+    "gog": { "location": "saves" }
   },
 
   "patches": {

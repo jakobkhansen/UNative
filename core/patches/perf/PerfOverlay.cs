@@ -674,9 +674,11 @@ public class PerfOverlay : MonoBehaviour
         string line = sr.ReadLine();
         if (string.IsNullOrEmpty(line) || !line.StartsWith("cpu ")) return;
         var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        // parts[0] == "cpu", parts[1..] are the per-state counters.
+        // parts[0] == "cpu", parts[1..] are the per-state counters. Only the
+        // first eight (user .. steal): guest and guest_nice are already
+        // counted in user and nice, so adding them would count them twice.
         long idle = 0;
-        for (int i = 1; i < parts.Length; i++)
+        for (int i = 1; i < parts.Length && i <= CpuStates; i++)
         {
             long v = long.Parse(parts[i]);
             total += v;
@@ -684,6 +686,9 @@ public class PerfOverlay : MonoBehaviour
         }
         active = total - idle;
     }
+
+    // user nice system idle iowait irq softirq steal -- see ReadCpu.
+    const int CpuStates = 8;
 
     // Returns the busiest single CPU core's utilization since the
     // last SampleMaxCore call (or -1 if /proc/stat can't be parsed).
@@ -754,7 +759,7 @@ public class PerfOverlay : MonoBehaviour
             if (n < 0 || n >= active.Length) continue;
             var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             long sum = 0, idle = 0;
-            for (int i = 1; i < parts.Length; i++)
+            for (int i = 1; i < parts.Length && i <= CpuStates; i++)
             {
                 long v = long.Parse(parts[i]);
                 sum += v;
@@ -864,7 +869,7 @@ public class PerfOverlay : MonoBehaviour
     void WriteConfigStamp(int targetFps)
     {
         var c = _csv;
-        c.WriteLine("# Silksong perf log " + DateTime.Now.ToString("o"));
+        c.WriteLine("# " + Application.productName + " perf log " + DateTime.Now.ToString("o"));
         c.WriteLine("# app=" + Application.version + " unity=" + Application.unityVersion);
         c.WriteLine("# device=" + SystemInfo.deviceModel + " soc=" + SystemInfo.processorType +
                     " mem=" + SystemInfo.systemMemorySize + "MB");

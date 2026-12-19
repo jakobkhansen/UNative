@@ -8,7 +8,7 @@
 # a library is what a library should be.
 
 cmake_minimum_required(VERSION 3.22.1)
-project(monojni C)
+project(monojni C CXX ASM)
 
 add_library(monojni SHARED monojni.c)
 
@@ -31,3 +31,39 @@ target_link_libraries(monojni log dl)
 add_library(directpresent SHARED directpresent.c)
 target_link_options(directpresent PRIVATE "-Wl,-z,max-page-size=16384")
 target_link_libraries(directpresent android log dl)
+
+# libshadertool -- the shader compiler bundle-surgery P/Invokes to recompile a
+# Metal/D3D11 depot's shaders to Vulkan (`vulkan-shaders`, `retarget-tree
+# --convert-shaders`). The launcher points $SHADERTOOL at it. Its sources and
+# the pinned archives of glslang, SPIRV-Tools, SPIRV-Cross, HLSLcc and SMOL-V
+# are in tools/shadertool, which a PC builds too (`make shadertool`). The first
+# configure downloads and compiles those, which takes a few minutes.
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../../../../../tools/shadertool ${CMAKE_BINARY_DIR}/shadertool)
+target_link_options(shadertool PRIVATE "-Wl,-z,max-page-size=16384")
+
+# The offline Steam API stand-in (see steamstub.c). Deliberately NOT named
+# libsteam_api.so: everything here lands in the APK's lib directory, which is
+# on every game's library path, and only a game whose recipe has the
+# steam-stub step should find a Steam library. That step copies this file into
+# games/<id>/pkg/lib/arm64/libsteam_api.so -- the name Steamworks.NET's
+# DllImport("steam_api") resolves to.
+add_library(unsteamstub SHARED steamstub.c)
+set_target_properties(unsteamstub PROPERTIES C_VISIBILITY_PRESET hidden)
+target_link_options(unsteamstub PRIVATE "-Wl,-z,max-page-size=16384")
+target_link_libraries(unsteamstub dl)
+
+# libfmodbridge -- loads the arm64 slice of a macOS depot's own FMOD
+# (fmodstudio Mach-O, from $UNITYNATIVE_GAME_FILES/fmod/fmodstudio) into the
+# game's process and plays its output through AAudio. The game reaches it
+# through libfmodstudio.so, which the fmod-bridge step compiles on the device
+# from fmodstudio/exports.S and export_table.c (staged as
+# assets/ondevice/fmod/) and links against this library. Logs as UnityNativeFmod.
+add_library(fmodbridge SHARED
+    fmodstudio/fmodstudio.c
+    fmodstudio/macho.c
+    fmodstudio/darwin.c
+    fmodstudio/output.c
+    fmodstudio/darwin_variadic.S)
+set_target_properties(fmodbridge PROPERTIES C_VISIBILITY_PRESET hidden)
+target_link_options(fmodbridge PRIVATE "-Wl,-z,max-page-size=16384")
+target_link_libraries(fmodbridge aaudio log m)

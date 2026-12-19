@@ -15,6 +15,9 @@
     (read -> rewrite -> read) stay byte-identical to what we have
     battle-tested against the Linux depot.
 
+    Shader recompilation P/Invokes libshadertool (tools/shadertool), loaded
+    from the path in $SHADERTOOL rather than shipped beside the assembly.
+
     classdata.tpk (next to this csproj) is the Unity type-tree database that
     AssetsTools.NET needs to deserialize release bundles (Silksong's bundles
     are type-tree-stripped). Copied into the build output via Content/CopyToOutputDirectory.
@@ -24,11 +27,22 @@
     <!--
       Mono.Cecil rewrites the game's File.Replace call sites to SafeIo, which
       is the only way to fix saving on devices whose storage cannot do it (see
-      RedirectFileReplace.cs). Unity ships this same library beside il2cpp.dll
+      RedirectFileReplace.cs), and applies the games' IL patches (with
+      Mono.Cecil.Rocks, from the same package). Unity ships this same library beside il2cpp.dll
       and it is what IL2CPP itself reads these assemblies with, so a round trip
       through it is as close to a no-op as the format allows.
     -->
     <PackageReference Include="Mono.Cecil" Version="0.11.6" />
+  </ItemGroup>
+
+  <!--
+    Each game's IL patches (`patch-game <id>`) live with the game, in
+    games/<name>/il-patches/, and are compiled into this tool. They register
+    themselves by implementing IGamePatches (Commands/PatchGame.cs), so adding
+    a game's patches touches nothing here.
+  -->
+  <ItemGroup>
+    <Compile Include="../../games/*/il-patches/**/*.cs" Exclude="../../games/*/il-patches/**/tests/**" />
   </ItemGroup>
 
   <ItemGroup>

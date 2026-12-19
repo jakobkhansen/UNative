@@ -53,3 +53,6 @@ src/UnityNative.Launcher/app/src/main/assets/core/
 # Android player module, NuGet packages, and the keystore it materialises from
 # a secret for the length of one build.
 /.ci-cache/
+
+# Kotlin compiler state written beside the Gradle project.
+src/UnityNative.Launcher/.kotlin/

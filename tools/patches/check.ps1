@@ -19,6 +19,11 @@
 # It is what proves the core has no coupling to any game: a core module that
 # names a game type fails here even though it compiles in the full check.
 #
+# The engine assemblies are those of the Unity version the depot was made with
+# (mapped through game.json's unity.engineForGame), from
+# %USERPROFILE%\.cache\unitynative\unity-player-<version> when that has been
+# fetched, else the default player module; see common.ps1.
+#
 # Run it BARE. Do not pipe its output -- not `| Select-Object -Last 5`, not
 # `| Select-String error`. It hangs, with no output, looking exactly like a
 # slow compile, and leaves a dotnet behind that the next run then waits on.
@@ -30,58 +35,57 @@
 param(
     # The game, as its directory under games/.
     [string]$Game = 'silksong',
-    # Where the game's own assemblies live (its ..._Data\Managed). Any depot
-    # copy will do.
+    # Where the game's own assemblies live: its data directory, its Managed
+    # directory, or the depot root around them. Any depot copy will do.
     [string]$Depot,
-    # Unity's Android player assemblies, as fetched by `make player`.
-    [string]$Player = "$env:USERPROFILE\.cache\unitynative\unity-player\android\Variations\il2cpp\Managed",
+    # Unity's Android player assemblies. By default the player module for the
+    # depot's Unity version (unity-player-<version>), else the one `make
+    # player` fetches.
+    [string]$Player,
     # Only the core modules, with no game assemblies referenced.
     [switch]$CoreOnly
 )
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $PSScriptRoot 'common.ps1')
 $gameDir = Join-Path $repo "games\$Game"
 $gameJson = Join-Path $gameDir 'game.json'
 if (-not (Test-Path $gameJson)) {
     Write-Error "No game '$Game': $gameJson does not exist."
 }
-$spec = Get-Content $gameJson -Raw | ConvertFrom-Json
-$gameId = $spec.id
+$spec = Get-GameSpec $repo $Game
 $assembly = $spec.patches.assembly
 $modules = @($spec.patches.core | Where-Object { $_ })
 
-if (-not $Depot) {
-    # The depot lives OUTSIDE the checkout -- it is gigabytes of somebody's
-    # game, and nothing in the repo should imply it belongs here.
-    # UNITYNATIVE_DEPOT wins; otherwise a sibling of the repo named
-    # <game id>-install is the convention, which is where `make dev` and
-    # DepotDownloader tend to leave it.
-    $roots = @()
-    if ($env:UNITYNATIVE_DEPOT) { $roots += $env:UNITYNATIVE_DEPOT }
-    $roots += (Join-Path (Split-Path -Parent $repo) "$gameId-install")
-
-    $managed = $roots |
-               Where-Object { Test-Path $_ } |
-               ForEach-Object { Get-ChildItem $_ -Recurse -Directory -Filter 'Managed' -ErrorAction SilentlyContinue } |
-               Where-Object { Test-Path (Join-Path $_.FullName 'Assembly-CSharp.dll') } |
-               Select-Object -First 1
-
-    if (-not $managed) {
-        Write-Error @"
+# The depot lives OUTSIDE the checkout -- it is gigabytes of somebody's game,
+# and nothing in the repo should imply it belongs here. -Depot or
+# UNITYNATIVE_DEPOT wins; otherwise a sibling of the repo named <game id>-install
+# (or game.json's dev.depot) is the convention, which is where `make dev` and
+# DepotDownloader tend to leave it.
+$roots = if ($Depot) { @($Depot) } else { @(Get-DepotRoots $repo $spec) }
+$data = Find-DepotData $roots $spec
+if (-not $data) {
+    Write-Error @"
 No depot found. Looked in:
 $($roots | ForEach-Object { "  $_" } | Out-String)
-Pass -Depot <path to ..._Data\Managed>, or set UNITYNATIVE_DEPOT to the
-directory holding your depot. Use the Linux depot where there is one: its
-shaders are precompiled to Vulkan SPIR-V, which is what the Android build needs.
+Pass -Depot <path to the game's data or Managed directory>, or set
+UNITYNATIVE_DEPOT to the directory holding your depot.
 "@
+}
+$Depot = Join-Path $data 'Managed'
+
+if (-not $Player) {
+    $unityVersion = Get-DepotUnityVersion $data
+    $engine = Get-EngineVersion $spec $unityVersion
+    $Player = Resolve-PlayerManaged $engine
+    if ($engine -and $Player -notmatch [regex]::Escape("unity-player-$engine")) {
+        Write-Host "[check] no unity-player-$engine module; using the default player module"
     }
-    $Depot = $managed.FullName
 }
 if (-not (Test-Path (Join-Path $Player 'UnityEngine.CoreModule.dll'))) {
     Write-Error "No Android player assemblies at $Player. Run 'make player'."
 }
-
 Write-Host "[check] game:   $Game ($assembly; core: $($modules -join ', '))$(if ($CoreOnly) { ' -- core only' })"
 Write-Host "[check] depot:  $Depot"
 Write-Host "[check] player: $Player"

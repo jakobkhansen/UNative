@@ -12,11 +12,24 @@ Stated first because it is the point of the whole design:
   classes it references are dexed on the device and injected into the app's
   class loader at process start. `apkanalyzer dex packages --defined-only`
   reports **zero** classes defined in the `com.unity3d` package.
-* **No game code, art or audio.** Silksong is © Team Cherry. Nothing of the
-  game travels in the APK; it is downloaded from the user's own Steam depot, on
-  their own device, with their own account.
+* **No game code, art or audio.** Silksong is © Team Cherry; Cult of the Lamb
+  is © Massive Monster / Devolver Digital. Nothing of either game travels in
+  the APK; it is downloaded from the user's own Steam depot (or GOG installer,
+  or a copy they made), on their own device, with their own account.
 * **No Unity binaries.** `libunity.so`, `libmain.so` and `libil2cpp.so` are
   fetched or built on the device.
+* **No Steam code.** `lib/arm64-v8a/libunsteamstub.so` is this project's own
+  offline stand-in for the Steam API (installed into a game that needs one as
+  `libsteam_api.so`); it does not redistribute Valve's library. Steam sign-in,
+  depot download and cloud saves use JavaSteam, an independent open-source
+  implementation of Steam's network protocol, not Valve's client or the
+  Steamworks SDK.
+* **No FMOD implementation, SDK headers or depot-generated export list.**
+  `lib/arm64-v8a/libfmodbridge.so` is this project's own loader, and the few
+  FMOD constants it needs are defined in its own source. The
+  `libfmodstudio.so` forwarding library it serves is generated and compiled on
+  the user's device from their own game's assemblies, and the FMOD
+  implementation it loads comes from that user's depot, never from the APK.
 * **No mods, and no BepInEx.** The `BepInEx` and `0Harmony` assemblies a plugin
   references are this project's own shims (`tools/bepinex-shim`, MIT), not
   BepInEx's — the real ones assume a runtime loader that does not exist here.
@@ -70,6 +83,51 @@ A copy of the Apache License 2.0 is at
 * **Bouncy Castle** (`bcprov-jdk18on`) — Copyright (c) The Legion of the Bouncy
   Castle Inc. The Bouncy Castle Licence is an adaptation of the MIT licence;
   see <https://www.bouncycastle.org/licence.html>.
+
+### Native libraries built from source (`lib/arm64-v8a/`)
+
+| File | Contents | Licence | Copyright |
+|---|---|---|---|
+| `libshadertool.so` | This project's shader compiler (`tools/shadertool`), linking the components below | MIT | This project |
+| ↳ glslang, commit `2ff6f60` | GLSL/HLSL front end | BSD-3-Clause, with parts under BSD-2-Clause, MIT and Apache-2.0 (see its `LICENSE.txt`) | The Khronos Group Inc., 3Dlabs Inc. Ltd., Google Inc., LunarG Inc., ARM Limited and others |
+| ↳ SPIRV-Tools, commit `1d0401c` | SPIR-V optimizer and validator | Apache-2.0 | Google LLC, The Khronos Group Inc., LunarG Inc. and contributors |
+| ↳ SPIRV-Headers, commit `cb42dec` | SPIR-V headers | MIT-style Khronos licence | The Khronos Group Inc. |
+| ↳ SPIRV-Cross, commit `aa217ae` | SPIR-V to GLSL | Apache-2.0 (the Apache-2.0 option of its Apache-2.0 / MIT dual licence); text in `assets/notices/SPIRV-Cross-LICENSE` | Arm Limited, Hans-Kristian Arntzen and contributors |
+| ↳ HLSLcc, commit `3ea1fcd` | D3D11 bytecode translation path | MIT | 2012 James Jones; 2014-2016 Unity Technologies |
+| ↳ bstrlib (inside HLSLcc) | String library | BSD-3-Clause | 2002-2008 Paul Hsieh |
+| ↳ SMOL-V, commit `55000ef` | SPIR-V compression | MIT, or public domain at the user's choice | 2016-2024 Aras Pranckevičius |
+| ↳ LLVM libc++ (from NDK r27c, linked statically) | C++ standard library | Apache-2.0 WITH LLVM-exception | The LLVM Project |
+| `libmonojni.so`, `libdirectpresent.so`, `libfmodbridge.so`, `libunsteamstub.so` | This project's .NET host, presentation helper, FMOD loader and Steam API stand-in | MIT | This project |
+
+The six source archives behind `libshadertool.so` are pinned by commit and
+SHA-256 in `tools/shadertool/CMakeLists.txt`; update this table whenever they
+change.
+
+### Assets
+
+| Path | Contents | Licence |
+|---|---|---|
+| `assets/ondevice/bundle-surgery/` | bundle-surgery (this project, including the games' IL patches from `games/*/il-patches`), AssetsTools.NET 3.0.0, Mono.Cecil 0.11.6 (with Mono.Cecil.Rocks), `classdata.tpk` | MIT; see below for `classdata.tpk` |
+| `assets/ondevice/fmod/` | This project's FMOD forwarding-stub sources (`exports.S`, `export_table.c`), compiled on the device | MIT |
+| `assets/notices/` | `LICENSE`, this file, `D8-LICENSE` (the licence of `d8.jar` and the libraries bundled into it, shipped beside `assets/d8.zip`) and `SPIRV-Cross-LICENSE` | — |
+
+## Used only to build, not redistributed
+
+| Component | Version | Licence |
+|---|---|---|
+| Android NDK (compiles `lib/arm64-v8a/` above) | 27.2.12479018 (r27c) | Android SDK terms |
+| CMake | 3.22.1 | BSD-3-Clause |
+| Python (glslang and SPIRV-Tools generate sources with it) | 3 | PSF-2.0 |
+
+## Development tools in this repository, not part of the APK
+
+| Tool | Depends on | Licence |
+|---|---|---|
+| `tools/metal-probe` (diagnostic) | `glslc` (shaderc) and `spirv-val` (SPIRV-Tools), run as external commands | Apache-2.0 |
+| Python tests and tools | Python standard library | PSF-2.0 |
+
+Nothing from these is redistributed; the repository contains only this
+project's source for them.
 
 ## A note on `classdata.tpk`
 

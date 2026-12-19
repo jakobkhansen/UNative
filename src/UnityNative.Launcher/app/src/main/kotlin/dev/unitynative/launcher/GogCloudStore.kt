@@ -1,13 +1,14 @@
-// GogCloudStore — Silksong's saves in GOG's cloud storage.
+// GogCloudStore — a game's saves in GOG's cloud storage.
 //
 // What GOG Galaxy syncs on Windows and macOS, so a save made there is picked
 // up here and the other way round. GOG's remote config for the game
 // (remote-config.gog.com/components/galaxy_client/clients/<clientId>) names
-// one location, "saves", which is
+// the location the saves are in -- the save profile's "gog.location" (see
+// SaveProfile). For Silksong it is "saves", which is
 //   Windows:  <LocalLow>/Team Cherry/Hollow Knight Silksong/default
 //   macOS:    <Application Support>/unity.Team-Cherry.Silksong/default
-// -- the same "default" folder the Android game uses (SaveDir.SUBDIR), so a
-// cloud name is just "saves/" + the file's own name. The Linux build has no
+// -- the same "default" folder the Android game uses (its profile's "dir"), so
+// a cloud name is just "saves/" + the file's own name. The Linux build has no
 // Galaxy and syncs nothing.
 //
 // Modelled on GameNative's GOGCloudSavesManager, which is in turn heroic-
@@ -58,6 +59,7 @@ class GogCloudStore private constructor(
     private val userId: String,
     private val clientId: String,
     private val clientSecret: String,
+    private val location: String,
     token: String,
 ) : CloudStore {
 
@@ -67,14 +69,16 @@ class GogCloudStore private constructor(
 
     override val label get() = "GOG cloud"
 
+    override val account get() = "gog:$userId"
+
     override fun list(): List<CloudFile> =
         call({ url(baseUrl().build()).header("Accept", "application/json") }) { response ->
             if (!response.isSuccessful) throw IOException("GOG cloud answered HTTP ${response.code} listing saves")
             val body = response.body?.string().orEmpty()
-            if (body.isBlank()) emptyList() else parseListing(body)
+            if (body.isBlank()) emptyList() else parseListing(body, location)
         }
 
-    override fun pathFor(basename: String): String = "$LOCATION/$basename"
+    override fun pathFor(basename: String): String = "$location/$basename"
 
     override fun download(file: CloudFile): ByteArray =
         call({ url(fileUrl(file.path)) }) { response ->
@@ -159,7 +163,7 @@ class GogCloudStore private constructor(
         baseUrl().apply { path.split('/').filter { it.isNotEmpty() }.forEach { addPathSegment(it) } }.build()
 
     companion object {
-        /** The cloud location GOG's remote config names for Silksong. */
+        /** The cloud location GOG's remote config names for Silksong, and the default. */
         const val LOCATION = "saves"
 
         /**
@@ -173,11 +177,11 @@ class GogCloudStore private constructor(
         internal const val DELETED_MD5 = "aadd86936a80ee8a369579c3926f1b3c"
 
         /** Signs in to the game's cloud storage with the GOG sign-in. */
-        suspend fun open(context: Context): GogCloudStore = withContext(Dispatchers.IO) {
+        suspend fun open(context: Context, layout: SaveProfile.Gog): GogCloudStore = withContext(Dispatchers.IO) {
             val galaxy = GogAuth.credentials(context)
             val (clientId, clientSecret) = gameClient(context)
             val game = GogAuth.gameCredentials(context, clientId, clientSecret)
-            GogCloudStore(context.applicationContext, galaxy.userId, clientId, clientSecret, game.accessToken)
+            GogCloudStore(context.applicationContext, galaxy.userId, clientId, clientSecret, layout.location, game.accessToken)
         }
 
         /**
@@ -214,14 +218,14 @@ class GogCloudStore private constructor(
             if (bytes.size >= 2 && bytes[0] == 0x78.toByte()) InflaterInputStream(ByteArrayInputStream(bytes)).readBytes()
             else bytes
 
-        /** The cloud's save files directly in [LOCATION], deleted ones left out. */
-        internal fun parseListing(json: String): List<CloudFile> {
+        /** The cloud's save files directly in [location], deleted ones left out. */
+        internal fun parseListing(json: String, location: String = LOCATION): List<CloudFile> {
             val items = JSONArray(json)
             return (0 until items.length()).mapNotNull { i ->
                 val item = items.optJSONObject(i) ?: return@mapNotNull null
                 val name = item.optString("name")
                 val hash = item.optString("hash")
-                val rest = name.removePrefix("$LOCATION/")
+                val rest = name.removePrefix("$location/")
                 if (rest == name || rest.isEmpty() || '/' in rest || hash.isEmpty() || hash == DELETED_MD5) {
                     return@mapNotNull null
                 }

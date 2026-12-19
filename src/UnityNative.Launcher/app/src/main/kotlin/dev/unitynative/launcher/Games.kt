@@ -27,7 +27,10 @@ data class Game(
     val shortName: String,
     val developer: String,
     val hidden: Boolean,
-    /** The depot's `<Game>_Data` folder. */
+    /**
+     * The Unity data folder, relative to the depot root: "<Game>_Data" for a
+     * Linux or Windows build, "<Game>.app/Contents/Resources/Data" for macOS.
+     */
     val dataDir: String,
     /** Game Unity version -> engine to build with, when they differ. */
     val engineForGame: Map<String, String>,
@@ -40,6 +43,12 @@ data class Game(
     val coreModules: List<String>,
     val features: Set<String>,
     val recipe: List<String>,
+    /**
+     * The whole game.json. Subsystems with a section of their own (saves,
+     * player, native bridges...) read it from here in their own file, so
+     * that adding one does not mean growing this class.
+     */
+    val raw: JSONObject,
 ) {
     data class Steam(val appId: Int, val depotId: Int, val os: String, val branch: String)
     data class Gog(val productId: String, val installerPrefix: String)
@@ -100,6 +109,7 @@ data class Game(
                 coreModules = patches?.optJSONArray("core")?.strings().orEmpty(),
                 features = o.optJSONArray("features")?.strings().orEmpty().toSet(),
                 recipe = recipe,
+                raw = o,
             )
         }
 

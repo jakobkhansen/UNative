@@ -29,10 +29,13 @@
 // conversion is redone after a copy anyway and SetupActivity deletes the old
 // one first.
 //
-// Only the data directory is copied. PlayerImage.depotData found it by its
-// globalgamemanagers, so it is the game's by construction, while the folder
-// around it may hold anything at all. The Linux player and Steam's bookkeeping
-// beside it are not needed.
+// Only the game's copy root is copied (see PlayerImage, "the depot"): the data
+// directory of a "_Data" build, or the whole .app bundle of a macOS one, whose
+// data directory is Contents/Resources/Data and which holds more the port
+// reads (the FMOD Mach-O under Contents/PlugIns). PlayerImage found it by the
+// globalgamemanagers in its data, so it is the game's by construction, while
+// the folder around it may hold anything at all. A Linux player and Steam's
+// bookkeeping beside it are not needed.
 //
 // An interrupted copy must never pass for a finished one. A marker naming the
 // source is written into the app's depot before anything is copied and removed
@@ -60,7 +63,7 @@ object DepotCopy {
     /** In the app's depot directory while a copy into it is under way. Holds the source's path. */
     private const val MARKER = ".copying-from"
 
-    /** Copied last: the file every step identifies the game by. */
+    /** Copied last: the file every step identifies the game by. Relative to a "_Data" copy root. */
     private const val LAST = "globalgamemanagers"
 
     /** Free space kept in hand beyond the copy itself. */
@@ -97,7 +100,8 @@ object DepotCopy {
      */
     fun problem(context: Context, chosen: File, reclaimable: Long): String? {
         DepotLocation.problemWith(chosen)?.let { return it }
-        val source = PlayerImage.depotData(chosen) ?: return "no game files in $chosen"
+        val source = PlayerImage.depotData(chosen)?.let { PlayerImage.copyRoot(chosen) }
+            ?: return "no game files in $chosen"
         val depot = target(context, chosen) ?: return "no app storage to copy the game into"
         val needed = source.walkTopDown().filter { it.isFile }.sumOf { it.length() } + HEADROOM
         val free = generateSequence(depot) { it.parentFile }.first { it.exists() }.usableSpace + reclaimable
@@ -119,7 +123,7 @@ object DepotCopy {
             source = resumed.second
             LauncherLog.log("copy: resuming $source -> $depot")
         } else {
-            source = PlayerImage.depotData(chosen)
+            source = PlayerImage.depotData(chosen)?.let { PlayerImage.copyRoot(chosen) }
                 ?: throw IOException("no game files in $chosen: ${PlayerImage.depotProblemSummary(chosen)}")
             DepotLocation.problemWith(chosen)?.let { throw IOException(it) }
             depot = DepotLocation.copyTarget(context, chosen)
@@ -142,7 +146,7 @@ object DepotCopy {
 
         send(Progress(STEP, 0f, "checking what is already copied"))
         var reported = 0L
-        copyTree(source, File(depot, nameFor(source))) { done, total ->
+        copyTree(source, File(depot, nameFor(source)), last = PlayerImage.lastFileInCopyRoot()) { done, total ->
             if (done - reported >= REPORT_EVERY || done == total) {
                 reported = done
                 trySend(Progress(STEP, done.toFloat() / total, ToolchainFetcher.mb(done, total)))
@@ -159,13 +163,18 @@ object DepotCopy {
 
     private const val REPORT_EVERY = 32L shl 20
 
-    /** What the data directory is called in the app. */
+    /**
+     * What the copy root is called in the app: a "_Data" folder keeps its
+     * own name, anything else -- a .app bundle, game files that were loose
+     * in the chosen folder -- gets dataDir's first segment, so that paths
+     * game.json gives relative to the depot root hold in the app's copy.
+     */
     private fun nameFor(source: File): String =
-        if (source.name.endsWith("_Data")) source.name else DepotFetcher.DATA_DIR
+        if (source.name.endsWith("_Data")) source.name else PlayerImage.copyRootName()
 
     /**
-     * Copies every file under [source] to the same place under [dest], [LAST]
-     * last. [source] is only ever read.
+     * Copies every file under [source] to the same place under [dest],
+     * [last] (a path relative to [source]) last. [source] is only ever read.
      *
      * Safe to call again on a copy that was interrupted at any point, which is
      * the whole of the resume path: a file that is already in place at its
@@ -174,12 +183,13 @@ object DepotCopy {
     internal fun copyTree(
         source: File,
         dest: File,
+        last: String = LAST,
         copy: (File, File) -> Unit = ::copyFile,
         onProgress: (done: Long, total: Long) -> Unit = { _, _ -> },
     ) {
         // Everything else arrived before it did.
-        if (File(dest, LAST).isFile) return
-        if (!File(source, LAST).isFile) {
+        if (File(dest, last).isFile) return
+        if (!File(source, last).isFile) {
             throw IOException(
                 "the game's files were being copied into the app from $source, and that folder " +
                     "no longer has them. Put it back and continue, or reset with the game's files " +
@@ -187,9 +197,9 @@ object DepotCopy {
             )
         }
 
-        val last = File(source, LAST)
-        val files = source.walkTopDown().filter { it.isFile && it != last }.toMutableList()
-        files += last
+        val lastFile = File(source, last)
+        val files = source.walkTopDown().filter { it.isFile && it != lastFile }.toMutableList()
+        files += lastFile
         val todo = files.filterNot { isCopied(it, File(dest, it.relativeTo(source).path)) }
         val needed = todo.sumOf { it.length() }
         dest.mkdirs()

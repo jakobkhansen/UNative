@@ -323,7 +323,7 @@ class SetupActivity : Activity() {
         notedWrongBuild = key
         LauncherLog.log(
             "depot: ${build.label} build (depot ${build.depot}) in ${where.absolutePath}; " +
-                "this port needs the Linux depot ${DepotFetcher.DEPOT_ID}",
+                "this port needs the ${PlayerImage.osLabel(PlayerImage.expectedOs())} depot ${DepotFetcher.DEPOT_ID}",
         )
     }
 
@@ -585,12 +585,13 @@ class SetupActivity : Activity() {
             foreign != null -> {
                 val (where, build) = foreign
                 noteWrongBuild(where, build)
+                val os = PlayerImage.osLabel(PlayerImage.expectedOs())
                 status.text = "That is the ${build.label} version of ${Games.current.shortName}"
                 detail.text = "Found in\n${where.absolutePath}\n\n" +
-                    "This port is built from the Linux version, depot " +
-                    "${DepotFetcher.DEPOT_ID}. Install ${Games.current.shortName} for Linux in Steam, or " +
-                    "download that depot with DepotDownloader, then point this at it. " +
-                    "GOG's Linux installer (.sh) works too."
+                    "This port is built from the $os version, depot " +
+                    "${DepotFetcher.DEPOT_ID}. Install ${Games.current.shortName} for $os in Steam, or " +
+                    "download that depot with DepotDownloader, then point this at it." +
+                    if (Games.current.gog != null) " GOG's Linux installer (.sh) works too." else ""
                 primary.visibility = View.GONE
                 secondary.text = "More options"
                 secondary.visibility = View.VISIBLE
@@ -640,7 +641,7 @@ class SetupActivity : Activity() {
             else -> {
                 status.text = message ?: "Where is your copy of ${Games.current.shortName}?"
                 detail.text = "Sign in to Steam or GOG to download it, or supply it yourself: the " +
-                    "folder you copied the game's Linux files into, or the Linux installer (.sh) " +
+                    "folder you copied the game's ${PlayerImage.osLabel(PlayerImage.expectedOs())} files into, or the Linux installer (.sh) " +
                     "you downloaded from GOG.\n\n" +
                     "Copying the files to\n${depotDir?.absolutePath ?: "external storage"}\nworks too."
                 primary.text = if (signedIn()) "Download from Steam" else "Sign in to Steam"
@@ -824,7 +825,7 @@ class SetupActivity : Activity() {
             (if (signedIn()) "Download from Steam" else "Sign in to Steam and download") to ::onSteamClicked,
             (if (gogSignedIn) "Download from GOG" else "Sign in to GOG and download") to ::onGogClicked,
             "The Linux installer from GOG (.sh file)" to ::pickInstaller,
-            "A folder with the game's Linux files" to ::chooseFolder,
+            "A folder with the game's ${PlayerImage.osLabel(PlayerImage.expectedOs())} files" to ::chooseFolder,
             if (gogSignedIn) "Sign out of GOG" to ::signOutOfGog else null,
         )
         android.app.AlertDialog.Builder(this)
@@ -837,7 +838,7 @@ class SetupActivity : Activity() {
     /** "Supply manually": the two ways of handing over files already on the device. */
     private fun chooseManually() {
         val options = listOf(
-            "A folder with the game's Linux files" to ::chooseFolder,
+            "A folder with the game's ${PlayerImage.osLabel(PlayerImage.expectedOs())} files" to ::chooseFolder,
             "The Linux installer from GOG (.sh file)" to ::pickInstaller,
         )
         android.app.AlertDialog.Builder(this)
@@ -1107,7 +1108,7 @@ class SetupActivity : Activity() {
             return
         }
         say(why)
-        detail.text = "Copy the game's Linux files to\n$where\nso that " +
+        detail.text = "Copy the game's ${PlayerImage.osLabel(PlayerImage.expectedOs())} files to\n$where\nso that " +
             "\"${Games.current.dataDir}\" and everything beside it are in there, " +
             "then press this again.\n\nLooked there just now and ${PlayerImage.depotProblem(where)}."
     }
@@ -1422,6 +1423,7 @@ class SetupActivity : Activity() {
                 // it has. See Recipe.
                 val mods = Mods.dir(this@SetupActivity)
                 var building = false
+                var ilPatches: String? = null
                 for (step in Recipe.of(Games.current)) {
                     LauncherLog.log("recipe: $step")
                     if (step !in Recipe.TOOLS && step != Recipe.ACQUIRE && !building) {
@@ -1601,14 +1603,42 @@ class SetupActivity : Activity() {
                         withContext(Dispatchers.IO) { Mods.ensure(mods) }
                     }
                     Recipe.IL2CPP -> {
-                        if (!Il2cppConverter.isPresent(out) || Il2cppConverter.isStale(out, mods, assets)) {
-                            Il2cppConverter.convert(unity, depot, this@SetupActivity, out, mods, assets)
+                        if (!Il2cppConverter.isPresent(out) || Il2cppConverter.isStale(out, mods, assets, ilPatches)) {
+                            Il2cppConverter.convert(unity, depot, this@SetupActivity, out, mods, assets, ilPatches)
                                 .collect { setBusy(true, it.step, it.fraction, it.detail) }
                         }
                     }
                     Recipe.NATIVE -> {
                         NativeBuild.build(unity, tools, out, assets, install = engineDir)
                             .collect { setBusy(true, it.step, it.fraction, it.detail) }
+                    }
+                    Recipe.ENGINE_PATCH_GAMEPAD_KEYS -> {
+                        // The engine step has just installed a fresh copy of
+                        // libunity.so, so this patches that copy and never one
+                        // a running game has mapped.
+                        val engine = File(engineDir, "libunity.so")
+                        when (val outcome = withContext(Dispatchers.IO) { GamepadKeys.unbind(engine) }) {
+                            GamepadKeys.Outcome.CLEARED ->
+                                LauncherLog.log("libunity.so: gamepad buttons no longer press Shift, Alt or Pause")
+                            GamepadKeys.Outcome.ALREADY_CLEAR -> Unit
+                            else -> LauncherLog.log("libunity.so: key table ${outcome.name.lowercase()}, left as is; " +
+                                "L1/R1/L2/R2/Select will also press Shift/Alt/Pause")
+                        }
+                    }
+                    Recipe.IL_PATCHES -> {
+                        // Applied inside the conversion, where the assemblies
+                        // are staged; this only says whose.
+                        ilPatches = Recipe.ilPatches(Games.current)
+                    }
+                    Recipe.FMOD_BRIDGE -> {
+                        setBusy(true, "Preparing audio", -1f, "")
+                        withContext(Dispatchers.IO) {
+                            FmodLibrary.stage(this@SetupActivity, depot)
+                            FmodLibrary.build(this@SetupActivity, tools, out, engineDir)
+                        }
+                    }
+                    Recipe.STEAM_STUB -> {
+                        withContext(Dispatchers.IO) { SteamStub.install(this@SetupActivity, engineDir) }
                     }
                     Recipe.PLAYER_IMAGE -> {
                         // Both of these are skipped when the image already matches

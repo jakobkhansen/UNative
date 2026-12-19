@@ -59,6 +59,9 @@ object UnityFetcher {
         /** What [rootFor] is stamped with: "6000.0.61f1 (74a0adb02c31)". */
         val id: String get() = "$version ($changeset)"
         val downloads: String get() = "https://download.unity3d.com/download_unity/$changeset"
+
+        /** How this engine's line differs from the others. See [EngineProfile]. */
+        val profile: EngineProfile get() = EngineProfile.of(version)
     }
 
     private fun editor(il2cpp: String, config: String, mscorlib: String) = mapOf(
@@ -75,8 +78,19 @@ object UnityFetcher {
      * artifact through its releases API; for these versions the module is
      * offered only as a macOS .pkg. The editor digests are of the files
      * extracted from the Linux editor archive.
+     *
+     * 2022.3.62f2 is Cult of the Lamb's, carried over from its own port.
      */
     private val PINNED = listOf(
+        Engine(
+            "2022.3.62f2", "7670c08855a9",
+            "500d59fa9109354f9493d409c1a3ffd6", 677_451_775L,
+            editor(
+                "e6cfaa90be6f8af39e4e418abc27eb1f0d5b7a223fe0849ebf89a74a7688ceaa",
+                "c2514dbfaf939e905ab3a38eebab0f8c0a6fff1078eccc0449af86ed7e012969",
+                "1d977432b84c8c63362b0f66cad1d0a2caaab5c38788fafbdcfcdcb4861df9da",
+            ),
+        ),
         Engine(
             "6000.0.52f1", "9e4086222921",
             "cf56c6b46324f8e95f14063b4c5cfea8", 673_854_911L,
@@ -231,12 +245,13 @@ object UnityFetcher {
     }
 
     /**
-     * Roughly how much of the editor archive gets read before everything
-     * wanted has gone past. Used only to show a progress bar, so being a
-     * little wrong costs nothing: the transfer stops when the archive says to,
-     * not when this number is reached.
+     * The profile of the engine [root] was fetched for: how this build's
+     * engine differs from the others ([EngineProfile]). Throws when nothing
+     * was fetched yet, which no step that needs it can be reached in.
      */
-    private const val EDITOR_APPROX_BYTES = 640L * 1024 * 1024
+    fun profile(root: File): EngineProfile = EngineProfile.of(
+        stampedVersion(root) ?: throw java.io.IOException("no Unity engine has been fetched into $root"),
+    )
 
     /** Everything lands under here, and is skipped if already present. */
     fun rootFor(context: android.content.Context): File =
@@ -448,7 +463,10 @@ object UnityFetcher {
         tmp.deleteRecursively()
 
         open("${engine.downloads}/LinuxEditorInstaller/Unity-${engine.version}.tar.xz").use { raw ->
-            val counted = CountingInputStream(raw, EDITOR_APPROX_BYTES, onProgress)
+            // Roughly how much of the archive is read before everything wanted
+            // has gone past. Only for the progress bar: the transfer stops when
+            // the archive says to, not when this is reached.
+            val counted = CountingInputStream(raw, engine.profile.editorApproxBytes, onProgress)
             // Stopping early means closing the stream part-way through, so the
             // decoders are cut off mid-archive and say so. That is the
             // intended end of this operation, not a failure.

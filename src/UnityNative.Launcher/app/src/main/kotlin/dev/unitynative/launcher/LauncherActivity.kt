@@ -280,8 +280,11 @@ class LauncherActivity : Activity() {
             // no name to show.
             txtLoginStatus.text = (a as? CloudAccount.Steam)?.let { "Signed in as ${it.credentials.accountName}" }.orEmpty()
             btnLogin.text = getString(R.string.action_signed_into, a.label)
-            btnPull.isEnabled = cloudJob?.isActive != true
-            btnPush.isEnabled = cloudJob?.isActive != true
+            // A game whose saves this account's cloud does not hold (Cult of
+            // the Lamb has no GOG cloud saves, say) has nothing to sync.
+            val syncs = a.syncs(Games.current)
+            btnPull.isEnabled = syncs && cloudJob?.isActive != true
+            btnPush.isEnabled = syncs && cloudJob?.isActive != true
         }
     }
 
@@ -368,6 +371,7 @@ class LauncherActivity : Activity() {
     private fun maybeAutoPush() {
         val c = account ?: return
         if (!settings.autoPush) return
+        if (!c.syncs(Games.current)) return
         LauncherLog.log("Auto-push: starting (returned from game, settings enabled)")
         runCloudJob(spinPush, btnPush, R.string.action_push_saves_busy) { pushFlow(c) }
     }
@@ -572,7 +576,7 @@ class LauncherActivity : Activity() {
                 btnPull.text = getString(R.string.action_pull_saves)
                 btnPush.text = getString(R.string.action_push_saves)
                 btnLaunch.isEnabled = true
-                if (account != null) {
+                if (account?.syncs(Games.current) == true) {
                     btnPull.isEnabled = true
                     btnPush.isEnabled = true
                 }
@@ -647,20 +651,31 @@ class LauncherActivity : Activity() {
     }
 
     /**
-     * Launch button handler. Steam-style: if auto-pull is on and we're
-     * logged in, sync the latest cloud saves DOWN first (resolving any
-     * conflict via the dialog), then launch — so the player always
-     * starts on the freshest save. Cancelling the conflict aborts the
-     * launch. With auto-pull off or not logged in, we launch straight
-     * away.
+     * Launch button handler. Steam-style: signed in to Steam and the game
+     * unlocks DLC by ownership, ask Steam which DLC the account owns (see
+     * DlcOwnership); then if auto-pull is on and the account holds the
+     * game's saves, sync the latest cloud saves DOWN (resolving any conflict
+     * via the dialog), then launch — so the player always starts on the
+     * freshest save, with the DLC they own. Cancelling the conflict aborts
+     * the launch. With neither to do, we launch straight away.
      */
     private fun continueLaunch() {
         val c = account
-        if (c == null || !settings.autoPull) {
+        val game = Games.current
+        val dlcFor = (c as? CloudAccount.Steam)?.credentials?.takeIf { DlcOwnership.isUsedBy(game) }
+        val pull = c != null && settings.autoPull && c.syncs(game)
+        if (dlcFor == null && !pull) {
             launchGame()
             return
         }
-        runCloudJob(spinPull, btnPull, R.string.action_pull_saves_busy) {
+        runCloudJob(if (pull) spinPull else null, if (pull) btnPull else null, if (pull) R.string.action_pull_saves_busy else 0) {
+            if (dlcFor != null) {
+                withContext(Dispatchers.IO) { DlcOwnership.refresh(this@LauncherActivity, game, dlcFor) }
+            }
+            if (c == null || !pull) {
+                launchGame()
+                return@runCloudJob
+            }
             LauncherLog.log("Pre-launch sync: pulling latest cloud saves…")
             if (pullFlow(c, source = "pre-launch")) {
                 launchGame()
@@ -713,6 +728,19 @@ class LauncherActivity : Activity() {
     private fun startGameActivity() {
         // Also covers returns from asynchronous cloud sync and dex repair.
         if (!ensureBuildReady()) return
+        // One game per process: another game's -- or an older build's -- has
+        // to go before this one can start. See GameProcess.
+        val stale = runCatching {
+            GameProcess.mustStop(this, Games.current, File(File(Games.internalDir(this), "pkg"), ".built"))
+        }.onFailure { LauncherLog.log("could not check the game process", it) }.getOrNull()
+        if (stale != null) {
+            uiScope.launch {
+                val gone = withContext(Dispatchers.IO) { GameProcess.stop(this@LauncherActivity, stale) }
+                if (gone) startGameActivity()
+                else LauncherLog.log("Launch aborted: the previous game's process is still running")
+            }
+            return
+        }
         try {
             LauncherLog.log("Launching $UNITY_ACTIVITY_CLASS")
             // No FLAG_ACTIVITY_NEW_TASK / CLEAR_TASK and no finish()
@@ -736,6 +764,9 @@ class LauncherActivity : Activity() {
             // game promotes a stranded save temp over the real save without
             // saying so, and clearing them is only possible from out here.
             SaveDir.prepare(this)
+            // What the Steam stub will tell the game about DLC: only ever the
+            // signed-in Steam account's. See DlcOwnership.
+            DlcOwnership.prepare(this, Games.current, (account as? CloudAccount.Steam)?.credentials)
             returningFromGame = true
             startActivity(intent)
         } catch (t: Throwable) {

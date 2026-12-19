@@ -1,15 +1,24 @@
 package dev.unitynative.shell;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.InputDevice;
+import android.view.InputEvent;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.View;
+import android.view.Window;
+
+import java.lang.reflect.Constructor;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 
 import com.unity3d.player.IUnityPlayerLifecycleEvents;
-import com.unity3d.player.UnityPlayerForActivityOrService;
+import com.unity3d.player.UnityPlayer;
 
 // Hosts the Unity player in an Activity.
 //
@@ -22,8 +31,25 @@ import com.unity3d.player.UnityPlayerForActivityOrService;
 // public API rather than derived from theirs.
 //
 // The API is small and entirely public: construct the player with a Context
-// and a lifecycle-events callback, hand its FrameLayout to setContentView,
-// and forward the Activity lifecycle to the matching player methods.
+// and a lifecycle-events callback, hand its view to setContentView, and
+// forward the Activity lifecycle to the matching player methods.
+//
+// One APK, several engines. Each game runs with the player classes of its own
+// Unity version (UnityDex injects that game's dexed classes.jar), and this
+// class is compiled once, against Unity 6's. The two player APIs differ:
+//
+//   Unity 6000.0   abstract UnityPlayer; construct UnityPlayerForActivityOrService,
+//                  whose getFrameLayout() is the content view. Memory pressure
+//                  goes to onTrimMemory(MemoryUsage); permissionResponse exists.
+//   Unity 2022.3   UnityPlayer IS the FrameLayout and is constructed directly.
+//                  Memory pressure goes to lowMemory(); no permissionResponse.
+//
+// So the field is typed UnityPlayer, which both have, and calls go straight to
+// it only for the methods both declare on UnityPlayer with the same signature
+// (destroy, onStart, onStop, onPause, onResume, newIntent, configurationChanged,
+// windowFocusChanged, injectEvent(InputEvent)). Everything else is looked up
+// by reflection, once, in onCreate. A direct call to a method or class that
+// only one engine has would link fine here and die at runtime on the other.
 //
 // Two details are not free choices:
 //
@@ -38,21 +64,139 @@ import com.unity3d.player.UnityPlayerForActivityOrService;
 //     distinction that matters.
 public class PlayerActivity extends Activity implements IUnityPlayerLifecycleEvents
 {
+    private static final String TAG = "UnityNativePlayer";
+    private static final String INPUT_TAG = "UnityNativeInput";
+
     // Name fixed by the engine's native code. Do not rename.
-    protected UnityPlayerForActivityOrService mUnityPlayer;
+    protected UnityPlayer mUnityPlayer;
+    private Engine engine;
+    private View playerView;
     private SecondaryDisplay secondaryDisplay;
+
+    // Opt-in, per game: an empty file named input-diagnostics in the game's
+    // external directory logs every key event the activity sees under
+    // UnityNativeInput, which is how a "button X does nothing" report on
+    // hardware nobody here owns gets an answer. Off, it costs one boolean test.
+    private static final String INPUT_DIAGNOSTICS = "input-diagnostics";
+    private boolean inputDiagnostics;
 
     @Override protected void onCreate(Bundle savedInstanceState)
     {
+        // What both engines' own activities do. The theme already has no
+        // title bar, so this only makes sure of it.
+        requestWindowFeature(Window.FEATURE_NO_TITLE);
         super.onCreate(savedInstanceState);
+        java.io.File external = getExternalFilesDir(null);
+        inputDiagnostics = external != null && new java.io.File(external, INPUT_DIAGNOSTICS).isFile();
+        if (inputDiagnostics) Log.i(INPUT_TAG, "input diagnostics on (" + external + "/" + INPUT_DIAGNOSTICS + ")");
         // Constructing the player is what starts the engine: it loads the
         // native libraries and brings up the render surface. Everything that
         // has to be in place first -- the staged libraries, the data package --
         // is done by GameActivity before it calls up into here.
         secondaryDisplay = new SecondaryDisplay(this);
-        mUnityPlayer = new UnityPlayerForActivityOrService(this, this);
-        setContentView(mUnityPlayer.getFrameLayout());
-        mUnityPlayer.getFrameLayout().requestFocus();
+        engine = Engine.bind(PlayerActivity.class.getClassLoader());
+        Log.i(TAG, "player: " + engine.player.getName());
+        mUnityPlayer = engine.create(this);
+        playerView = engine.view(mUnityPlayer);
+        setContentView(playerView);
+        playerView.requestFocus();
+    }
+
+    /**
+     * The parts of the player API that differ between engines, resolved once
+     * against whichever player classes this process was given.
+     */
+    static final class Engine
+    {
+        // Unity 6's player; absent from 2022.3, which constructs UnityPlayer itself.
+        static final String PLAYER_6000 = "com.unity3d.player.UnityPlayerForActivityOrService";
+
+        final Class<?> player;
+        final Constructor<?> constructor;    // (Context, IUnityPlayerLifecycleEvents), both
+        final Method frameLayout;            // 6000.0: getFrameLayout(); 2022.3 is its own view
+        final Method lowMemory;              // 2022.3: lowMemory()
+        final Class<?> memoryUsage;          // 6000.0: UnityPlayerForActivityOrService$MemoryUsage
+        final Method trimMemory;             // 6000.0: onTrimMemory(MemoryUsage)
+        final Method permissionResponse;     // 6000.0: permissionResponse(Activity, int, String[], int[])
+
+        private Engine(ClassLoader loader) throws ReflectiveOperationException
+        {
+            Class<?> type;
+            try { type = Class.forName(PLAYER_6000, false, loader); }
+            catch (ClassNotFoundException e) { type = UnityPlayer.class; }
+            player = type;
+            constructor = type.getConstructor(Context.class, IUnityPlayerLifecycleEvents.class);
+            frameLayout = View.class.isAssignableFrom(type) ? null : type.getMethod("getFrameLayout");
+            lowMemory = method(type, "lowMemory");
+            permissionResponse = method(type, "permissionResponse",
+                Activity.class, int.class, String[].class, int[].class);
+            Class<?> usage;
+            try { usage = Class.forName(PLAYER_6000 + "$MemoryUsage", false, loader); }
+            catch (ClassNotFoundException e) { usage = null; }
+            memoryUsage = usage;
+            trimMemory = usage == null ? null : method(type, "onTrimMemory", usage);
+        }
+
+        static Engine bind(ClassLoader loader)
+        {
+            try { return new Engine(loader); }
+            catch (ReflectiveOperationException e)
+            {
+                throw new IllegalStateException("the player classes have neither engine's API", e);
+            }
+        }
+
+        private static Method method(Class<?> type, String name, Class<?>... args)
+        {
+            try { return type.getMethod(name, args); }
+            catch (NoSuchMethodException e) { return null; }
+        }
+
+        <T extends Context & IUnityPlayerLifecycleEvents> UnityPlayer create(T host)
+        {
+            return (UnityPlayer) invoke(constructor, null, host, host);
+        }
+
+        // Cast through Object: compiled against Unity 6, UnityPlayer is not a
+        // View at all, while 2022.3's is the FrameLayout itself.
+        View view(UnityPlayer p)
+        {
+            Object self = p;
+            return frameLayout == null ? (View) self : (View) invoke(frameLayout, p);
+        }
+
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        Object usage(String name)
+        {
+            return Enum.valueOf((Class<? extends Enum>) memoryUsage, name);
+        }
+
+        // The engine's own exceptions, unwrapped so a crash names them.
+        static Object invoke(java.lang.reflect.Executable m, Object target, Object... args)
+        {
+            try
+            {
+                return m instanceof Constructor
+                    ? ((Constructor<?>) m).newInstance(args)
+                    : ((Method) m).invoke(target, args);
+            }
+            catch (InvocationTargetException e)
+            {
+                Throwable cause = e.getCause();
+                if (cause instanceof RuntimeException) throw (RuntimeException) cause;
+                if (cause instanceof Error) throw (Error) cause;
+                throw new IllegalStateException(m.getName() + " failed", cause);
+            }
+            catch (ReflectiveOperationException e)
+            {
+                throw new IllegalStateException(m.getName() + " not callable", e);
+            }
+        }
+    }
+
+    private void call(Method m, Object... args)
+    {
+        if (m != null && mUnityPlayer != null) Engine.invoke(m, mUnityPlayer, args);
     }
 
     @Override protected void onDestroy()
@@ -101,6 +245,29 @@ public class PlayerActivity extends Activity implements IUnityPlayerLifecycleEve
         if (mUnityPlayer != null) mUnityPlayer.onPause();
     }
 
+    // Memory pressure, mapped the way each engine's own activity maps it.
+    @Override public void onLowMemory()
+    {
+        super.onLowMemory();
+        if (engine == null) return;
+        if (engine.trimMemory != null) call(engine.trimMemory, engine.usage("Critical"));
+        else call(engine.lowMemory);
+    }
+
+    @Override public void onTrimMemory(int level)
+    {
+        super.onTrimMemory(level);
+        if (engine == null) return;
+        if (engine.trimMemory != null)
+        {
+            String name = level == TRIM_MEMORY_RUNNING_MODERATE ? "Medium"
+                : level == TRIM_MEMORY_RUNNING_LOW ? "High"
+                : level == TRIM_MEMORY_RUNNING_CRITICAL ? "Critical" : null;
+            if (name != null) call(engine.trimMemory, engine.usage(name));
+        }
+        else if (level == TRIM_MEMORY_RUNNING_CRITICAL) call(engine.lowMemory);
+    }
+
     @Override protected void onNewIntent(Intent intent)
     {
         super.onNewIntent(intent);
@@ -126,8 +293,8 @@ public class PlayerActivity extends Activity implements IUnityPlayerLifecycleEve
         int requestCode, String[] permissions, int[] grantResults)
     {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (mUnityPlayer != null)
-            mUnityPlayer.permissionResponse(this, requestCode, permissions, grantResults);
+        // 6000.0 only: 2022.3 has no permissionResponse and collects its own results.
+        if (engine != null) call(engine.permissionResponse, this, requestCode, permissions, grantResults);
     }
 
     // Input. The render surface receives most events on its own, but events
@@ -152,11 +319,34 @@ public class PlayerActivity extends Activity implements IUnityPlayerLifecycleEve
     // Here rather than in onKeyDown: this sees every key event for the window,
     // including the ones the render surface takes on its own and the ones
     // SecondaryDisplay forwards from the second screen. Keyboards keep theirs.
+    //
+    // ACTION_MULTIPLE (a batch of repeats, or a string of characters from an
+    // IME) has no onKey* callback to arrive through, so it goes to the player
+    // here, as both engines' own activities do.
     @Override public boolean dispatchKeyEvent(KeyEvent event)
     {
         if (isControllerRepeat(event.getAction(), event.getRepeatCount(), event.getSource(), event.getKeyCode()))
+        {
+            if (inputDiagnostics) logKey("dropped repeat", event);
             return true;
-        return super.dispatchKeyEvent(event);
+        }
+        if (event.getAction() == KeyEvent.ACTION_MULTIPLE)
+        {
+            boolean handled = injected(event);
+            if (inputDiagnostics) logKey(handled ? "multiple -> player" : "multiple ignored", event);
+            return handled;
+        }
+        boolean handled = super.dispatchKeyEvent(event);
+        if (inputDiagnostics) logKey(handled ? "handled" : "unhandled", event);
+        return handled;
+    }
+
+    private static void logKey(String what, KeyEvent event)
+    {
+        Log.i(INPUT_TAG, what + ": key=" + KeyEvent.keyCodeToString(event.getKeyCode())
+            + " action=" + event.getAction() + " repeat=" + event.getRepeatCount()
+            + " device=" + event.getDeviceId() + " source=0x" + Integer.toHexString(event.getSource())
+            + " t=" + event.getEventTime());
     }
 
     static boolean isControllerRepeat(int action, int repeatCount, int source, int keyCode)
@@ -191,7 +381,9 @@ public class PlayerActivity extends Activity implements IUnityPlayerLifecycleEve
         return injected(event) || super.onTouchEvent(event);
     }
 
-    private boolean injected(android.view.InputEvent event)
+    // injectEvent(InputEvent) is on UnityPlayer in both engines; in 2022.3 it
+    // is exactly what the player's own onKeyDown/onKeyUp do.
+    private boolean injected(InputEvent event)
     {
         return mUnityPlayer != null && mUnityPlayer.injectEvent(event);
     }

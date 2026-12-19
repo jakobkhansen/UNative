@@ -68,9 +68,10 @@ object UnityDex {
      * Used to ask whether the JAR is good, as opposed to whether this
      * process can load it -- see the tail of [repair]. It must be a Unity
      * type, because the app loader does not have one and so cannot answer
-     * the question by accident.
+     * the question by accident. UnityPlayer is in every engine line this app
+     * builds with -- 2022.3 has no UnityPlayerForActivityOrService.
      */
-    private const val UNITY_PLAYER_CLASS = "com.unity3d.player.UnityPlayerForActivityOrService"
+    private const val UNITY_PLAYER_CLASS = "com.unity3d.player.UnityPlayer"
 
     /** Where the dexed player classes live once built. */
     fun outputDir(context: Context): File = File(Games.internalDir(context), "unity-dex")

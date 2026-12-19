@@ -50,6 +50,7 @@ class SettingsActivity : Activity() {
     private lateinit var swShowTopHud: Switch
     private lateinit var swWideAspect: Switch
     private lateinit var swDirectPresent: Switch
+    private lateinit var swPerformanceMode: Switch
     private lateinit var btnClearBuild: Button
     private lateinit var btnClearCache: Button
 
@@ -67,6 +68,18 @@ class SettingsActivity : Activity() {
         swShowTopHud = findViewById(R.id.sw_show_top_hud)
         swWideAspect = findViewById(R.id.sw_wide_aspect)
         swDirectPresent = findViewById(R.id.sw_direct_present)
+        swPerformanceMode = findViewById(R.id.sw_performance_mode)
+
+        // The game's options are the game's: only those its game.json lists
+        // under "features" are offered, and each game keeps its own values.
+        // The three above them are the launcher's, for every game.
+        showIf(SettingsStore.FEATURE_PERF_OVERLAY, spPerfOverlay.parent as View)
+        showIf(SettingsStore.FEATURE_SKIP_INTRO, swSkipIntro)
+        showIf(SettingsStore.FEATURE_DUAL_SCREEN, swDualScreen)
+        showIf(SettingsStore.FEATURE_TOP_HUD, swShowTopHud)
+        showIf(SettingsStore.FEATURE_WIDE_ASPECT, swWideAspect)
+        showIf(SettingsStore.FEATURE_DIRECT_PRESENT, swDirectPresent)
+        showIf(SettingsStore.FEATURE_PERFORMANCE_MODE, swPerformanceMode)
 
         val btnBack: Button = findViewById(R.id.btn_settings_back)
 
@@ -83,6 +96,7 @@ class SettingsActivity : Activity() {
         swShowTopHud.isEnabled = swDualScreen.isChecked
         swWideAspect.isChecked = settings.wideAspect
         swDirectPresent.isChecked = settings.directPresent
+        swPerformanceMode.isChecked = settings.performanceMode
 
         // Persist on every toggle — no separate Save button; the
         // settings screen is tiny enough that "click to toggle" is
@@ -133,6 +147,10 @@ class SettingsActivity : Activity() {
             settings.directPresent = checked
             LauncherLog.log("Settings: direct present → $checked (takes effect on next game launch)")
         }
+        swPerformanceMode.setOnCheckedChangeListener { _, checked ->
+            settings.performanceMode = checked
+            LauncherLog.log("Settings: performance mode → $checked (takes effect on next game launch)")
+        }
 
         btnBack.setOnClickListener { finish() }
 
@@ -152,6 +170,18 @@ class SettingsActivity : Activity() {
         btnClearCache = findViewById(R.id.btn_clear_cache)
         btnClearCache.setOnClickListener { confirmClearCache() }
         refreshClearCache()
+    }
+
+    /**
+     * Shows [row] -- and the note under it, its next sibling in the layout --
+     * only when the game has [feature].
+     */
+    private fun showIf(feature: String, row: View) {
+        val visibility = if (settings.has(feature)) View.VISIBLE else View.GONE
+        row.visibility = visibility
+        val parent = row.parent as? android.view.ViewGroup ?: return
+        parent.getChildAt(parent.indexOfChild(row) + 1)?.takeIf { it is android.widget.TextView && it !is Switch }
+            ?.visibility = visibility
     }
 
     private fun refreshClearCache() {

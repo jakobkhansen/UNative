@@ -56,6 +56,40 @@ public final class SecondaryDisplayTest
         checkInputForwarding();
         checkControllerRepeats();
         checkFrameDeadline();
+        checkEngineBinding();
+    }
+
+    // Run once per engine: test.ps1 compiles and runs this against each
+    // player module's classes.jar it finds. The shell is built against Unity
+    // 6's, and must still find its way around 2022.3's at runtime.
+    private static void checkEngineBinding()
+    {
+        int before = assertions;
+        PlayerActivity.Engine engine = PlayerActivity.Engine.bind(SecondaryDisplayTest.class.getClassLoader());
+        boolean unity6 = engine.player.getName().equals(PlayerActivity.Engine.PLAYER_6000);
+        check(com.unity3d.player.UnityPlayer.class.isAssignableFrom(engine.player),
+            "The player must be assignable to the mUnityPlayer field");
+        check(engine.constructor != null, "No (Context, IUnityPlayerLifecycleEvents) constructor");
+        if (unity6)
+        {
+            check(engine.frameLayout != null && !android.view.View.class.isAssignableFrom(engine.player),
+                "Unity 6's content view is getFrameLayout()");
+            check(engine.trimMemory != null && engine.lowMemory == null,
+                "Unity 6 takes memory pressure through onTrimMemory(MemoryUsage)");
+            check(engine.usage("Medium") != null && engine.usage("High") != null && engine.usage("Critical") != null,
+                "A memory level the shell forwards is missing");
+            check(engine.permissionResponse != null, "Unity 6 must get permission results");
+        }
+        else
+        {
+            check(engine.frameLayout == null && android.view.View.class.isAssignableFrom(engine.player),
+                "Unity 2022.3's player is its own content view");
+            check(engine.lowMemory != null && engine.trimMemory == null && engine.memoryUsage == null,
+                "Unity 2022.3 takes memory pressure through lowMemory()");
+            check(engine.permissionResponse == null, "Unity 2022.3 has no permissionResponse");
+        }
+        System.out.println("Player binding (" + engine.player.getName() + "): "
+            + (assertions - before) + " assertions passed");
     }
 
     // Windows as Choreographer reports them on the AYN Thor: the app's share

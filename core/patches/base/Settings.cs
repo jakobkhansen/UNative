@@ -46,15 +46,7 @@ namespace SilksongPatches
                     string path = Path.Combine(Application.persistentDataPath, FileName);
                     if (File.Exists(path))
                     {
-                        // Deliberately not JSON. The payload is a dozen scalars
-                        // and this runs before the game has done anything, so
-                        // the fewer types and allocations involved the better.
-                        foreach (string line in File.ReadAllLines(path))
-                        {
-                            int eq = line.IndexOf('=');
-                            if (eq <= 0) continue;
-                            _values[line.Substring(0, eq).Trim()] = line.Substring(eq + 1).Trim();
-                        }
+                        _values = Parse(File.ReadAllLines(path));
                     }
                     else
                     {
@@ -69,11 +61,34 @@ namespace SilksongPatches
             }
         }
 
+        /// <summary>
+        /// The file's lines as key=value pairs, both sides trimmed. A line
+        /// without a key is skipped and a repeated key keeps its last value.
+        /// Pure, so the format can be tested off the device.
+        /// </summary>
+        public static Dictionary<string, string> Parse(IEnumerable<string> lines)
+        {
+            // Deliberately not JSON. The payload is a dozen scalars and this
+            // runs before the game has done anything, so the fewer types and
+            // allocations involved the better.
+            var values = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (string line in lines)
+            {
+                int eq = line.IndexOf('=');
+                if (eq <= 0) continue;
+                values[line.Substring(0, eq).Trim()] = line.Substring(eq + 1).Trim();
+            }
+            return values;
+        }
+
+        /// <summary>How a value reads as a switch: "true" or "1" is on, anything else off.</summary>
+        public static bool IsTrue(string value) => value == "true" || value == "1";
+
         public static bool GetBool(string key, bool fallback = false)
         {
             string v;
             if (!Values.TryGetValue(key, out v)) return fallback;
-            return v == "true" || v == "1";
+            return IsTrue(v);
         }
 
         public static string GetString(string key, string fallback = null)

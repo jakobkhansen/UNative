@@ -1,0 +1,15 @@
+{
+  "_comment": [
+    "Cult of the Lamb's own entry points; core's (base, perf) come first. See core/patches/README.md.",
+    "",
+    "Boot is the only one: it makes the runtime's host object before the first scene.",
+    "The rest of the assembly (Intro, Resolutions, StreamingAssets, Guard, DispatchIdle,",
+    "TranslucentBlur, PerformanceMode.OutlineFlags) is called from the game's own code,",
+    "which bundle-surgery's patch-game rewires to CotlAndroid.Runtime (games/cultofthelamb/il-patches).",
+    "",
+    "loadTypes: 0 AfterSceneLoad  1 BeforeSceneLoad  2 AfterAssembliesLoaded  3 BeforeSplashScreen  4 SubsystemRegistration"
+  ],
+  "entryPoints": [
+    { "nameSpace": "CotlAndroid", "className": "Boot", "methodName": "Init", "loadTypes": 1 }
+  ]
+}

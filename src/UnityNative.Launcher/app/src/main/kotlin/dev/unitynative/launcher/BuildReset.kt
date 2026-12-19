@@ -57,8 +57,8 @@ object BuildReset {
     /** Under the app's external files dir. */
     private val EXTERNAL = listOf("build", "staging", "depot-staging")
 
-    /** Under filesDir, on internal storage. */
-    private val INTERNAL = listOf("pkg", "unity-dex")
+    /** Under filesDir, on internal storage. fmod/ is the depot's FMOD, staged by the fmod-bridge step. */
+    private val INTERNAL = listOf("pkg", "unity-dex", "fmod")
 
     /**
      * Deletes the build, and the game's files too when [removeGameFiles].
@@ -286,6 +286,7 @@ object BuildReset {
         // Unity's own naming. Matches the file seen on device:
         // shared_prefs/<package>.v2.playerprefs.xml
         clear(context, "${context.packageName}.v2.playerprefs.${Games.current.id}", "the game's settings")
+        clear(context, SettingsStore.gamePrefsName(Games.current), "the launcher's settings for the game")
         clear(context, "launcher_settings", "the launcher's settings")
     }
 

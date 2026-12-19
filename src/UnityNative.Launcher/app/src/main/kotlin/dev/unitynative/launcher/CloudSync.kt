@@ -1,4 +1,7 @@
-// CloudSync — high-level orchestrator for cloud-save sync operations.
+// CloudSync — high-level orchestrator for cloud-save sync operations, for
+// every game: what differs between games is their save profile (SaveProfile,
+// the "cloud" section of game.json), and where the saves go is the store
+// (CloudStore: Steam Cloud or GOG's cloud, whichever account is signed in).
 //
 // Pull: analyzePull → pullItems. Compares each cloud entry's timestamp
 // against the matching local file's mtime, buckets them into safe
@@ -13,41 +16,42 @@
 // brand-new file) vs conflicting (cloud newer). Caller decides
 // whether to include conflicts based on user confirmation.
 //
-// Target directory:
-//   ${context.getExternalFilesDir(null)}/<userId-or-default>/<filename>
+// Where the saves are, on both sides:
 //
-// Silksong's DesktopPlatform.Awake() sets:
-//   saveDirPath = Application.persistentDataPath +
-//                 "/" + (onlineSubsystem?.UserId ?: "default")
+//   local  <persistentDataPath>/<profile dir>/<filename>
 //
-// On Android, Application.persistentDataPath resolves to
-// /storage/emulated/0/Android/data/dev.unitynative.player/files/ — the
-// SAME path as context.getExternalFilesDir(null) for our launcher
-// (we share the package with the game).
+//          On Android persistentDataPath IS the game's external files
+//          directory (Games.externalDir) -- the launcher shares the package,
+//          and so the directory, with the game. See SaveDir. Silksong reads
+//          <persistentDataPath>/default (its DesktopPlatform falls back to
+//          "default" when no online subsystem supplies a user id, which the
+//          Android build never does); Cult of the Lamb <persistentDataPath>/saves.
 //
-// We use "default" for the userId subdirectory because the Android
-// build has no Steam-tied OnlineSubsystem yet; the game will fall
-// back to "default" on first launch. Once the launcher learns the
-// signed-in SteamID we can write to <steamid>/ too.
-//
-// Per-file rename: each cloud names a save its own way -- Steam by its
-// desktop path, %WinAppDataLocalLow%Team Cherry/Hollow Knight Silksong/
-// <accountId>/userN.dat, GOG as saves/userN.dat -- while local Android
-// filenames are just `userN.dat`. The store ([CloudStore]: Steam Cloud or
-// GOG's cloud storage, whichever account is signed in) maps between the
-// two; this side only ever sees basenames and the store's own paths, and
-// reuses an existing entry's path when uploading over it.
+//   cloud  whatever the store calls it -- Steam by the desktop path
+//          (%WinAppDataLocalLow%Team Cherry/Hollow Knight Silksong/<accountId>/
+//          userN.dat, %GameInstall%saves/slot_0.mp), GOG as saves/userN.dat.
+//          The store maps between that and the file's name; this side only
+//          ever sees basenames and the store's own paths, and reuses an
+//          existing entry's path when uploading over it.
 //
 // Conflict model: per-direction last-write-wins by timestamp with a
 // single "X is newer for N file(s) — overwrite?" prompt before any
 // clobbering. Both directions are all-or-nothing once the analysis
 // runs — the user either authorises the clobber and we apply the
 // FULL set (safe + conflicts) or the operation aborts entirely.
+//
+// Deletions are only ever carried across when both sides are known to have
+// agreed on the file before -- see [SyncState]. A cloud file this device has
+// never had is somebody else's new save, not an orphan. The one exception is
+// what the profile says the game rotates out itself ("prune": Silksong's
+// userN.dat.bakM backups), which goes from the cloud whenever the device no
+// longer has it.
 
 package dev.unitynative.launcher
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flowOn
@@ -56,14 +60,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
 object CloudSync {
-
-    // Hollow Knight: Silksong. Same as the .NET launcher.
-    val APP_ID: Int get() = Games.current.steamOrThrow.appId
 
     // Cloud transfers are latency-bound: every file is its own
     // begin/commit RPC pair plus a CDN round-trip, and Steam has no
@@ -73,18 +77,10 @@ object CloudSync {
     // captures most of the win at low risk. Tune here if needed.
     private const val MAX_PARALLEL_TRANSFERS = 4
 
-    /**
-     * Silksong reads from <persistentDataPath>/default/userN.dat when
-     * no online subsystem provides a userId. We sync cloud saves to
-     * that exact directory so the game picks them up on its next
-     * launch.
-     *
-     * Defined by [SaveDir], which is also what prepares the directory
-     * before a launch -- one definition, because a cloud pull writing
-     * to a different directory than the one the game reads is a bug
-     * with no symptom until somebody loses a save.
-     */
-    private const val SAVE_SUBDIR = SaveDir.SUBDIR
+    /** In the game's internal storage. See [SyncState]. */
+    private const val STATE_FILE = "cloud-sync-state.txt"
+
+    private const val LOG_TAG = "UnityNative.Cloud"
 
     /** Phases emitted by [pullItems] and [pushItems]. */
     sealed class Event {
@@ -94,6 +90,20 @@ object CloudSync {
         data class FileDone(val filename: String, val bytesWritten: Long) : Event()
         data class FileFailed(val filename: String, val error: String) : Event()
         data class Complete(val ok: Int, val failed: Int, val totalBytes: Long) : Event()
+    }
+
+    /** Where the engine's lines go: the launcher's log, or a test's list. */
+    internal interface Log {
+        fun info(message: String)
+        fun error(message: String, t: Throwable)
+    }
+
+    private val launcherLog = object : Log {
+        override fun info(message: String) = LauncherLog.log(message)
+        override fun error(message: String, t: Throwable) {
+            LauncherLog.log(message)
+            android.util.Log.e(LOG_TAG, message, t)
+        }
     }
 
     /**
@@ -118,7 +128,8 @@ object CloudSync {
      *     fresh local save with an older cloud version); manual / UI
      *     callers can present them as overrides if they want.
      *   - [skipped]: cloud files whose timestamp matches local
-     *     exactly. No-op — would only burn bandwidth.
+     *     exactly, or that were deleted on this device since they last
+     *     agreed. No-op — would only burn bandwidth or undo a deletion.
      */
     data class PullAnalysis(
         val toDownload: List<PullItem>,
@@ -127,140 +138,6 @@ object CloudSync {
     ) {
         val hasConflicts: Boolean get() = conflicts.isNotEmpty()
     }
-
-    /**
-     * Mirror of [analyzePush] for the pull side. Logs in, enumerates,
-     * compares each cloud file's timestamp against the matching local
-     * file's mtime, and buckets them by direction:
-     *
-     *   cloud > local (or no local file) → toDownload
-     *   local > cloud                    → conflicts
-     *   timestamps equal                 → skipped
-     *
-     * Used by auto-pull, which only ever downloads [PullAnalysis.toDownload]
-     * — the conflicts list is for diagnostics only there. Manual pull
-     * does NOT use this analyser (it still clobbers local with the
-     * full cloud set via [pullAll]); that matches what the user
-     * explicitly asked for when they originally wired the manual Pull
-     * button.
-     */
-    suspend fun analyzePull(
-        context: Context,
-        account: CloudAccount,
-    ): PullAnalysis = kotlinx.coroutines.withContext(Dispatchers.IO) {
-        val saveDir = saveDirFor(context)
-        saveDir.mkdirs()
-
-        account.open(context).use { store ->
-            LauncherLog.log("Pull analyze: enumerating ${store.label} files…")
-            val cloudFiles = store.list()
-
-            val toDownload = mutableListOf<PullItem>()
-            val conflicts = mutableListOf<PullItem>()
-            val skipped = mutableListOf<String>()
-
-            for (cf in cloudFiles) {
-                val basename = cf.basename
-                val local = File(saveDir, basename)
-                val localMtime = if (local.isFile) local.lastModified() / 1000L else -1L
-                val item = PullItem(
-                    cloudFile = cf,
-                    localFile = local,
-                    cloudTimestampUnix = cf.timestampUnix,
-                    localMtimeUnix = localMtime,
-                )
-                when {
-                    localMtime < 0 -> {
-                        toDownload.add(item)
-                        LauncherLog.log(
-                            "  to-download (new): $basename cloud=${cf.timestampUnix} size=${cf.size}"
-                        )
-                    }
-                    cf.timestampUnix > localMtime -> {
-                        toDownload.add(item)
-                        LauncherLog.log(
-                            "  to-download (cloud-newer): $basename local=$localMtime cloud=${cf.timestampUnix} delta=${cf.timestampUnix - localMtime}s sizes=${local.length()}↔${cf.size}"
-                        )
-                    }
-                    cf.timestampUnix == localMtime -> skipped.add(basename)
-                    else -> {
-                        conflicts.add(item)
-                        LauncherLog.log(
-                            "  local-newer: $basename local=$localMtime cloud=${cf.timestampUnix} delta=${localMtime - cf.timestampUnix}s"
-                        )
-                    }
-                }
-            }
-
-            LauncherLog.log(
-                "Pull analyze: ${toDownload.size} to download, ${conflicts.size} local-newer (skipped), " +
-                    "${skipped.size} unchanged"
-            )
-            PullAnalysis(toDownload, conflicts, skipped)
-        }
-    }
-
-    /**
-     * Downloads [items] in order, writing each into the local save
-     * directory. Caller is expected to feed this the [PullAnalysis.toDownload]
-     * list (potentially augmented with [PullAnalysis.conflicts] for a
-     * "force overwrite" path, though no current caller does that).
-     * Opens its own session — same rationale as [pushItems].
-     */
-    fun pullItems(
-        context: Context,
-        account: CloudAccount,
-        items: List<PullItem>,
-    ): Flow<Event> = channelFlow {
-        if (items.isEmpty()) {
-            send(Event.Complete(0, 0, 0))
-            return@channelFlow
-        }
-        val saveDir = saveDirFor(context)
-        saveDir.mkdirs()
-
-        account.open(context).use { store ->
-            val gate = Semaphore(MAX_PARALLEL_TRANSFERS)
-            val ok = AtomicInteger(0)
-            val failed = AtomicInteger(0)
-            val totalBytes = AtomicLong(0L)
-            val started = AtomicInteger(0)
-
-            // Fan out downloads, at most MAX_PARALLEL_TRANSFERS in flight.
-            // Each file is independent and its failure is caught per-item,
-            // so one bad download never cancels its siblings. channelFlow
-            // makes send() safe to call from these child coroutines.
-            items.map { item ->
-                launch(Dispatchers.IO) {
-                    gate.withPermit {
-                        send(Event.FileStarted(item.cloudFile.basename, started.incrementAndGet(), items.size))
-                        try {
-                            val bytes = store.download(item.cloudFile)
-                            item.localFile.parentFile?.mkdirs()
-                            item.localFile.writeBytes(bytes)
-                            // Match the cloud timestamp on disk so a subsequent
-                            // analyzePull recognises this file as in-sync rather
-                            // than re-downloading on the next start.
-                            item.localFile.setLastModified(item.cloudTimestampUnix * 1000L)
-                            totalBytes.addAndGet(bytes.size.toLong())
-                            ok.incrementAndGet()
-                            LauncherLog.log("  ↓ ${item.localFile.name}: ${bytes.size} bytes")
-                            send(Event.FileDone(item.localFile.name, bytes.size.toLong()))
-                        } catch (t: Throwable) {
-                            failed.incrementAndGet()
-                            val msg = t.message ?: t.javaClass.simpleName
-                            LauncherLog.log("  ↓ ${item.localFile.name}: FAILED — $msg")
-                            android.util.Log.e("UnityNative.Cloud", "pull failed for ${item.cloudFile.path}", t)
-                            send(Event.FileFailed(item.localFile.name, msg))
-                        }
-                    }
-                }
-            }.joinAll()
-
-            LauncherLog.log("Cloud pull (safe) done: ${ok.get()} ok, ${failed.get()} failed, ${totalBytes.get()} bytes")
-            send(Event.Complete(ok.get(), failed.get(), totalBytes.get()))
-        }
-    }.flowOn(Dispatchers.IO)
 
     /**
      * A single local save that's a candidate for upload, paired with
@@ -282,32 +159,29 @@ object CloudSync {
      *     these would clobber a remote write the user hasn't seen. UI
      *     should prompt before including them.
      *   - [skipped]: local files where cloud already has the exact same
-     *     timestamp (down to the second). Not uploaded — push would
-     *     just churn the server-side timestamp for no gain.
+     *     timestamp (down to the second), or that another device has
+     *     deleted from the cloud since the two last agreed. Not uploaded.
      */
     data class PushAnalysis(
         val toUpload: List<PushItem>,
         val conflicts: List<PushItem>,
         val skipped: List<String>,
         /**
-         * Cloud entries with no matching local file. Silksong
-         * rotates its `userN.dat.bakM` backups: it keeps creating
-         * new ones with higher M (e.g. bak12, bak13, …) and prunes
-         * the old ones once it hits its in-game backup cap. Those
-         * pruned files stay on Steam Cloud forever unless we delete
-         * them, which then makes every subsequent pull
-         * re-download them as "new" — Silksong locally deletes
-         * them again on the next save, and we loop.
+         * Cloud entries to delete, AFTER any uploads succeed: the ones this
+         * device had in sync and has deleted since (a save slot deleted in
+         * the game here), and the ones the game rotates out itself and this
+         * device no longer has (Silksong keeps creating userN.dat.bakM with
+         * higher M and prunes the old ones; left in the cloud, every pull
+         * would bring them back and the game would delete them again).
          *
-         * pushItems deletes these on the cloud side AFTER any
-         * uploads succeed. Two guards keep it safe:
-         *   1. analyzePush returns an EMPTY list here when no local
-         *      files were visible at all (external storage
-         *      unavailable, save dir missing…), so a transient read
-         *      failure can never wipe the whole cloud save set.
-         *   2. pushFlow runs a push even when this is the only
-         *      non-empty bucket (nothing to upload), so a delete-only
-         *      push still prunes orphans instead of skipping them.
+         * Only those. A cloud file this device never agreed on is a save
+         * made somewhere else -- a new slot on the PC, say -- and a push
+         * from here must not take it with it. Pulling is how it arrives.
+         * And nothing is ever deleted when no local files were visible at
+         * all (external storage unavailable, save dir missing…), so a
+         * transient read failure can never wipe the cloud save set. A
+         * push runs even when this is the only non-empty bucket, so a
+         * delete-only push still happens.
          */
         val toDelete: List<CloudFile>,
     ) {
@@ -315,88 +189,268 @@ object CloudSync {
         val all: List<PushItem> get() = toUpload + conflicts
     }
 
+    private fun profile(): SaveProfile = SaveProfile.require(Games.current)
+
+    private fun stateFile(context: Context): File = File(Games.internalDir(context), STATE_FILE)
+
+    /**
+     * Mirror of [analyzePush] for the pull side. Logs in, enumerates,
+     * compares each cloud file's timestamp against the matching local
+     * file's mtime, and buckets them by direction:
+     *
+     *   cloud > local (or no local file) → toDownload
+     *   local > cloud                    → conflicts
+     *   timestamps equal                 → skipped
+     *
+     * A cloud file with no local copy is downloaded unless this device had
+     * it, in sync, and has deleted it since -- which is a deleted save slot,
+     * and bringing it back would undo the player's own choice.
+     */
+    suspend fun analyzePull(
+        context: Context,
+        account: CloudAccount,
+    ): PullAnalysis = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        val profile = profile()
+        val saveDir = SaveDir.of(context, profile)
+        saveDir.mkdirs()
+
+        account.open(context).use { store ->
+            launcherLog.info("Pull analyze: enumerating ${store.label} files…")
+            val state = SyncState.load(stateFile(context), store.account)
+            val analysis = planPull(saveDir, saves(store.list(), profile, launcherLog), state, launcherLog)
+            state.save(launcherLog)
+            analysis
+        }
+    }
+
+    /** The cloud's entries that are the game's saves, by the profile's "files". */
+    internal fun saves(cloud: List<CloudFile>, profile: SaveProfile, log: Log): List<CloudFile> {
+        val kept = cloud.filter { profile.matches(it.basename) }
+        if (kept.size != cloud.size) log.info("Cloud: ignoring ${cloud.size - kept.size} entr(ies) that are not saves")
+        return kept
+    }
+
+    internal fun planPull(saveDir: File, cloudFiles: List<CloudFile>, state: SyncState, log: Log): PullAnalysis {
+        val toDownload = mutableListOf<PullItem>()
+        val conflicts = mutableListOf<PullItem>()
+        val skipped = mutableListOf<String>()
+
+        for (cf in cloudFiles) {
+            val basename = cf.basename
+            val local = File(saveDir, basename)
+            val localMtime = if (local.isFile) local.lastModified() / 1000L else -1L
+            val item = PullItem(
+                cloudFile = cf,
+                localFile = local,
+                cloudTimestampUnix = cf.timestampUnix,
+                localMtimeUnix = localMtime,
+            )
+            when {
+                localMtime < 0 && state.agreed(basename, cf.timestampUnix) -> {
+                    skipped.add(basename)
+                    log.info("  deleted here since the last sync: $basename (not downloaded)")
+                }
+                localMtime < 0 -> {
+                    toDownload.add(item)
+                    log.info("  to-download (new): $basename cloud=${cf.timestampUnix} size=${cf.size}")
+                }
+                cf.timestampUnix > localMtime -> {
+                    toDownload.add(item)
+                    log.info(
+                        "  to-download (cloud-newer): $basename local=$localMtime cloud=${cf.timestampUnix} delta=${cf.timestampUnix - localMtime}s sizes=${local.length()}↔${cf.size}"
+                    )
+                }
+                cf.timestampUnix == localMtime -> {
+                    skipped.add(basename)
+                    state.agree(basename, cf.timestampUnix)
+                }
+                else -> {
+                    conflicts.add(item)
+                    log.info(
+                        "  local-newer: $basename local=$localMtime cloud=${cf.timestampUnix} delta=${localMtime - cf.timestampUnix}s"
+                    )
+                }
+            }
+        }
+
+        log.info(
+            "Pull analyze: ${toDownload.size} to download, ${conflicts.size} local-newer (skipped), " +
+                "${skipped.size} unchanged"
+        )
+        return PullAnalysis(toDownload, conflicts, skipped)
+    }
+
+    /**
+     * Downloads [items], writing each into the local save directory. Caller
+     * is expected to feed this the [PullAnalysis.toDownload] list
+     * (potentially augmented with [PullAnalysis.conflicts] for a "force
+     * overwrite" path). Opens its own session — same rationale as
+     * [pushItems].
+     */
+    fun pullItems(
+        context: Context,
+        account: CloudAccount,
+        items: List<PullItem>,
+    ): Flow<Event> = channelFlow {
+        if (items.isEmpty()) {
+            send(Event.Complete(0, 0, 0))
+            return@channelFlow
+        }
+        account.open(context).use { store ->
+            pull(store, stateFile(context), items, launcherLog) { send(it) }
+        }
+    }.flowOn(Dispatchers.IO)
+
+    internal suspend fun pull(
+        store: CloudStore,
+        stateFile: File,
+        items: List<PullItem>,
+        log: Log,
+        emit: suspend (Event) -> Unit,
+    ) = coroutineScope {
+        val gate = Semaphore(MAX_PARALLEL_TRANSFERS)
+        val ok = AtomicInteger(0)
+        val failed = AtomicInteger(0)
+        val totalBytes = AtomicLong(0L)
+        val started = AtomicInteger(0)
+        val pulled = ConcurrentLinkedQueue<PullItem>()
+
+        // Fan out downloads, at most MAX_PARALLEL_TRANSFERS in flight.
+        // Each file is independent and its failure is caught per-item,
+        // so one bad download never cancels its siblings.
+        items.map { item ->
+            launch(Dispatchers.IO) {
+                gate.withPermit {
+                    emit(Event.FileStarted(item.cloudFile.basename, started.incrementAndGet(), items.size))
+                    try {
+                        val bytes = store.download(item.cloudFile)
+                        writeAtomically(item.localFile, bytes)
+                        // Match the cloud timestamp on disk so a subsequent
+                        // analyzePull recognises this file as in-sync rather
+                        // than re-downloading on the next start.
+                        item.localFile.setLastModified(item.cloudTimestampUnix * 1000L)
+                        totalBytes.addAndGet(bytes.size.toLong())
+                        ok.incrementAndGet()
+                        pulled.add(item)
+                        log.info("  ↓ ${item.localFile.name}: ${bytes.size} bytes")
+                        emit(Event.FileDone(item.localFile.name, bytes.size.toLong()))
+                    } catch (t: Throwable) {
+                        failed.incrementAndGet()
+                        val msg = t.message ?: t.javaClass.simpleName
+                        log.error("  ↓ ${item.localFile.name}: FAILED — $msg", t)
+                        emit(Event.FileFailed(item.localFile.name, msg))
+                    }
+                }
+            }
+        }.joinAll()
+
+        val state = SyncState.load(stateFile, store.account)
+        for (item in pulled) state.agree(item.localFile.name, item.cloudTimestampUnix)
+        state.save(log)
+
+        log.info("Cloud pull done: ${ok.get()} ok, ${failed.get()} failed, ${totalBytes.get()} bytes")
+        emit(Event.Complete(ok.get(), failed.get(), totalBytes.get()))
+    }
+
     /**
      * Logs in, enumerates the cloud, walks the local save directory and
-     * partitions every `user*.dat` (and its sidecars) into upload /
-     * conflict / skip buckets. Returns synchronously; no Flow, since
-     * the UI normally wants the full picture before deciding whether
-     * to show a confirmation dialog. Throws on log-on failure or
-     * Steam-side errors.
+     * partitions every save file into upload / conflict / skip buckets.
+     * Returns synchronously; no Flow, since the UI normally wants the full
+     * picture before deciding whether to show a confirmation dialog. Throws
+     * on log-on failure or store-side errors.
      */
     suspend fun analyzePush(
         context: Context,
         account: CloudAccount,
     ): PushAnalysis = kotlinx.coroutines.withContext(Dispatchers.IO) {
-        val saveDir = saveDirFor(context)
-        val locals = collectLocalSaveFiles(saveDir)
-        LauncherLog.log("Push analyze: found ${locals.size} local save file(s) in ${saveDir.absolutePath}")
+        val profile = profile()
+        val saveDir = SaveDir.of(context, profile)
+        val locals = collectLocalSaveFiles(saveDir, profile)
+        launcherLog.info("Push analyze: found ${locals.size} local save file(s) in ${saveDir.absolutePath}")
 
         account.open(context).use { store ->
-            LauncherLog.log("Push analyze: enumerating ${store.label} files…")
-            val cloudFiles = store.list()
+            launcherLog.info("Push analyze: enumerating ${store.label} files…")
+            val state = SyncState.load(stateFile(context), store.account)
+            val cloud = saves(store.list(), profile, launcherLog)
+            val analysis = planPush(locals, cloud, state, profile, store::pathFor, launcherLog)
+            state.save(launcherLog)
+            analysis
+        }
+    }
 
-            // Map cloud entries by basename. The store lists only the
-            // root save folder, so basenames are unique 1:1 — desktop-only
-            // subfolder duplicates are not in it.
-            val cloudByBasename = cloudFiles.associateBy { it.basename }
+    internal fun planPush(
+        locals: List<File>,
+        cloudFiles: List<CloudFile>,
+        state: SyncState,
+        profile: SaveProfile,
+        pathFor: (String) -> String,
+        log: Log,
+    ): PushAnalysis {
+        // The store lists only the save folder, so basenames are unique 1:1.
+        val cloudByBasename = cloudFiles.associateBy { it.basename }
 
-            val toUpload = mutableListOf<PushItem>()
-            val conflicts = mutableListOf<PushItem>()
-            val skipped = mutableListOf<String>()
+        val toUpload = mutableListOf<PushItem>()
+        val conflicts = mutableListOf<PushItem>()
+        val skipped = mutableListOf<String>()
 
-            val localBasenames = locals.map { it.name }.toSet()
-            // Cloud entries the local side no longer has — typically
-            // Silksong's rotated-out userN.dat.bakM backups. See
-            // PushAnalysis.toDelete kdoc.
-            //
-            // CRITICAL safety: only ever prune when we actually saw
-            // local files. An empty `locals` (external storage
-            // unmounted, app data wiped before a sync, the save dir
-            // not yet created…) would otherwise leave `localBasenames`
-            // empty, flag EVERY cloud entry as an orphan, and wipe the
-            // user's entire cloud save set. No visible local files →
-            // delete nothing.
-            val toDelete = if (locals.isEmpty()) {
-                emptyList()
-            } else {
-                cloudFiles.filter { it.basename !in localBasenames }
-            }
+        val localBasenames = locals.map { it.name }.toSet()
+        val missingHere = cloudFiles.filter { it.basename !in localBasenames }
+        // CRITICAL safety: only ever delete when we actually saw local
+        // files. An empty `locals` (external storage unmounted, app data
+        // wiped before a sync, the save dir not yet created…) would
+        // otherwise make every cloud entry look deleted here.
+        val toDelete = if (locals.isEmpty()) {
+            emptyList()
+        } else {
+            missingHere.filter { state.agreed(it.basename, it.timestampUnix) || profile.prunes(it.basename) }
+        }
+        val cloudOnly = missingHere.size - toDelete.size
+        if (cloudOnly > 0) {
+            log.info("Push analyze: $cloudOnly cloud save(s) not on this device yet; pull to get them")
+        }
 
-            for (local in locals) {
-                val basename = local.name
-                val mtimeSec = local.lastModified() / 1000L
-                val cloud = cloudByBasename[basename]
-                if (cloud == null) {
-                    // New file — push it.
-                    toUpload.add(
-                        PushItem(
-                            localFile = local,
-                            cloudPath = store.pathFor(basename),
-                            localMtimeUnix = mtimeSec,
-                            cloudTimestampUnix = -1,
-                        )
-                    )
+        for (local in locals) {
+            val basename = local.name
+            val mtimeSec = local.lastModified() / 1000L
+            val cloud = cloudByBasename[basename]
+            if (cloud == null) {
+                if (state.deletedElsewhere(basename, mtimeSec)) {
+                    skipped.add(basename)
+                    log.info("  deleted from the cloud elsewhere and unchanged here: $basename (not uploaded)")
                     continue
                 }
-                val item = PushItem(
-                    localFile = local,
-                    cloudPath = cloud.path,
-                    localMtimeUnix = mtimeSec,
-                    cloudTimestampUnix = cloud.timestampUnix,
+                // New file — push it.
+                toUpload.add(
+                    PushItem(
+                        localFile = local,
+                        cloudPath = pathFor(basename),
+                        localMtimeUnix = mtimeSec,
+                        cloudTimestampUnix = -1,
+                    )
                 )
-                when {
-                    mtimeSec == cloud.timestampUnix -> skipped.add(basename)
-                    mtimeSec > cloud.timestampUnix -> toUpload.add(item)
-                    else -> conflicts.add(item)
-                }
+                continue
             }
-
-            LauncherLog.log(
-                "Push analyze: ${toUpload.size} to upload, ${conflicts.size} conflict(s), " +
-                    "${skipped.size} unchanged, ${toDelete.size} cloud orphan(s) to delete"
+            val item = PushItem(
+                localFile = local,
+                cloudPath = cloud.path,
+                localMtimeUnix = mtimeSec,
+                cloudTimestampUnix = cloud.timestampUnix,
             )
-            PushAnalysis(toUpload, conflicts, skipped, toDelete)
+            when {
+                mtimeSec == cloud.timestampUnix -> {
+                    skipped.add(basename)
+                    state.agree(basename, cloud.timestampUnix)
+                }
+                mtimeSec > cloud.timestampUnix -> toUpload.add(item)
+                else -> conflicts.add(item)
+            }
         }
+
+        log.info(
+            "Push analyze: ${toUpload.size} to upload, ${conflicts.size} conflict(s), " +
+                "${skipped.size} unchanged, ${toDelete.size} to delete from the cloud"
+        )
+        return PushAnalysis(toUpload, conflicts, skipped, toDelete)
     }
 
     /**
@@ -416,132 +470,222 @@ object CloudSync {
             send(Event.Complete(0, 0, 0))
             return@channelFlow
         }
-
         account.open(context).use { store ->
-            val gate = Semaphore(MAX_PARALLEL_TRANSFERS)
-            val ok = AtomicInteger(0)
-            val failed = AtomicInteger(0)
-            val totalBytes = AtomicLong(0L)
-            val started = AtomicInteger(0)
-            val succeeded = ConcurrentLinkedQueue<PushItem>()
-
-            // Fan out uploads, at most MAX_PARALLEL_TRANSFERS in flight.
-            // Per-file errors are caught so one failure never cancels the
-            // rest; TooManyPending is a per-file lease, so distinct files
-            // uploading concurrently are safe. channelFlow makes send()
-            // safe to call from these child coroutines.
-            items.map { item ->
-                launch(Dispatchers.IO) {
-                    gate.withPermit {
-                        send(Event.FileStarted(item.localFile.name, started.incrementAndGet(), items.size))
-                        try {
-                            val content = item.localFile.readBytes()
-                            store.upload(item.cloudPath, content, item.localMtimeUnix)
-                            totalBytes.addAndGet(content.size.toLong())
-                            ok.incrementAndGet()
-                            succeeded.add(item)
-                            LauncherLog.log(
-                                "  ↑ ${item.localFile.name}: ${content.size} bytes -> ${item.cloudPath} (ts=${item.localMtimeUnix})"
-                            )
-                            send(Event.FileDone(item.localFile.name, content.size.toLong()))
-                        } catch (t: Throwable) {
-                            failed.incrementAndGet()
-                            val msg = t.message ?: t.javaClass.simpleName
-                            LauncherLog.log("  ↑ ${item.localFile.name}: FAILED — $msg")
-                            android.util.Log.e("UnityNative.Cloud", "push failed for ${item.cloudPath}", t)
-                            send(Event.FileFailed(item.localFile.name, msg))
-                        }
-                    }
-                }
-            }.joinAll()
-
-            // Drop cloud-side orphans (files local no longer has).
-            // Done AFTER all uploads finish so a partial-failure scenario
-            // doesn't lose data — we only ever remove from cloud what we
-            // KNOW exists somewhere as the desktop copy already (the user
-            // pulled it once and the game then expired it). Failures here
-            // are non-fatal; they'll be retried next push. Parallelised
-            // with the same bound.
-            toDelete.map { orphan ->
-                launch(Dispatchers.IO) {
-                    gate.withPermit {
-                        try {
-                            store.delete(orphan)
-                            LauncherLog.log("  ✗ deleted cloud orphan: ${orphan.basename}")
-                        } catch (t: Throwable) {
-                            val msg = t.message ?: t.javaClass.simpleName
-                            LauncherLog.log("  ✗ delete failed for ${orphan.basename}: $msg")
-                            android.util.Log.e("UnityNative.Cloud", "delete failed for ${orphan.path}", t)
-                        }
-                    }
-                }
-            }.joinAll()
-
-            // Re-align local mtimes with whatever Steam ended up
-            // storing for each file. Steam dedupes uploads by SHA-1
-            // of the raw bytes: if the file we just uploaded has
-            // the same content as the existing cloud copy, the
-            // upload succeeds but the cloud's timestamp is NOT
-            // updated — and we'd then perpetually re-detect
-            // "local-newer" for that file (the game touches mtime
-            // even when the bytes don't change — common for
-            // `shared.dat`, which gets rewritten with identical 305
-            // bytes on every launch). One re-enumeration after the
-            // push lets us snap local mtime to cloud's authoritative
-            // timestamp for each succeeded file, breaking the loop.
-            //
-            // It also proves the upload landed: Steam has accepted an
-            // upload and then not stored it (a path outside Silksong's
-            // cloud folder), and counting those as "ok" hid that from
-            // the user on every push.
-            if (succeeded.isNotEmpty()) {
-                try {
-                    val after = store.list().associateBy { it.path }
-                    for (item in succeeded) {
-                        val cur = after[item.cloudPath]
-                        if (cur == null) {
-                            ok.decrementAndGet()
-                            failed.incrementAndGet()
-                            LauncherLog.log("  ↑ ${item.localFile.name}: FAILED — not on ${store.label} after upload (${item.cloudPath})")
-                            continue
-                        }
-                        item.localFile.setLastModified(cur.timestampUnix * 1000L)
-                    }
-                } catch (t: Throwable) {
-                    LauncherLog.log("  (post-push verification skipped: ${t.message ?: t.javaClass.simpleName})")
-                }
-            }
-
-            LauncherLog.log("Cloud push done: ${ok.get()} ok, ${failed.get()} failed, ${totalBytes.get()} bytes, ${toDelete.size} deleted")
-            send(Event.Complete(ok.get(), failed.get(), totalBytes.get()))
+            push(store, stateFile(context), items, toDelete, launcherLog) { send(it) }
         }
     }.flowOn(Dispatchers.IO)
 
-    private fun saveDirFor(context: Context): File = SaveDir.of(context)
+    internal suspend fun push(
+        store: CloudStore,
+        stateFile: File,
+        items: List<PushItem>,
+        toDelete: List<CloudFile>,
+        log: Log,
+        emit: suspend (Event) -> Unit,
+    ) = coroutineScope {
+        val gate = Semaphore(MAX_PARALLEL_TRANSFERS)
+        val ok = AtomicInteger(0)
+        val failed = AtomicInteger(0)
+        val totalBytes = AtomicLong(0L)
+        val started = AtomicInteger(0)
+        val succeeded = ConcurrentLinkedQueue<PushItem>()
+        val deleted = ConcurrentLinkedQueue<String>()
+
+        // Fan out uploads, at most MAX_PARALLEL_TRANSFERS in flight.
+        // Per-file errors are caught so one failure never cancels the
+        // rest; TooManyPending is a per-file lease, so distinct files
+        // uploading concurrently are safe.
+        items.map { item ->
+            launch(Dispatchers.IO) {
+                gate.withPermit {
+                    emit(Event.FileStarted(item.localFile.name, started.incrementAndGet(), items.size))
+                    try {
+                        val content = item.localFile.readBytes()
+                        store.upload(item.cloudPath, content, item.localMtimeUnix)
+                        totalBytes.addAndGet(content.size.toLong())
+                        ok.incrementAndGet()
+                        succeeded.add(item)
+                        log.info(
+                            "  ↑ ${item.localFile.name}: ${content.size} bytes -> ${item.cloudPath} (ts=${item.localMtimeUnix})"
+                        )
+                        emit(Event.FileDone(item.localFile.name, content.size.toLong()))
+                    } catch (t: Throwable) {
+                        failed.incrementAndGet()
+                        val msg = t.message ?: t.javaClass.simpleName
+                        log.error("  ↑ ${item.localFile.name}: FAILED — $msg", t)
+                        emit(Event.FileFailed(item.localFile.name, msg))
+                    }
+                }
+            }
+        }.joinAll()
+
+        // Deletions, AFTER all uploads finish so a partial failure never
+        // loses data, and non-fatal: a delete that fails is simply offered
+        // again by the next push. Parallelised with the same bound.
+        toDelete.map { gone ->
+            launch(Dispatchers.IO) {
+                gate.withPermit {
+                    try {
+                        store.delete(gone)
+                        deleted.add(gone.basename)
+                        log.info("  ✗ deleted from ${store.label}: ${gone.basename}")
+                    } catch (t: Throwable) {
+                        val msg = t.message ?: t.javaClass.simpleName
+                        log.error("  ✗ delete failed for ${gone.basename}: $msg", t)
+                    }
+                }
+            }
+        }.joinAll()
+
+        // Re-align local mtimes with whatever the cloud ended up storing for
+        // each file. Steam dedupes uploads by SHA-1 of the raw bytes: if the
+        // file we just uploaded has the same content as the existing cloud
+        // copy, the upload succeeds but the cloud's timestamp is NOT updated
+        // — and we'd then perpetually re-detect "local-newer" for that file
+        // (the game touches mtime even when the bytes don't change — common
+        // for Silksong's `shared.dat`, rewritten with identical bytes on
+        // every launch). One re-enumeration after the push lets us snap
+        // local mtime to the cloud's authoritative timestamp, breaking the
+        // loop.
+        //
+        // It also proves the upload landed: Steam has accepted an upload and
+        // then not stored it (a path outside the game's cloud folder), and
+        // counting those as "ok" hid that from the user on every push. Only a
+        // file seen there counts as agreed on.
+        val state = SyncState.load(stateFile, store.account)
+        if (succeeded.isNotEmpty()) {
+            try {
+                val after = store.list().associateBy { it.path }
+                for (item in succeeded) {
+                    val cur = after[item.cloudPath]
+                    if (cur == null) {
+                        ok.decrementAndGet()
+                        failed.incrementAndGet()
+                        log.info("  ↑ ${item.localFile.name}: FAILED — not on ${store.label} after upload (${item.cloudPath})")
+                        continue
+                    }
+                    item.localFile.setLastModified(cur.timestampUnix * 1000L)
+                    state.agree(item.localFile.name, cur.timestampUnix)
+                }
+            } catch (t: Throwable) {
+                log.info("  (post-push verification skipped: ${t.message ?: t.javaClass.simpleName})")
+            }
+        }
+        for (name in deleted) state.forget(name)
+        state.save(log)
+
+        log.info("Cloud push done: ${ok.get()} ok, ${failed.get()} failed, ${totalBytes.get()} bytes, ${deleted.size} deleted")
+        emit(Event.Complete(ok.get(), failed.get(), totalBytes.get()))
+    }
 
     /**
-     * Local save files we consider candidates for push: every plain
-     * file directly inside the save directory (skipping
-     * subdirectories and dot-prefixed hidden files, but otherwise
-     * not filtering by extension). Silksong scatters its writes
-     * across `user1.dat`, `user1.dat.bak1`, `user1_1.0.30000.dat`,
-     * `shared.dat`, `shared.dat.bak`, `restoreData2.dat`,
-     * `NodeLrestoreData1.dat`, …, and there's no guarantee the
-     * extension set won't grow in a patch. Sticking to an
-     * extension allow-list lost us pushes of `.bak*` files
-     * previously; better to round-trip whatever Silksong's writers
-     * leave in the directory.
+     * Writes a pulled save through a temporary name.
      *
-     * We DO skip dot-files because Android filesystems occasionally
-     * deposit `.thumbs` / `.nomedia` / similar artefacts in
-     * persistent dirs, and there's no reason to round-trip those
-     * through Steam Cloud.
+     * A game reads its saves whole on start-up and treats one it cannot
+     * parse as corrupt, falling back to its backups -- so a download that is
+     * interrupted half-way must never be left under the real name. The
+     * temporary is a dot-file: no save profile syncs those, and SaveDir
+     * clears any an interruption leaves.
      */
-    private fun collectLocalSaveFiles(saveDir: File): List<File> {
+    internal fun writeAtomically(target: File, bytes: ByteArray) {
+        val dir = target.parentFile ?: throw IOException("nowhere to put ${target.name}")
+        if (!dir.isDirectory && !dir.mkdirs()) throw IOException("could not create $dir")
+        val tmp = File(dir, ".${target.name}.part")
+        try {
+            tmp.writeBytes(bytes)
+            Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        } catch (t: Throwable) {
+            tmp.delete()
+            throw IOException("could not replace ${target.name}: ${t.message ?: t.javaClass.simpleName}", t)
+        }
+    }
+
+    /**
+     * Local save files we consider candidates for push: every plain file
+     * directly inside the save directory that the profile's "files" name.
+     * Silksong's is every file: it scatters its writes across `user1.dat`,
+     * `user1.dat.bak1`, `user1_1.0.30000.dat`, `shared.dat`,
+     * `restoreData2.dat`, …, and an extension allow-list once lost pushes of
+     * `.bak*` files. Cult of the Lamb's is what its Auto-Cloud config syncs:
+     * `*.json` and `*.mp`.
+     *
+     * Dot-files never: Android filesystems occasionally deposit `.nomedia`
+     * and similar artefacts, and a pull's own temporary has no business in
+     * the cloud either.
+     */
+    internal fun collectLocalSaveFiles(saveDir: File, profile: SaveProfile): List<File> {
         if (!saveDir.isDirectory) return emptyList()
         val children = saveDir.listFiles() ?: return emptyList()
         return children
-            .filter { it.isFile && !it.name.startsWith(".") }
+            .filter { it.isFile && profile.syncs(it.name) }
             .sortedBy { it.name }
+    }
+
+    /**
+     * The files this device and the cloud last agreed on, and when.
+     *
+     * A file missing on one side means nothing on its own: it is either new
+     * on the other side, or deleted on this one, and only a record of what
+     * both had before can tell those apart. Getting it wrong in one direction
+     * resurrects a deleted save slot; in the other it deletes somebody's new
+     * save from the cloud because this device had not pulled it yet. So a
+     * deletion is carried across only when the vanished file was in sync
+     * here, at the timestamp the other side still has.
+     *
+     * Kept per game and per account (CloudStore.account), in the launcher's
+     * own storage: a different account's cloud is a different set of saves,
+     * and the record is only about this device. The file is
+     * `account=<account>`, then `<file>=<cloud timestamp>` per line.
+     */
+    internal class SyncState private constructor(
+        private val file: File,
+        private val account: String,
+        private val agreed: MutableMap<String, Long>,
+    ) {
+        fun agreed(name: String, cloudTimestamp: Long): Boolean = synchronized(agreed) { agreed[name] == cloudTimestamp }
+
+        /** In sync once, since deleted from the cloud, and not changed here since. */
+        fun deletedElsewhere(name: String, localMtime: Long): Boolean =
+            synchronized(agreed) { agreed[name]?.let { localMtime <= it } == true }
+
+        fun agree(name: String, cloudTimestamp: Long) {
+            synchronized(agreed) { agreed[name] = cloudTimestamp }
+        }
+
+        fun forget(name: String) {
+            synchronized(agreed) { agreed.remove(name) }
+        }
+
+        fun save(log: Log) {
+            val text = buildString {
+                append("account=").append(account).append('\n')
+                synchronized(agreed) {
+                    for ((name, stamp) in agreed.toSortedMap()) append(name).append('=').append(stamp).append('\n')
+                }
+            }
+            try {
+                file.parentFile?.mkdirs()
+                val tmp = File(file.parentFile, "${file.name}.part")
+                tmp.writeText(text)
+                Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            } catch (t: Throwable) {
+                log.error("could not record the cloud sync state: ${t.message ?: t.javaClass.simpleName}", t)
+            }
+        }
+
+        companion object {
+            fun load(file: File, account: String): SyncState {
+                val agreed = mutableMapOf<String, Long>()
+                val lines = runCatching { file.readLines() }.getOrDefault(emptyList())
+                if (lines.firstOrNull() == "account=$account") {
+                    for (line in lines.drop(1)) {
+                        val at = line.lastIndexOf('=')
+                        if (at <= 0) continue
+                        line.substring(at + 1).toLongOrNull()?.let { agreed[line.substring(0, at)] = it }
+                    }
+                }
+                return SyncState(file, account, agreed)
+            }
+        }
     }
 }

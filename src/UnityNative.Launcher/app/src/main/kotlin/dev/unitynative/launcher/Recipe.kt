@@ -17,6 +17,12 @@ object Recipe {
     /** Unity's Android player and IL2CPP, the player's dex, the toolchain, the .NET runtime. */
     const val ENGINE = "engine"
 
+    /**
+     * The installed libunity.so with the gamepad's shoulder buttons, triggers
+     * and Select no longer also pressing keyboard keys ([GamepadKeys]).
+     */
+    const val ENGINE_PATCH_GAMEPAD_KEYS = "engine-patch:gamepad-keys"
+
     /** Unity's Input System package, fetched as source and compiled for Android. */
     const val INPUT_SYSTEM = "unity-package:inputsystem"
 
@@ -29,11 +35,29 @@ object Recipe {
     /** BepInEx plugins, woven in at build time (Mods, mod-weaver). */
     const val MODS = "mods"
 
+    /**
+     * The game's IL patches (game.json "ilPatches"), applied by bundle-surgery
+     * to the staged assemblies inside the conversion. Listed before il2cpp,
+     * whose staging is where they run.
+     */
+    const val IL_PATCHES = "il-patches"
+
     /** IL -> C++. */
     const val IL2CPP = "il2cpp"
 
     /** C++ -> libil2cpp.so, on the device. */
     const val NATIVE = "native"
+
+    /**
+     * The depot's own FMOD (game.json "fmod.macho", a macOS Mach-O) behind an
+     * Android library with the same exports, compiled on the device
+     * ([FmodLibrary]). After il2cpp, because the exports are what the
+     * converted game calls.
+     */
+    const val FMOD_BRIDGE = "fmod-bridge"
+
+    /** The offline Steam API stub, installed under the name the game loads ([SteamStub]). */
+    const val STEAM_STUB = "steam-stub"
 
     /** The player image (data.apk) and its installation. */
     const val PLAYER_IMAGE = "player-image"
@@ -42,16 +66,30 @@ object Recipe {
     const val CONTENT_RETARGET = "content-retarget"
 
     val KNOWN = listOf(
-        ACQUIRE, ENGINE, INPUT_SYSTEM, SAFE_IO, PATCHES, MODS, IL2CPP, NATIVE, PLAYER_IMAGE, CONTENT_RETARGET,
+        ACQUIRE, ENGINE, ENGINE_PATCH_GAMEPAD_KEYS, INPUT_SYSTEM, SAFE_IO, PATCHES, MODS, IL_PATCHES, IL2CPP, NATIVE,
+        FMOD_BRIDGE, STEAM_STUB, PLAYER_IMAGE, CONTENT_RETARGET,
     )
 
     /** Steps that happen before the build proper, shown as "supporting tools". */
-    val TOOLS = setOf(ENGINE, INPUT_SYSTEM)
+    val TOOLS = setOf(ENGINE, ENGINE_PATCH_GAMEPAD_KEYS, INPUT_SYSTEM)
+
+    /** Steps that must come after another one: step -> the step it follows. */
+    private val AFTER = mapOf(
+        ENGINE_PATCH_GAMEPAD_KEYS to ENGINE,
+        FMOD_BRIDGE to IL2CPP,
+        STEAM_STUB to ENGINE,
+    )
+
+    /** Steps that must come before another one: step -> the step it precedes. */
+    private val BEFORE = mapOf(
+        IL_PATCHES to IL2CPP,
+    )
 
     /**
      * [game]'s steps, checked. Every port needs the game's files, an engine,
      * a conversion, a native build and an image to run, in that order, so a
-     * recipe without them is a mistake, not a choice.
+     * recipe without them is a mistake, not a choice. A step that needs a
+     * game.json field of its own needs the field too.
      */
     fun of(game: Game): List<String> {
         val steps = game.recipe
@@ -64,6 +102,42 @@ object Recipe {
         if (required.map(steps::indexOf) != required.map(steps::indexOf).sorted()) {
             throw IOException("${game.id}: $required must run in that order")
         }
+        for ((step, first) in AFTER) {
+            if (step in steps && steps.indexOf(step) < steps.indexOf(first)) {
+                throw IOException("${game.id}: $step must come after $first")
+            }
+        }
+        for ((step, then) in BEFORE) {
+            if (step in steps && steps.indexOf(step) > steps.indexOf(then)) {
+                throw IOException("${game.id}: $step must come before $then")
+            }
+        }
+        if (IL_PATCHES in steps && ilPatches(game) == null) {
+            throw IOException("${game.id}: the recipe has $IL_PATCHES but game.json has no \"ilPatches\"")
+        }
+        if (FMOD_BRIDGE in steps && FmodLibrary.machO(game) == null) {
+            throw IOException("${game.id}: the recipe has $FMOD_BRIDGE but game.json has no \"fmod\": {\"macho\"}")
+        }
+        PlayerOptions.of(game)
         return steps
+    }
+
+    /** game.json "ilPatches": whose patches bundle-surgery's patch-game applies. */
+    fun ilPatches(game: Game): String? =
+        game.raw.optString("ilPatches").takeIf { it.isNotEmpty() }
+
+    /**
+     * What a game's installation depends on beyond the APK's assets and the
+     * engine: the versions of the pipeline's own transformations that this
+     * game's recipe and player options use. Part of
+     * [BuildInstallation.signature], so that changing one makes the games
+     * that use it build again -- and only them. Empty for a game that uses
+     * none, which keeps its signature exactly what it was.
+     */
+    fun versions(game: Game): String = buildString {
+        if (ENGINE_PATCH_GAMEPAD_KEYS in game.recipe) append("|gamepad-keys:").append(GamepadKeys.VERSION)
+        if (FMOD_BRIDGE in game.recipe) append("|fmod:").append(FmodLibrary.VERSION)
+        val player = PlayerOptions.of(game)
+        if (player.metalShaders) append("|image:").append(PlayerImage.METAL_PIPELINE_VERSION)
     }
 }

@@ -1,5 +1,5 @@
-// SteamSession — JavaSteam wrapper used by Phase 1 features
-// (QR auth + cloud-save list/push/pull).
+// SteamSession — JavaSteam wrapper used by the Steam features
+// (sign-in, the depot download, DLC ownership and cloud-save list/push/pull).
 //
 // Owns a single SteamClient + CallbackManager + a pump thread that
 // drives runWaitCallbacks. Subscribers register callback handlers and
@@ -97,6 +97,14 @@ class SteamSession : Closeable {
         }
         return licenseList.get()
     }
+
+    /**
+     * The licence list, or null if it has not arrived within the timeout: for
+     * a caller that must not mistake "Steam did not say" for "owns nothing"
+     * (DlcOwnership).
+     */
+    fun licensesOrNull(timeoutSeconds: Long = 15): List<License>? =
+        if (licensesArrived.await(timeoutSeconds, TimeUnit.SECONDS)) licenseList.get() else null
 
     /**
      * Registers a callback handler. The returned [Closeable] should be

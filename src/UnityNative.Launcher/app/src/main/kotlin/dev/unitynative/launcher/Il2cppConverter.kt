@@ -207,8 +207,15 @@ object Il2cppConverter {
         root: File,
         mods: File? = null,
         assets: android.content.res.AssetManager? = null,
+        ilPatches: String? = null,
     ): Boolean {
         if (mods != null && Mods.isConversionStale(mods, root, assets)) return true
+        // The IL patches are applied inside the conversion, so a conversion
+        // made with other patches -- or none -- is not this build's.
+        if (ilPatches != null && assets != null) {
+            val stamp = runCatching { File(asmDir(root), IL_PATCHES_STAMP).readText() }.getOrNull()
+            if (stamp != ilPatchesStamp(ilPatches, assets)) return true
+        }
         val ours = listOf(PackageCompiler.patchAssembly(root), PackageCompiler.ioAssembly(root)) +
             PackageCompiler.shimAssemblies(root)
         for (built in ours) {
@@ -260,6 +267,7 @@ object Il2cppConverter {
         root: File,
         mods: File? = null,
         assets: android.content.res.AssetManager? = null,
+        ilPatches: String? = null,
     ): Flow<Progress> = channelFlow {
         val bcl = bclDir(unity)
         val engine = engineManagedDir(unity)
@@ -283,15 +291,24 @@ object Il2cppConverter {
         val modSnapshot = mods?.let { Mods.snapshot(it, assets) }
         var modReport = emptyList<Mods.Plugin>()
         send(Progress("Preparing the converter", -1f, "assemblies"))
-        var assemblies = stageAssemblies(bcl, engine, managed, PackageCompiler.outputDir(root), asmDir(root))
+        val user = if (UnityFetcher.profile(unity).userAssembliesOnly) userAssemblies(managed) else null
+        var assemblies = stageAssemblies(bcl, engine, managed, PackageCompiler.outputDir(root), asmDir(root), user)
         LauncherLog.log("il2cpp input: ${assemblies.size} assemblies")
 
         redirectSaveCalls(context, root)
 
+        if (ilPatches != null) {
+            send(Progress("Patching the game", -1f, "IL patches"))
+            applyIlPatches(context, root, bcl, ilPatches, assets ?: context.assets)
+        }
+
         // The port's own weaves, before the user's and regardless of whether
         // there are any: these ship with the build, so the empty mods folder
-        // that skips everything below still gets them.
-        if (assets != null) {
+        // that skips everything below still gets them. Only for a game whose
+        // recipe has mods: the weaves are that game's (see mod-weaver's
+        // Builtin.cs), and so is the BepInEx support below.
+        val withMods = Recipe.MODS in Games.current.recipe
+        if (assets != null && withMods) {
             send(Progress("Patching the game", -1f, "built-in weaves"))
             Mods.weaveBuiltin(context, root, asmDir(root), assets) { line ->
                 trySend(Progress("Patching the game", -1f, line.take(80)))
@@ -309,7 +326,7 @@ object Il2cppConverter {
         // on is decided at startup by the gate each weave is wrapped in, so a
         // toggle costs nothing and only adding or removing a file is a
         // rebuild. See Mods.gates.
-        if (mods != null && assets != null) {
+        if (mods != null && assets != null && withMods) {
             if (modSnapshot != null && modSnapshot.files.isNotEmpty()) {
                 send(Progress("Weaving mods", -1f, "${modSnapshot.files.size} plugin(s)"))
             }
@@ -565,12 +582,101 @@ object Il2cppConverter {
         }
     }
 
+    // ── IL patches (the il-patches recipe step) ────────────────────────────
+
+    /**
+     * Applies the game's IL patches to the staged assemblies: patches made
+     * with Cecil rather than compiled in as C#, because they change the
+     * game's own methods (games/<name>/il-patches, run by bundle-surgery's
+     * patch-game). Then stamps what did it, so [isStale] can tell a
+     * conversion made with other patches.
+     *
+     * The game's reference facades go in first. Its assemblies were built
+     * against .NET Standard facades that the unityaot profile keeps in a
+     * folder of its own; only the ones actually referenced are added,
+     * transitively, because a facade forwards to assemblies that have to be
+     * present too and taking all of them is not safe.
+     *
+     * Unlike the save redirect, a failure here fails the build: the game was
+     * ported with these patches and is not known to run without them.
+     */
+    private suspend fun applyIlPatches(
+        context: android.content.Context,
+        root: File,
+        bcl: File,
+        gameId: String,
+        assets: android.content.res.AssetManager,
+    ) {
+        val surgery = PlayerImage.stageSurgery(root, assets)
+        val asm = asmDir(root)
+        val facades = File(bcl, "Facades")
+        if (facades.isDirectory) {
+            PlayerImage.run(surgery, context, listOf("add-facades", asm.absolutePath, facades.absolutePath)) { line ->
+                if (line.isNotBlank()) LauncherLog.log("il2cpp input: ${line.trim()}")
+            }
+        }
+        PlayerImage.run(surgery, context, listOf("patch-game", gameId, asm.absolutePath)) { line ->
+            if (line.isNotBlank()) LauncherLog.log("il patches: ${line.trim()}")
+        }
+        File(asm, IL_PATCHES_STAMP).writeText(ilPatchesStamp(gameId, assets))
+    }
+
+    private const val IL_PATCHES_STAMP = ".il-patches"
+
+    /**
+     * What the IL patches are made of: the game they are for and the
+     * bundle-surgery the APK carries (which holds patch-game and the patches
+     * themselves), plus anything staged for them under the game's own assets.
+     * A different APK with the same patches costs one conversion, which is
+     * the direction to be wrong in.
+     */
+    internal fun ilPatchesStamp(gameId: String, assets: android.content.res.AssetManager): String {
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        md.update(gameId.toByteArray())
+        fun walk(path: String) {
+            val names = assets.list(path).orEmpty().sorted()
+            if (names.isEmpty()) {
+                runCatching { AssetDigest.update(md, assets, path) }
+            } else {
+                for (name in names) walk("$path/$name")
+            }
+        }
+        walk("ondevice/bundle-surgery")
+        walk("games/$gameId/il-patches")
+        return "$gameId|" + md.digest().joinToString("") { "%02x".format(it) }.take(16)
+    }
+
+    /**
+     * The game's own assemblies, as the player lists them.
+     *
+     * ScriptingAssemblies.json pairs every assembly the player loads with a
+     * type: 2 for the engine's modules and 16 for everything that came from
+     * the project -- the game, its plugins and its packages. The class library
+     * is not listed at all. See [EngineProfile.userAssembliesOnly].
+     */
+    private fun userAssemblies(managed: File): Set<String> {
+        val json = File(managed.parentFile, "ScriptingAssemblies.json")
+        if (!json.isFile) throw IOException("no ScriptingAssemblies.json beside $managed")
+        val root = org.json.JSONObject(json.readText())
+        val names = root.getJSONArray("names")
+        val types = root.getJSONArray("types")
+        return (0 until names.length())
+            .filter { (types.getInt(it) and 16) != 0 }
+            .map { names.getString(it) }
+            .toSet()
+    }
+
+    /**
+     * [user], when given, is the only names taken from the depot's Managed
+     * folder: see [userAssemblies].
+     */
     private fun stageAssemblies(
         bcl: File,
         engine: File,
         managed: File,
         packages: File,
         out: File,
+        user: Set<String>? = null,
     ): List<File> {
         out.deleteRecursively()
         out.mkdirs()
@@ -580,6 +686,7 @@ object Il2cppConverter {
         for ((source, counter) in listOf(bcl to 0, engine to 1, managed to 2)) {
             for (dll in source.listFiles().orEmpty()) {
                 if (!dll.isFile || !dll.name.endsWith(".dll")) continue
+                if (counter == 2 && user != null && dll.name !in user) continue
                 val dst = File(out, dll.name)
                 if (dst.exists()) continue
                 dll.copyTo(dst, overwrite = true)
