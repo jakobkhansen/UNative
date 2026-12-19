@@ -204,6 +204,10 @@ step_5_apk_shell() {
     local have_launcher=0
     if [[ -f "$launcher_aar" ]]; then
         have_launcher=1
+        # From empty: unzip -o adds and overwrites but never deletes, so an asset
+        # moved or removed in the launcher would otherwise ship on in every APK
+        # (a patch moved between core modules compiled twice on the device).
+        rm -rf "$sh/aar"
         mkdir -p "$sh/aar"
         ( cd "$sh/aar" && unzip -qo "$launcher_aar" )
         log "  launcher: $launcher_aar ($(ls "$launcher_deps"/*.jar 2>/dev/null | wc -l) runtime JARs)"
@@ -580,7 +584,8 @@ step_6_package() {
     # packaging run that did not refresh one of these files shipped a stale
     # copy of the on-device build script, and the only symptom was the game
     # crashing on launch twenty minutes later.
-    rm -rf "$stage/lib" "$stage/assets/aa" "$stage/assets/ondevice" "$stage/assets/notices"
+    rm -rf "$stage/lib" "$stage/assets/aa" "$stage/assets/ondevice" "$stage/assets/notices" \
+        "$stage/assets/games" "$stage/assets/core"
     rm -f "$stage"/classes*.dex "$stage/AndroidManifest.xml" "$stage/resources.arsc"
     mkdir -p "$stage/lib/arm64-v8a"
     # Nothing Unity-made and nothing game-derived is staged here, and there is
