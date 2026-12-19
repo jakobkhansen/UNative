@@ -300,6 +300,12 @@ object Il2cppConverter {
         if (ilPatches != null) {
             send(Progress("Patching the game", -1f, "IL patches"))
             applyIlPatches(context, root, bcl, ilPatches, assets ?: context.assets)
+            // add-facades stages assemblies of its own (netstandard and the
+            // facades it forwards to), and il2cpp resolves only what it is
+            // handed: list the directory again.
+            assemblies = asmDir(root).listFiles().orEmpty()
+                .filter { it.name.endsWith(".dll") }.sortedBy { it.name }
+            LauncherLog.log("il2cpp input after IL patches: ${assemblies.size} assemblies")
         }
 
         // The port's own weaves, before the user's and regardless of whether

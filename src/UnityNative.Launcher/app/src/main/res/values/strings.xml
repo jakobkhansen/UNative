@@ -66,9 +66,9 @@
 
     <string name="settings_back">Back</string>
     <string name="settings_dual_screen">Dual screen</string>
-    <string name="settings_dual_screen_subtitle">Show the game's menus, such as the inventory and map, on the second screen, with touch. For two-screen devices such as the Ayn Thor.</string>
+    <string name="settings_dual_screen_subtitle">Show the game\'s menus, such as the inventory and map, on the second screen, with touch. For two-screen devices such as the Ayn Thor.</string>
     <string name="settings_show_top_hud">Show health HUD on top screen</string>
-    <string name="settings_show_top_hud_subtitle">In dual-screen mode, also show the game's health HUD on the main screen.</string>
+    <string name="settings_show_top_hud_subtitle">In dual-screen mode, also show the game\'s health HUD on the main screen.</string>
     <string name="settings_wide_aspect">Unlock aspect ratio</string>
     <string name="settings_wide_aspect_subtitle">Remove the black bars on screens that are not 16:9. Some scenes may look odd.</string>
     <string name="settings_direct_present">Direct present</string>
