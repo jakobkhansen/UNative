@@ -1,0 +1,12 @@
+{
+  "_comment": [
+    "Shader.WarmupAllShaders after every scene load. Opt-in: it suits a game whose",
+    "shaders are few enough to compile up front (Silksong), and it never finishes on",
+    "one with thousands of variants (Cult of the Lamb: ~9,500 converted Vulkan",
+    "variants pinned the main thread inside WarmupAllShaders and the game never",
+    "drew a frame)."
+  ],
+  "entryPoints": [
+    { "className": "ShaderWarmup", "methodName": "Bootstrap", "loadTypes": 0 }
+  ]
+}

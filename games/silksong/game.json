@@ -32,7 +32,7 @@
 
   "patches": {
     "assembly": "SilksongPatches",
-    "core": ["base", "perf", "inputsystem", "dualscreen"]
+    "core": ["base", "perf", "inputsystem", "dualscreen", "shaderwarmup"]
   },
 
   "features": ["dualscreen", "mods", "skip-intro", "top-hud", "wide-aspect", "perf-overlay", "direct-present"],
