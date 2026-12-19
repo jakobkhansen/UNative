@@ -146,15 +146,15 @@ object UnityFetcher {
      * [ENGINE_FOR_GAME] names, otherwise the game's own. A branch build's
      * suffix is dropped, since only public releases can be fetched.
      */
-    fun engineVersionFor(gameVersion: String): String =
-        ENGINE_FOR_GAME[gameVersion] ?: PUBLIC_VERSION.find(gameVersion)?.value ?: gameVersion
+    fun engineVersionFor(gameVersion: String, game: Game = Games.current): String =
+        game.engineForGame[gameVersion] ?: PUBLIC_VERSION.find(gameVersion)?.value ?: gameVersion
 
     /**
      * Which Unity version the game in [depot] was built with, from the header
      * of its globalgamemanagers, or null when that cannot be read.
      */
-    fun gameVersion(depot: File): String? {
-        val ggm = PlayerImage.depotData(depot)?.let { File(it, "globalgamemanagers") } ?: return null
+    fun gameVersion(depot: File, game: Game = Games.current): String? {
+        val ggm = PlayerImage.depotData(depot, game)?.let { File(it, "globalgamemanagers") } ?: return null
         return runCatching {
             ggm.inputStream().use { input ->
                 val header = ByteArray(128)
@@ -191,7 +191,8 @@ object UnityFetcher {
      * read. Cheap enough for the main thread: one directory search and 128
      * bytes of one file.
      */
-    fun engineVersionFor(depot: File): String? = gameVersion(depot)?.let(::engineVersionFor)
+    fun engineVersionFor(depot: File, game: Game = Games.current): String? =
+        gameVersion(depot, game)?.let { engineVersionFor(it, game) }
 
     /**
      * Which engine the build installed on this device is made with, for
@@ -200,9 +201,9 @@ object UnityFetcher {
      * Read from the game's files when they are there, and from what was last
      * fetched when they are not.
      */
-    fun buildKey(context: android.content.Context): String {
-        val version = DepotLocation.resolve(context)?.let(::engineVersionFor)
-            ?: stampedVersion(rootFor(context))
+    fun buildKey(context: android.content.Context, game: Game = Games.current): String {
+        val version = DepotLocation.resolve(context, game)?.let { engineVersionFor(it, game) }
+            ?: stampedVersion(rootFor(context, game))
             ?: return "unknown"
         return PINNED[version]?.id ?: version
     }
@@ -254,8 +255,8 @@ object UnityFetcher {
     )
 
     /** Everything lands under here, and is skipped if already present. */
-    fun rootFor(context: android.content.Context): File =
-        File(Games.externalDir(context), "unity")
+    fun rootFor(context: android.content.Context, game: Game = Games.current): File =
+        File(Games.externalDir(context, game), "unity")
 
     data class Progress(
         val step: String,

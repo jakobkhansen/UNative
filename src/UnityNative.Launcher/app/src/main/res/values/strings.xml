@@ -26,7 +26,8 @@
     <string name="home_empty">No games match.</string>
     <string name="home_hint_play">Play</string>
     <string name="home_hint_port">Set up</string>
-    <string name="home_hint_details">Details</string>
+    <string name="home_hint_game_page">Game page</string>
+    <string name="home_hint_update">Update</string>
     <string name="home_hint_settings">Settings</string>
     <string name="hint_select">Select</string>
     <string name="hint_back">Back</string>
@@ -34,6 +35,8 @@
     <string name="status_not_ported">Not ported</string>
     <string name="status_incomplete">Port not finished</string>
     <string name="status_porting">Porting…</string>
+    <string name="status_update_needed">Update needed</string>
+
     <string name="busy_pull">Downloading cloud saves…</string>
     <string name="busy_push">Uploading cloud saves…</string>
     <string name="busy_prepare">Getting ready…</string>

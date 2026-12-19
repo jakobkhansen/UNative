@@ -74,9 +74,9 @@ object UnityDex {
     private const val UNITY_PLAYER_CLASS = "com.unity3d.player.UnityPlayer"
 
     /** Where the dexed player classes live once built. */
-    fun outputDir(context: Context): File = File(Games.internalDir(context), "unity-dex")
+    fun outputDir(context: Context, game: Game = Games.current): File = File(Games.internalDir(context, game), "unity-dex")
 
-    private fun outputJar(context: Context): File = File(outputDir(context), "classes.jar")
+    private fun outputJar(context: Context, game: Game = Games.current): File = File(outputDir(context, game), "classes.jar")
 
     /**
      * The player classes as they arrive: Java bytecode, inside the module.
@@ -97,8 +97,8 @@ object UnityDex {
     }
 
     /** True once the dex is built and is no older than the jar it came from. */
-    fun isBuilt(context: Context, unityRoot: File): Boolean {
-        val out = outputJar(context)
+    fun isBuilt(context: Context, unityRoot: File, game: Game = Games.current): Boolean {
+        val out = outputJar(context, game)
         if (!out.isFile || out.length() == 0L) return false
         val src = sourceJar(unityRoot) ?: return true
         return out.lastModified() >= src.lastModified()

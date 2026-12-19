@@ -836,10 +836,10 @@ object PlayerImage {
      * For a macOS build the search is for the .app bundle (see [copyRoot]),
      * and the data directory is where dataDir says it is inside that.
      */
-    fun depotData(depot: File): File? {
-        val layout = layout()
+    fun depotData(depot: File, game: Game = Games.current): File? {
+        val layout = layout(game)
         if (layout.inside.isNotEmpty()) {
-            return copyRoot(depot)?.let { File(it, layout.inside) }?.takeIf { File(it, "globalgamemanagers").isFile }
+            return copyRoot(depot, game)?.let { File(it, layout.inside) }?.takeIf { File(it, "globalgamemanagers").isFile }
         }
         var level = childDirs(depot)
         var depth = 0
@@ -859,10 +859,10 @@ object PlayerImage {
      * a "_Data" build, the .app bundle for a macOS one. Null when there is no
      * game in [depot].
      */
-    fun copyRoot(depot: File): File? {
-        val layout = layout()
+    fun copyRoot(depot: File, game: Game = Games.current): File? {
+        val layout = layout(game)
         return when {
-            layout.inside.isEmpty() -> depotData(depot)
+            layout.inside.isEmpty() -> depotData(depot, game)
             layout.isBundle -> appBundle(depot, layout)
             else -> namedDir(depot, layout.root)
         }
@@ -995,8 +995,8 @@ object PlayerImage {
         else -> os
     }
 
-    private fun otherDepot(os: String): Int? =
-        Games.current.raw.optJSONObject("stores")?.optJSONObject("steam")?.optJSONObject("otherDepots")
+    private fun otherDepot(os: String, game: Game): Int? =
+        game.raw.optJSONObject("stores")?.optJSONObject("steam")?.optJSONObject("otherDepots")
             ?.optInt(os, 0)?.takeIf { it > 0 }
 
     /**
@@ -1031,16 +1031,16 @@ object PlayerImage {
      * files that this must never enumerate: it runs on the main thread every
      * time the setup screen is drawn.
      */
-    fun foreignBuild(depot: File): ForeignBuild? {
+    fun foreignBuild(depot: File, game: Game = Games.current): ForeignBuild? {
         if (!depot.isDirectory) return null
-        val expected = expectedOs()
+        val expected = expectedOs(game)
         var level = listOf(depot)
         var depth = 0
         while (level.isNotEmpty() && depth <= DEPOT_SEARCH_DEPTH) {
             for (dir in level) {
                 val found = platformsIn(dir, dir.list().orEmpty())
                 if (expected in found) return null
-                found.firstOrNull()?.let { return ForeignBuild(it, osLabel(it), otherDepot(it)) }
+                found.firstOrNull()?.let { return ForeignBuild(it, osLabel(it), otherDepot(it, game)) }
             }
             level = level.flatMap(::childDirs).filterNot { isBulkDir(it.name) }
             depth++

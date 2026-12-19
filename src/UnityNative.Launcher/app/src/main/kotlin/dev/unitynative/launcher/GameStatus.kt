@@ -1,11 +1,14 @@
 // Where each game stands, as the Home list and the game page show it.
 //
-// Two depths of answer. [GameStatus.quick] is a couple of file checks, cheap
-// enough to make for every game on every resume of the Home screen: it is a
-// label on a card. [GameStatus.playable] is the full check SetupActivity makes
-// before it hands over to Play -- the installed build matches this app, the
-// player classes are dexed, and the game's files are still on the device --
-// and it reads the current game only, like everything under it.
+// Two depths of answer. [GameStatus.quick] is a couple of file checks: whether
+// anything was built at all. [GameStatus.playable] is the full check
+// SetupActivity makes before it hands over to Play -- the installed build
+// matches this app, the player classes are dexed, and the game's files are
+// still on the device. [GameStatus.of] combines them, and is what a label
+// saying "Ready to play" must come from: a build made by an older version of
+// this app has its marker but is not playable, and the quick answer alone
+// promised Play for a game that then asked to be rebuilt. The full check hashes
+// the app's on-device tools (cached per process), so it runs off the main thread.
 
 package dev.unitynative.launcher
 
@@ -25,6 +28,9 @@ enum class GameState {
 
     /** A port is running in this process right now. */
     PORTING,
+
+    /** Built, but not playable as it is: by an older version of this app, or its files moved. */
+    UPDATE_NEEDED,
 }
 
 /**
@@ -51,23 +57,29 @@ object GameStatus {
         else -> GameState.NOT_PORTED
     }
 
+    /** The full answer: [quick], with READY only when [playable]. Not on the main thread. */
+    fun of(context: Context, game: Game): GameState {
+        val quick = quick(context, game)
+        return if (quick != GameState.READY || playable(context, game)) quick else GameState.UPDATE_NEEDED
+    }
+
     /**
-     * Whether the CURRENT game can be played as it is: the same question
+     * Whether [game] can be played as it is: the same question
      * SetupActivity.isBuilt answers before forwarding to Play, so the game
      * page offers Play exactly when the porting screen would have. Reads the
      * disk and the APK's assets; not on the main thread.
      */
-    fun playable(context: Context): Boolean = try {
-        val pkg = File(Games.internalDir(context), "pkg")
-        val signature = BuildInstallation.signature(context.assets, UnityFetcher.buildKey(context))
-        val installed = BuildInstallation.isReady(pkg, signature)
-        val dex = UnityDex.isBuilt(context, UnityFetcher.rootFor(context))
-        val files = DepotLocation.resolve(context)?.let(DepotLocation::usable) == true
+    fun playable(context: Context, game: Game = Games.current): Boolean = try {
+        val pkg = File(Games.internalDir(context, game), "pkg")
+        val signature = BuildInstallation.signature(context.assets, UnityFetcher.buildKey(context, game), game)
+        val installed = BuildInstallation.isReady(pkg, signature, game)
+        val dex = UnityDex.isBuilt(context, UnityFetcher.rootFor(context, game), game)
+        val files = DepotLocation.resolve(context, game)?.let { DepotLocation.usable(it, game) } == true
         if (File(pkg, ".built").isFile && !(installed && dex && files)) {
             // Built once, and not playable now: worth a line, since the page
             // will offer a rebuild and the log is where "why" gets asked.
             LauncherLog.log(
-                "status: ${Games.current.id} needs attention (build current: $installed, " +
+                "status: ${game.id} needs attention (build current: $installed, " +
                     "player classes: $dex, game files: $files)",
             )
         }

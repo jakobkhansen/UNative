@@ -115,7 +115,7 @@ class GamePageActivity : PadActivity() {
     private fun refresh() {
         lifecycleScope.launch {
             val (quick, playable, built) = withContext(Dispatchers.IO) {
-                Triple(GameStatus.quick(this@GamePageActivity, game), GameStatus.playable(this@GamePageActivity),
+                Triple(GameStatus.quick(this@GamePageActivity, game), GameStatus.playable(this@GamePageActivity, game),
                     BuildReset.hasBuild(this@GamePageActivity))
             }
             hasBuild = built
@@ -236,7 +236,7 @@ class GamePageActivity : PadActivity() {
             if (game.developer.isNotEmpty()) {
                 Text(stringResource(R.string.game_by, game.developer), style = MaterialTheme.typography.bodyLarge, color = Palette.Muted)
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 ActionButton(
                     text = stringResource(
                         when (p) {
@@ -254,7 +254,7 @@ class GamePageActivity : PadActivity() {
                     large = true,
                     enabled = p != null,
                     focusRequester = playRequester,
-                    modifier = Modifier.widthIn(min = 220.dp),
+                    modifier = Modifier.weight(1f),
                 )
                 if (launcher.busy != null) {
                     Spacer(Modifier.width(16.dp))

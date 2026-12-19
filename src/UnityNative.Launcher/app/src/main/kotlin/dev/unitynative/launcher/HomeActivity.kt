@@ -5,7 +5,7 @@
 // whole screen. A plays it straight away -- through GameLauncher, the same path
 // as the game page's Play -- or, for a game that is not ported yet, opens its
 // page, where porting starts. Y opens the focused game's page, X opens
-// Settings, and B leaves. Touch works too: a tap on a cover opens its page.
+// Settings (its glyph sits on the cog, top right), and B leaves. Touch works too: a tap on a cover opens its page.
 //
 // Search and the filter sit top right, with Settings. Search narrows the row by
 // name as you type; the filter cycles All / Ready / Not ported.
@@ -47,12 +47,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
@@ -82,6 +86,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class HomeActivity : PadActivity() {
 
@@ -93,8 +101,13 @@ class HomeActivity : PadActivity() {
     /** Whether a card has focus right now, as opposed to the menu or search. */
     private var cardFocused by mutableStateOf(false)
 
-    /** Bumped on every resume, so the statuses are read again. */
-    private var refreshTick by mutableIntStateOf(0)
+    /**
+     * Each visible game's [GameStatus.of], read again on every resume. Empty
+     * until the first read is done: the full check hashes the app's tools,
+     * so it is made off the main thread, and no status is shown until then
+     * rather than a quick one that may be wrong.
+     */
+    private var states by mutableStateOf<Map<String, GameState>>(emptyMap())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -105,7 +118,15 @@ class HomeActivity : PadActivity() {
     override fun onResume() {
         super.onResume()
         launcher.onResume()
-        refreshTick++
+        refreshStates()
+    }
+
+    private fun refreshStates() {
+        lifecycleScope.launch {
+            states = withContext(Dispatchers.IO) {
+                Games.visible().associate { it.id to GameStatus.of(this@HomeActivity, it) }
+            }
+        }
     }
 
     override fun onPadButton(button: PadButton): Boolean = when (button) {
@@ -115,15 +136,28 @@ class HomeActivity : PadActivity() {
         PadButton.B -> false
     }
 
+    private var checkingPlay = false
+
     private fun play(game: Game) {
-        if (launcher.busy != null) return
-        if (GameStatus.quick(this, game) != GameState.READY) {
-            openPage(game)
-            return
+        if (launcher.busy != null || checkingPlay) return
+        checkingPlay = true
+        lifecycleScope.launch {
+            // The full check, always: the label may still be the one from
+            // before this app was updated.
+            val state = try {
+                withContext(Dispatchers.IO) { GameStatus.of(this@HomeActivity, game) }
+            } finally {
+                checkingPlay = false
+            }
+            states = states + (game.id to state)
+            if (state != GameState.READY) {
+                openPage(game)
+                return@launch
+            }
+            Games.select(this@HomeActivity, game.id)
+            LauncherLog.log("home: playing ${game.id}")
+            launcher.play()
         }
-        Games.select(this, game.id)
-        LauncherLog.log("home: playing ${game.id}")
-        launcher.play()
     }
 
     private fun openPage(game: Game) {
@@ -142,10 +176,11 @@ class HomeActivity : PadActivity() {
         var query by remember { mutableStateOf("") }
         var searching by remember { mutableStateOf(false) }
         var filter by remember { mutableStateOf(HomeFilter.ALL) }
-        val tick = refreshTick
-        val states = remember(tick) { Games.visible().associate { it.id to GameStatus.quick(this, it) } }
-        val stateOf = { g: Game -> states[g.id] ?: GameState.NOT_PORTED }
-        val games = remember(query, filter, states) { GameSearch.filter(Games.visible(), query, filter, stateOf) }
+        val states = states
+        val stateOf = { g: Game -> states[g.id] }
+        val games = remember(query, filter, states) {
+            GameSearch.filter(Games.visible(), query, filter) { states[it.id] ?: GameState.NOT_PORTED }
+        }
         // The title and the art follow a game that is on screen: one the
         // search or filter has just hidden gives way to the first that is left.
         LaunchedEffect(games) {
@@ -236,12 +271,17 @@ class HomeActivity : PadActivity() {
                 onClick = { onFilter(filter.next()) },
             )
             Spacer(Modifier.width(10.dp))
-            MenuButton(label = null, icon = Icons.Filled.Settings, onClick = { openSettings() })
+            MenuButton(label = null, icon = Icons.Filled.Settings, onClick = { openSettings() }, pad = "X")
         }
     }
 
     @Composable
-    private fun MenuButton(label: String?, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    private fun MenuButton(
+        label: String?,
+        icon: androidx.compose.ui.graphics.vector.ImageVector,
+        onClick: () -> Unit,
+        pad: String? = null,
+    ) {
         val interaction = remember { MutableInteractionSource() }
         val focused by interaction.collectIsFocusedAsState()
         val shape = RoundedCornerShape(22.dp)
@@ -259,6 +299,10 @@ class HomeActivity : PadActivity() {
             if (label != null) {
                 Spacer(Modifier.width(8.dp))
                 Text(label, style = MaterialTheme.typography.labelLarge, color = Palette.Text)
+            }
+            if (pad != null) {
+                Spacer(Modifier.width(8.dp))
+                PadGlyph(pad)
             }
         }
     }
@@ -304,7 +348,7 @@ class HomeActivity : PadActivity() {
     }
 
     @Composable
-    private fun CardRow(games: List<Game>, stateOf: (Game) -> GameState, cardHeight: androidx.compose.ui.unit.Dp) {
+    private fun CardRow(games: List<Game>, stateOf: (Game) -> GameState?, cardHeight: androidx.compose.ui.unit.Dp) {
         val listState = rememberLazyListState()
         val requesters = remember { HashMap<String, FocusRequester>() }
         val initial = remember { games.indexOfFirst { it.id == Games.current.id }.coerceAtLeast(0) }
@@ -329,7 +373,7 @@ class HomeActivity : PadActivity() {
     }
 
     @Composable
-    private fun GameCard(game: Game, state: GameState, height: androidx.compose.ui.unit.Dp, requester: FocusRequester) {
+    private fun GameCard(game: Game, state: GameState?, height: androidx.compose.ui.unit.Dp, requester: FocusRequester) {
         val interaction = remember { MutableInteractionSource() }
         val focused by interaction.collectIsFocusedAsState()
         val lift by animateFloatAsState(if (focused) 1.12f else 1f, tween(220), label = "lift")
@@ -357,18 +401,43 @@ class HomeActivity : PadActivity() {
         ) {
             CoverArt(game, Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 1f - fade)))
-            if (state != GameState.READY) {
-                Pill(
-                    statusLabel(state),
-                    if (state == GameState.PORTING) Palette.Warn else Palette.Muted,
-                    Modifier.align(Alignment.TopEnd).padding(8.dp).background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(13.dp)),
+            if (state != null) {
+                StatusBadge(state, Modifier.align(Alignment.TopEnd).padding(6.dp))
+            }
+        }
+    }
+
+    /** The card's status at a glance; the words are under the row, for the focused game. */
+    @Composable
+    private fun StatusBadge(state: GameState, modifier: Modifier) {
+        val color = statusColor(state)
+        Box(
+            modifier
+                .size(22.dp)
+                .shadow(3.dp, CircleShape)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.8f))
+                .border(1.5.dp, color, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            when (state) {
+                GameState.PORTING -> CircularProgressIndicator(Modifier.size(13.dp), color = color, strokeWidth = 1.5.dp)
+                else -> androidx.compose.material3.Icon(
+                    when (state) {
+                        GameState.READY -> Icons.Filled.Check
+                        GameState.UPDATE_NEEDED -> Icons.Filled.Refresh
+                        else -> Icons.Filled.Close
+                    },
+                    contentDescription = statusLabel(state),
+                    tint = color,
+                    modifier = Modifier.size(14.dp),
                 )
             }
         }
     }
 
     @Composable
-    private fun FocusedTitle(stateOf: (Game) -> GameState) {
+    private fun FocusedTitle(stateOf: (Game) -> GameState?) {
         val game = focusedGame
         AnimatedContent(
             targetState = game,
@@ -389,17 +458,11 @@ class HomeActivity : PadActivity() {
                     )
                     val state = stateOf(g)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            statusLabel(state),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = when (state) {
-                                GameState.READY -> Palette.Ready
-                                GameState.PORTING -> Palette.Warn
-                                else -> Palette.Muted
-                            },
-                        )
+                        if (state != null) {
+                            Text(statusLabel(state), style = MaterialTheme.typography.bodyLarge, color = statusColor(state))
+                        }
                         if (g.developer.isNotEmpty()) {
-                            Text("  ·  ${g.developer}", style = MaterialTheme.typography.bodyLarge, color = Palette.Muted)
+                            Text((if (state != null) "  ·  " else "") + g.developer, style = MaterialTheme.typography.bodyLarge, color = Palette.Muted)
                         }
                     }
                 }
@@ -414,22 +477,30 @@ class HomeActivity : PadActivity() {
             GameState.NOT_PORTED -> R.string.status_not_ported
             GameState.INCOMPLETE -> R.string.status_incomplete
             GameState.PORTING -> R.string.status_porting
+            GameState.UPDATE_NEEDED -> R.string.status_update_needed
         },
     )
 
+    private fun statusColor(state: GameState) = when (state) {
+        GameState.READY -> Palette.Ready
+        GameState.PORTING, GameState.UPDATE_NEEDED -> Palette.Warn
+        GameState.NOT_PORTED, GameState.INCOMPLETE -> Palette.Bad
+    }
+
     @Composable
-    private fun Hints(stateOf: (Game) -> GameState) {
+    private fun Hints(stateOf: (Game) -> GameState?) {
         val game = focusedGame
         val a = when {
             !cardFocused || game == null -> R.string.hint_select
-            stateOf(game) == GameState.READY -> R.string.home_hint_play
+            stateOf(game).let { it == null || it == GameState.READY } -> R.string.home_hint_play
+            stateOf(game) == GameState.UPDATE_NEEDED -> R.string.home_hint_update
             else -> R.string.home_hint_port
         }
+        // X is not here: its glyph is on the Settings button, top right.
         ButtonHints(
             listOfNotNull(
                 "A" to stringResource(a),
-                game?.let { "Y" to stringResource(R.string.home_hint_details) },
-                "X" to stringResource(R.string.home_hint_settings),
+                game?.let { "Y" to stringResource(R.string.home_hint_game_page) },
             ),
             Modifier.padding(start = 24.dp, bottom = 8.dp),
         )

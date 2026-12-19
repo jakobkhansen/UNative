@@ -78,6 +78,7 @@ object Palette {
     val Focus = Color.White
     val Ready = Color(0xFF7FC79A)
     val Warn = Color(0xFFE0B25C)
+    val Bad = Color(0xFFE0606A)
 }
 
 private val Colors = darkColorScheme(
@@ -326,19 +327,25 @@ fun ButtonHints(hints: List<Pair<String, String>>, modifier: Modifier = Modifier
     ) {
         for ((button, action) in hints) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(26.dp)
-                        .clip(CircleShape)
-                        .background(Palette.Text.copy(alpha = 0.9f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(button, color = Palette.Background, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                }
+                PadGlyph(button)
                 Spacer(Modifier.width(8.dp))
                 Text(action, style = MaterialTheme.typography.labelMedium, color = Palette.Text)
             }
         }
+    }
+}
+
+/** A gamepad button's letter in a circle, as the hints and the buttons they belong to show it. */
+@Composable
+fun PadGlyph(button: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .size(26.dp)
+            .clip(CircleShape)
+            .background(Palette.Text.copy(alpha = 0.9f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(button, color = Palette.Background, fontWeight = FontWeight.Bold, fontSize = 14.sp)
     }
 }
 
@@ -353,6 +360,6 @@ fun Pill(text: String, color: Color, modifier: Modifier = Modifier, height: Dp =
             .padding(horizontal = 12.dp, vertical = 3.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = MaterialTheme.typography.labelMedium, color = color)
+        Text(text, style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1, softWrap = false)
     }
 }

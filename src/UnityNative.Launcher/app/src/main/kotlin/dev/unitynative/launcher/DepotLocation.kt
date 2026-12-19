@@ -106,12 +106,12 @@ object DepotLocation {
      * work. An install that predates any of this has no pointer file, so the
      * list is exactly what it always was and nothing about it is rebuilt.
      */
-    fun candidates(context: Context): List<File> =
-        listOfNotNull(picked(context)) + appDirs(context)
+    fun candidates(context: Context, game: Game = Games.current): List<File> =
+        listOfNotNull(picked(context, game)) + appDirs(context, game)
 
     /** The app's own depot directory on each volume. Where a download goes. */
-    fun appDirs(context: Context): List<File> =
-        context.getExternalFilesDirs(null).filterNotNull().map { File(it, "games/${Games.current.id}/depot") }
+    fun appDirs(context: Context, game: Game = Games.current): List<File> =
+        context.getExternalFilesDirs(null).filterNotNull().map { File(it, "games/${game.id}/depot") }
 
     /**
      * The depot to use, or the primary app directory when there is none.
@@ -125,9 +125,9 @@ object DepotLocation {
      * working copy of the right platform's build elsewhere be found instead of
      * being shadowed by the wrong one that happens to be listed first.
      */
-    fun resolve(context: Context): File? =
-        candidates(context).firstOrNull { usable(it) }
-            ?: appDirs(context).firstOrNull()
+    fun resolve(context: Context, game: Game = Games.current): File? =
+        candidates(context, game).firstOrNull { usable(it, game) }
+            ?: appDirs(context, game).firstOrNull()
 
     /**
      * Where a Steam download is written. Always ours, never the user's.
@@ -146,9 +146,9 @@ object DepotLocation {
      * Not one that a download, a copy or an unpack into is still filling: each
      * has the game's data directory long before it has all of the game.
      */
-    fun usable(dir: File): Boolean =
+    fun usable(dir: File, game: Game = Games.current): Boolean =
         !DepotFetcher.isInterrupted(dir) && !DepotCopy.isUnfinished(dir) && !GogInstaller.isUnfinished(dir) &&
-            PlayerImage.depotData(dir) != null && PlayerImage.foreignBuild(dir) == null
+            PlayerImage.depotData(dir, game) != null && PlayerImage.foreignBuild(dir, game) == null
 
     /** Whether [dir] is in one of the app's own depot directories, and so already the app's. */
     fun isAppOwned(context: Context, dir: File): Boolean {
@@ -178,12 +178,12 @@ object DepotLocation {
 
     // ── the pointer ────────────────────────────────────────────────────────
 
-    private fun pointerFile(context: Context): File? =
-        Games.externalDir(context)?.let { File(it, POINTER) }
+    private fun pointerFile(context: Context, game: Game = Games.current): File? =
+        Games.externalDir(context, game)?.let { File(it, POINTER) }
 
     /** The folder the user picked, if they have picked one. */
-    fun picked(context: Context): File? {
-        val f = pointerFile(context)?.takeIf { it.isFile } ?: return null
+    fun picked(context: Context, game: Game = Games.current): File? {
+        val f = pointerFile(context, game)?.takeIf { it.isFile } ?: return null
         val path = runCatching { f.readText().trim() }.getOrNull().orEmpty()
         return path.takeIf { it.isNotEmpty() }?.let(::File)
     }
