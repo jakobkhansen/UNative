@@ -78,7 +78,7 @@ it builds the shell:
   exactly that (Silksong adds its fonts, tool colours and `DsWidgets.Label`).
 
 Silksong's `DualScreenV2` and `DsSilksong` are the worked example. See
-`docs/DUALSCREEN-V2.md` and `docs/DUALSCREEN-V3.md` for the design.
+`games/silksong/docs/DUALSCREEN-V2.md` and `games/silksong/docs/DUALSCREEN-V3.md` for the design.
 
 ## Entry points
 

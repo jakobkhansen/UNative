@@ -127,7 +127,7 @@ controller, only touch.
 ### Dividers
 
 The designer's dividers are in, replacing the plain white lines. The art is in
-`docs/dividers/` and embedded in `DsRuleArt` as base64, because the patches are compiled
+`core/art/dividers/` and embedded in `DsRuleArt` as base64, because the patches are compiled
 on the device from source and have no asset pipeline to read a file through; all three
 together are under two kilobytes.
 
@@ -264,7 +264,7 @@ Two consequences worth recording, because both were silent:
 ### Map zoom slider
 
 The map has a zoom slider down its right edge, as `v3-markers.webp` draws it. The art is
-ours — `docs/Slider.webp` is the track and `docs/Slider_Bar.webp` the thumb — and is
+ours — `Slider.webp` is the track and `Slider_Bar.webp` the thumb — and is
 embedded in `DsSliderArt` as base64 PNG, for the same reason the dividers are.
 
 - **Drag up to zoom in, down to zoom out.** A finger anywhere on the track takes hold of
@@ -285,7 +285,7 @@ can run it.
 
 ## Title card
 
-Outside a save the panel shows the port's own logo, `docs/Bottom_Screen_Logo.webp`, where it
+Outside a save the panel shows the port's own logo, `Bottom_Screen_Logo.webp`, where it
 used to show the game's title. It is embedded in `DsLogoArt` as base64 PNG like the rest of
 our art. Unlike the game's logo, it is not localised.
 

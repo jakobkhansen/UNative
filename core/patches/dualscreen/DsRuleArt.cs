@@ -1,7 +1,7 @@
 // DsRuleArt -- the dividers, as the designer drew them.
 //
 // These are OURS, not the game's: three small PNGs commissioned for this panel,
-// kept in docs/dividers/ and embedded here as base64 because the patches are
+// kept in core/art/dividers/ and embedded here as base64 because the patches are
 // compiled ON THE DEVICE from source and have no asset pipeline to read a file
 // through. All three together are under two kilobytes, which is cheaper than
 // any plumbing that would avoid inlining them.

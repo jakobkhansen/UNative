@@ -2,7 +2,7 @@
 //
 // No UI in here, so the tests can run it: DsMapScreen draws the art at the
 // rects this hands back, and the size constants are that art's own, from
-// docs/Slider.webp and docs/Slider_Bar.webp. The middle of the track is the
+// games/silksong/docs/Slider.webp and games/silksong/docs/Slider_Bar.webp. The middle of the track is the
 // framing the map opens at, as the design draws it, so each half is its own
 // logarithmic scale: down to the minimum zoom below the middle, up to the
 // maximum above it.

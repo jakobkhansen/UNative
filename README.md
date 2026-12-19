@@ -11,7 +11,7 @@ The rest of this README still describes the Silksong port it started from.
 Steam integration for game files and cloud saves, and the same for the GOG version.
 
 <p align="center">
-  <img src="docs/icon.png" alt="Silksong Android app icon" width="180" />
+  <img src="games/silksong/icon.png" alt="Silksong Android app icon" width="180" />
   <br />
   <em>Thanks to Kaz Kirigiri for artwork and design sketches!</em>
 </p>

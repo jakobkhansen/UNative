@@ -1,11 +1,11 @@
 // DsTrashArt — the bin in the marker strip.
 //
-// Ours, not the game's: it was drawn for this panel and lives in docs/, so it
+// Ours, not the game's: it was drawn for this panel and lives in games/silksong/docs/, so it
 // is embedded as base64 for the same reason the dividers are -- the patches are
 // compiled ON THE DEVICE from source and have no asset pipeline to read a file
 // through. See DsRuleArt, which does the same for the same reason.
 //
-// The source is docs/Trash.webp; this is that file as a PNG, because
+// The source is games/silksong/docs/Trash.webp; this is that file as a PNG, because
 // Texture2D.LoadImage reads PNG and JPG and nothing else.
 
 #if UNITY_ANDROID && !UNITY_EDITOR

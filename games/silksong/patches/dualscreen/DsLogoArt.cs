@@ -1,6 +1,6 @@
 // DsLogoArt — the title card's logo.
 //
-// Ours, not the game's: docs/Bottom_Screen_Logo.webp, embedded as PNG base64
+// Ours, not the game's: games/silksong/docs/Bottom_Screen_Logo.webp, embedded as PNG base64
 // for the same reason as DsTrashArt. The conversion whitens the fully
 // transparent pixels, which the WebP stores as black and bilinear filtering
 // would otherwise blend into a dark fringe.

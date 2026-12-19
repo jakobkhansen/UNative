@@ -693,7 +693,7 @@ than the tab the player lands on.)
 **Outside a save there are no tabs at all.** The shell hides the strip and the
 whole body and shows a title card instead. It first borrowed the game's own
 "Hollow Knight Silksong" logo from `UIManager.gameTitle`; it now shows the
-port's own, `docs/Bottom_Screen_Logo.webp` — see `DUALSCREEN-V3.md`.
+port's own, `Bottom_Screen_Logo.webp` — see `DUALSCREEN-V3.md`.
 
 This belongs to the shell rather than to each screen, because "no save is
 loaded" is a fact about the panel, not about the Journal; the alternative was

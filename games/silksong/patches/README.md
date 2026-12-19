@@ -48,7 +48,7 @@ core `dualscreen` module. What is here is Silksong's half:
 | `DsGameData`, `DsGameArt`, `DsProbe` | the one gate on reading game data, the game's own art, diagnostics |
 | `DsLogoArt`, `DsSliderArt`, `DsTrashArt` | art drawn for this panel |
 
-See `docs/DUALSCREEN-V2.md` and the first visual slice in `docs/DUALSCREEN-V3.md`.
+See `games/silksong/docs/DUALSCREEN-V2.md` and the first visual slice in `games/silksong/docs/DUALSCREEN-V3.md`.
 
 `tests/` holds the Silksong-only regressions (HUD routing and framing, the zoom
 slider, the cycle row); `tools/patches/test.ps1` runs them.

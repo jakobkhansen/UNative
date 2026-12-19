@@ -1,6 +1,6 @@
 // DsSliderArt — the map's zoom slider.
 //
-// Ours, not the game's: docs/Slider.webp is the track and docs/Slider_Bar.webp
+// Ours, not the game's: games/silksong/docs/Slider.webp is the track and games/silksong/docs/Slider_Bar.webp
 // the thumb, embedded as PNG base64 for the same reason as DsTrashArt. The
 // conversion whitens the fully transparent pixels, which the WebPs store as
 // black and bilinear filtering would otherwise blend into a dark fringe.
