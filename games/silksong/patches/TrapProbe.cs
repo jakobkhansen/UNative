@@ -36,7 +36,7 @@
 // It is OFF unless asked for, and the knob file is re-read every second, so
 // turning it on does not even need a restart:
 //
-//     F=/sdcard/Android/data/com.jakobkhansen.unitynative/files/trap_probe
+//     F=/sdcard/Android/data/com.jakobkhansen.unative/files/trap_probe
 //     adb shell "echo 'on=1' > $F"          # dump every 2s
 //     adb logcat -d | grep TrapProbe
 //

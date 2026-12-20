@@ -111,7 +111,7 @@ public sealed class DsHudView : MonoBehaviour, IDsHeaderView
         try
         {
             _showTop = DsConfig.Bool("hud_show_top",
-                UnityNative.Settings.GetBool("dualscreen_show_top_hud", false));
+                UNative.Settings.GetBool("dualscreen_show_top_hud", false));
             _zoom = DsConfig.Int("hud_zoom", 100) / 100f;
             if (_zoom < 0.5f || _zoom > 2f)
                 throw new ArgumentOutOfRangeException("hud_zoom", "Use a percentage from 50 to 200");

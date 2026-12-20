@@ -1,0 +1,97 @@
+package dev.unative.launcher
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** A game's Steam Cloud saves from Steam's own Auto-Cloud rules. */
+class SteamAutoCloudTest {
+
+    private fun rule(root: String, path: String, pattern: String = "*", vararg platforms: String) =
+        SteamAutoCloud.Rule(root, path, pattern, platforms.toList())
+
+    private fun hints(json: String) = SaveProfile.parse(org.json.JSONObject(json))
+
+    @Test
+    fun savesInPersistentDataPathItself() {
+        val p = SteamAutoCloud.profile(listOf(rule("WinAppDataLocalLow", "Some Company/Some Game", "*.save"))).getOrThrow()
+        assertEquals(".", p.dir)
+        assertEquals(listOf("*.save"), p.files)
+        assertEquals("%WinAppDataLocalLow%Some Company/Some Game/", p.steam!!.root)
+        assertEquals("", p.steam!!.folder)
+    }
+
+    @Test
+    fun aFolderBelowPersistentDataPathAndEveryPattern() {
+        val p = SteamAutoCloud.profile(
+            listOf(
+                rule("WinAppDataLocalLow", "Co/Game/saves", "*.json"),
+                rule("WinAppDataLocalLow", "Co/Game/saves", "*.mp"),
+                rule("WinAppDataLocalLow", "Co/Game/logs", "*.txt"),
+            ),
+        ).getOrThrow()
+        assertEquals("saves", p.dir)
+        assertEquals(listOf("*.json", "*.mp"), p.files)
+    }
+
+    @Test
+    fun linuxPersistentDataPathHasUnity3dInFront() {
+        val p = SteamAutoCloud.profile(listOf(rule("LinuxXdgDataHome", "unity3d/Co/Game/slots"))).getOrThrow()
+        assertEquals("slots", p.dir)
+    }
+
+    /** Saves under the install folder on Steam, mapped to persistentDataPath on Windows by an override. */
+    @Test
+    fun aWindowsRootOverrideMapsAnotherRootToPersistentDataPath() {
+        val rules = listOf(rule("GameInstall", "saves", "*.json"), rule("GameInstall", "saves", "*.mp"))
+        val overrides = listOf(
+            SteamAutoCloud.Override("GameInstall", "MacOS", "MacAppSupport", listOf("saves" to "Studio/Game/saves")),
+            SteamAutoCloud.Override("GameInstall", "Windows", "WinAppDataLocalLow", listOf("saves" to "Studio/Game/saves")),
+        )
+        val p = SteamAutoCloud.profile(rules, overrides, hints("""{"adopt": ["saves", "backup"]}""")).getOrThrow()
+        assertEquals("saves", p.dir)
+        assertEquals(listOf("*.json", "*.mp"), p.files)
+        assertEquals(listOf("saves", "backup"), p.adopt)
+        // The spelling is read off the cloud's files; the rule's own for a first upload.
+        assertNull(p.steam!!.root)
+        assertEquals("saves", p.steam!!.folder)
+        assertEquals("%GameInstall%", p.steam!!.fallbackRoot)
+    }
+
+    /** A folder named after the account on the desktop, and the folder the Android game falls back to. */
+    @Test
+    fun anAccountFolderNeedsTheGamesAndroidFolder() {
+        val rules = listOf(rule("WinAppDataLocalLow", "Studio/Game/{Steam3AccountID}", "*.dat"))
+        val missing = SteamAutoCloud.profile(rules)
+        assertTrue(missing.isFailure)
+        assertTrue(missing.exceptionOrNull()!!.message!!.contains("\"dir\""))
+
+        val p = SteamAutoCloud.profile(
+            rules,
+            hints = hints("""{"dir": "default", "prune": ["*.bak*"], "strandedTemps": ["*.dat.new"], "gog": {"location": "saves"}}"""),
+        ).getOrThrow()
+        assertEquals("default", p.dir)
+        assertEquals(listOf("*.dat"), p.files)
+        assertEquals("%WinAppDataLocalLow%Studio/Game/", p.steam!!.root)
+        assertEquals("{accountId}", p.steam!!.folder)
+        assertEquals(listOf("*.dat.new"), p.strandedTemps)
+        assertEquals("saves", p.gog!!.location)
+    }
+
+    @Test
+    fun theSixtyFourBitIdIsATokenToo() {
+        val p = SteamAutoCloud.profile(
+            listOf(rule("WinAppDataLocalLow", "Co/Game/{64BitSteamID}/slots")),
+            hints = hints("""{"dir": "slots"}"""),
+        ).getOrThrow()
+        assertEquals("{steamId64}/slots", p.steam!!.folder)
+        assertEquals("76561197960265729/slots/", SteamCloudLayout.prefix(emptyList(), p.steam!!, 1L).removePrefix(p.steam!!.root!!))
+    }
+
+    @Test
+    fun otherRootsAreNotAndroidsToGuess() {
+        assertTrue(SteamAutoCloud.profile(listOf(rule("WinMyDocuments", "My Games/Game"))).isFailure)
+        assertTrue(SteamAutoCloud.profile(emptyList()).isFailure)
+    }
+}

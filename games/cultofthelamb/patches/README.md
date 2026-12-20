@@ -12,7 +12,7 @@ pwsh tools/patches/test.ps1 -Game cultofthelamb
 ```
 
 The game is a Unity 2022.3 build, so both scripts compile against
-`%USERPROFILE%\.cache\unitynative\unity-player-2022.3.62f2` when it has been
+`%USERPROFILE%\.cache\unative\unity-player-2022.3.62f2` when it has been
 fetched.
 
 The assembly keeps the name `CotlAndroid.Runtime` and the `CotlAndroid`
@@ -38,7 +38,7 @@ those names. Renaming a type or method they call breaks the port.
 
 The performance overlay is core's `perf` module (`perf_overlay`,
 `perf_overlay_mode`, `perf_log`), and the settings are read through core's
-`UnityNative.Settings` from the launcher's `game-settings.txt`.
+`UNative.Settings` from the launcher's `game-settings.txt`.
 
 ## Settings
 

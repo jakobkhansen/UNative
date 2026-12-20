@@ -122,12 +122,12 @@ activity's process belongs to the first game it starts. `GameActivity` records
 `<pid> <game id>` in the app's `files/game-process.txt` and ends the process
 rather than start a second game in it; the launcher ends it before starting a
 different game. Before the engine loads, the game is exported to native code as
-`UNITYNATIVE_GAME`, `UNITYNATIVE_GAME_FILES` (its internal directory) and
-`UNITYNATIVE_GAME_EXTERNAL` (its external directory).
+`UNATIVE_GAME`, `UNATIVE_GAME_FILES` (its internal directory) and
+`UNATIVE_GAME_EXTERNAL` (its external directory).
 
 **Input diagnostics are opt-in per game.** An empty file named
 `input-diagnostics` in the game's external directory logs every key event the
-activity sees under the `UnityNativeInput` tag.
+activity sees under the `UNativeInput` tag.
 
 **`resources.arsc` must be stored uncompressed** for Android R and later.
 

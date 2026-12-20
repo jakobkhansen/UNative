@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# Unity Native — APK build environment, with no Unity in it.
+# UNative — APK build environment, with no Unity in it.
 #
 # The APK contains no game content and nothing Unity-made: it fetches Unity's
 # toolchain, downloads the user's own Steam depot and builds the game on the
@@ -124,9 +124,9 @@ ENV GRADLE_USER_HOME=/gradle
 # finds first once Unity's bundled one is not there.
 ENV JAVA_HOME=/opt/java/openjdk
 
-COPY apk-entrypoint.sh /usr/local/bin/unitynative-apk
-RUN chmod +x /usr/local/bin/unitynative-apk
+COPY apk-entrypoint.sh /usr/local/bin/unative-apk
+RUN chmod +x /usr/local/bin/unative-apk
 
 WORKDIR /workspace
-ENTRYPOINT ["/usr/local/bin/unitynative-apk"]
+ENTRYPOINT ["/usr/local/bin/unative-apk"]
 CMD ["apk"]

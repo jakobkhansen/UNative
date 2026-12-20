@@ -14,7 +14,7 @@ namespace CotlAndroid
         // leaves it off, which is the game as it ships.
         public static void AttachIfEnabled(GameObject host)
         {
-            if (UnityNative.Settings.GetBool("performance_mode", false))
+            if (UNative.Settings.GetBool("performance_mode", false))
                 host.AddComponent<PerformanceMode>();
         }
 

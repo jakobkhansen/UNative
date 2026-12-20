@@ -1,11 +1,11 @@
 ---
 name: port
-description: Port a new Unity PC game to Unity Native (this repo), or continue/debug a port. Covers surveying the game's Steam depot on the PC, writing games/<id>/, the recipe, IL/C# patches, native shims, the device build loop and how to debug. Use when asked to port, add or fix a game.
+description: Port a new Unity PC game to UNative (this repo), or continue/debug a port. Covers surveying the game's Steam depot on the PC, writing games/<id>/, the recipe, IL/C# patches, native shims, the device build loop and how to debug. Use when asked to port, add or fix a game.
 ---
 
-# Porting a game to Unity Native
+# Porting a game to UNative
 
-Unity Native ports Unity desktop games to Android **on the device**: the app
+UNative ports Unity desktop games to Android **on the device**: the app
 downloads the user's own copy of the game from Steam (or GOG), fetches the
 matching Unity Android player and IL2CPP from Unity, converts and compiles the
 game's managed code on the device, and runs the game's own data on Android.
@@ -68,7 +68,7 @@ Read, in this order, and keep them open:
 - The launcher code that runs a port: `Recipe.kt` (steps), `PortJob.kt`
   (the pipeline), `PlayerImage.kt`, `Il2cppConverter.kt`, `NativeBuild.kt`,
   `EngineProfile.kt`, `EnginePatches.kt`, `NativeLibraries.kt`, `SteamAutoCloud.kt`
-  (under `src/UnityNative.Launcher/app/src/main/kotlin/dev/unitynative/launcher/`),
+  (under `src/UNative.Launcher/app/src/main/kotlin/dev/unative/launcher/`),
   and the game shell in `tools/depot-to-apk/shell/`.
 - **Every existing `games/<id>/` folder.** They are worked examples of the
   same process: their `game.json`, `il-patches/`, `patches/`, `native/` and

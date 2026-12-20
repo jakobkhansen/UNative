@@ -18,7 +18,7 @@ nothing in a game that does not have what it fixes.
 | `argb32-textures` | Runtime `Texture2D`s made as ARGB32 are made as RGBA32 (an engine line whose Vulkan upload swaps ARGB32's channels). |
 | `incontrol-android` | InControl on Android: its platform string, the Xbox-style pads' Menu/View as Start/Back, and L2/R2 read as the buttons they arrive as. |
 | `screen-resolutions` | `Screen.resolutions` is empty on Android; reads get the screen's exact integer fractions and its own size instead. |
-| `streaming-assets` | `Application.streamingAssetsPath` reads go to `<data folder>/StreamingAssets` in the game's files (`UNITYNATIVE_GAME_DATA`), for games that read StreamingAssets with System.IO. |
+| `streaming-assets` | `Application.streamingAssetsPath` reads go to `<data folder>/StreamingAssets` in the game's files (`UNATIVE_GAME_DATA`), for games that read StreamingAssets with System.IO. |
 | `stringbuilder-length` | Obfuscator output that calls `String::get_Length` on a `StringBuilder`, which IL2CPP cannot compile. |
 | `windows-imports` | P/Invokes into Windows' UI libraries (user32, gdi32, shell32, ...) become no-ops. |
 

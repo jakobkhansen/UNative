@@ -42,8 +42,8 @@ make docker-down
 | Mount | Why |
 | --- | --- |
 | the checkout at `/workspace` | sources in, APK out |
-| `unitynative-unity-player` volume | the player module — container-owned, so the build never reads what the host happened to fetch |
-| `unitynative-gradle` volume | Gradle's caches, or every run re-resolves AGP and Kotlin |
+| `unative-unity-player` volume | the player module — container-owned, so the build never reads what the host happened to fetch |
+| `unative-gradle` volume | Gradle's caches, or every run re-resolves AGP and Kotlin |
 | the host's NuGet cache | `bundle-surgery` pins both its packages, so the restore needs no network |
 
 `local.properties` and `dev.env` describe the *host* — a Windows SDK path

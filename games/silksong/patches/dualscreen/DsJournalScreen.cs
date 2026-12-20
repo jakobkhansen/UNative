@@ -95,7 +95,7 @@ public class DsJournalScreen : IDsScreen
     /// eye reads the frame as being.
     ///
     ///     adb shell 'echo "journal_caret_reach=12 journal_caret_dx=-6" > \
-    ///         /sdcard/Android/data/com.jakobkhansen.unitynative/files/dualscreen_v2'
+    ///         /sdcard/Android/data/com.jakobkhansen.unative/files/dualscreen_v2'
     ///
     /// Negative x and y are left and up; the file is read once per launch.
     /// </summary>

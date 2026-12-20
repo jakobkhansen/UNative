@@ -102,7 +102,7 @@ public static class AspectGate
     {
         try
         {
-            if (!UnityNative.Settings.GetBool(SETTING, false))
+            if (!UNative.Settings.GetBool(SETTING, false))
             {
                 Debug.Log("[AspectGate] off; the game keeps its own 1.60 - 2.39 range");
                 return;

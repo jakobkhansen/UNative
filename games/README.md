@@ -1,6 +1,6 @@
 # Games
 
-Every game Unity Native can port is a folder here. The launcher's main screen
+Every game UNative can port is a folder here. The launcher's main screen
 lists them, and everything the build needs to know about a game comes from its
 folder. Nothing game-specific belongs in the launcher's Kotlin.
 
@@ -158,7 +158,7 @@ than by a depot: before every launch while signed in to Steam, the account's
 own current licences (not pending, expired, cancelled, refund-pending or
 family-borrowed) are matched against the app's PICS `listofdlc`, and the owned
 ids are written to `owned-dlc.txt` in the game's internal storage
-(`$UNITYNATIVE_GAME_FILES`), where the Steam stub reads them: `account=<name>`,
+(`$UNATIVE_GAME_FILES`), where the Steam stub reads them: `account=<name>`,
 then one app id per line. Offline, the last answer for that account stands. The
 file is deleted on signing out of Steam, and before a launch while signed out
 or signed in as another account. The log says how each check went, never what
@@ -210,7 +210,7 @@ games that use it and no other.
 | `graphicsApis` | Optional, default `[21]` (Vulkan). BuildSettings' graphics API list. |
 | `hdrMode` | Optional. The HDR buffer format the player is told to use (`2` = R11G11B10); without it the game's own stands. |
 | `shaders` | Optional. `"metal"` for a depot whose shaders are Metal only (a macOS build): every top-level serialized file is copied and its shaders recompiled to SPIR-V (`bundle-surgery vulkan-shaders`, with `libshadertool.so`), and the content is retargeted with `--convert-shaders`, reading the originals from `StreamingAssets/aa-metal`. Without it the depot must already carry Vulkan shaders, whose slice is extracted (Silksong's road). |
-| `bundles` | Optional. For a game whose content is a plain tree of AssetBundles it loads by path rather than Addressables: the folder, relative to the data directory (`"StreamingAssets/Assets"`). Every file in it is a bundle, extension or not; `content-retarget` retargets them in place (`retarget-tree --all-files`) and there is no catalog to repoint. The game itself has to be pointed at the depot, `<game external>/depot/<dataDir>`, by an IL patch of its own (the shell exports the game's external directory as `UNITYNATIVE_GAME_EXTERNAL`). |
+| `bundles` | Optional. For a game whose content is a plain tree of AssetBundles it loads by path rather than Addressables: the folder, relative to the data directory (`"StreamingAssets/Assets"`). Every file in it is a bundle, extension or not; `content-retarget` retargets them in place (`retarget-tree --all-files`) and there is no catalog to repoint. The game itself has to be pointed at the depot, `<game external>/depot/<dataDir>`, by an IL patch of its own (the shell exports the game's external directory as `UNATIVE_GAME_EXTERNAL`). |
 
 A game without `player` is built exactly as Silksong always has been. A JSON
 Addressables catalog (`catalog.json`, older Addressables) is repointed

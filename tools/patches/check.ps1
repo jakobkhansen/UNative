@@ -21,7 +21,7 @@
 #
 # The engine assemblies are those of the Unity version the depot was made with
 # (mapped through game.json's unity.engineForGame), from
-# %USERPROFILE%\.cache\unitynative\unity-player-<version> when that has been
+# %USERPROFILE%\.cache\unative\unity-player-<version> when that has been
 # fetched, else the default player module; see common.ps1.
 #
 # Run it BARE. Do not pipe its output -- not `| Select-Object -Last 5`, not
@@ -61,7 +61,7 @@ $modules = @($spec.patches.core | Where-Object { $_ })
 
 # The depot lives OUTSIDE the checkout -- it is gigabytes of somebody's game,
 # and nothing in the repo should imply it belongs here. -Depot or
-# UNITYNATIVE_DEPOT wins; otherwise a sibling of the repo named <game id>-install
+# UNATIVE_DEPOT wins; otherwise a sibling of the repo named <game id>-install
 # (or game.json's dev.depot) is the convention, which is where `make dev` and
 # DepotDownloader tend to leave it.
 $roots = if ($Depot) { @($Depot) } else { @(Get-DepotRoots $repo $spec) }
@@ -71,7 +71,7 @@ if (-not $data) {
 No depot found. Looked in:
 $($roots | ForEach-Object { "  $_" } | Out-String)
 Pass -Depot <path to the game's data or Managed directory>, or set
-UNITYNATIVE_DEPOT to the directory holding your depot.
+UNATIVE_DEPOT to the directory holding your depot.
 "@
 }
 $Depot = Join-Path $data 'Managed'
@@ -115,7 +115,7 @@ function Get-PatchSources([string]$dir) {
 $files = @($parts | ForEach-Object { Get-PatchSources $_ })
 $sources = $files | ForEach-Object { "    <Compile Include=`"$($_.FullName)`" />" }
 
-$work = Join-Path $env:TEMP ("unitynative-patch-check-$Game" + $(if ($CoreOnly) { '-core' } else { '' }))
+$work = Join-Path $env:TEMP ("unative-patch-check-$Game" + $(if ($CoreOnly) { '-core' } else { '' }))
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 
 # Engine assemblies from the Android player, game assemblies from the depot --

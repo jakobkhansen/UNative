@@ -32,7 +32,7 @@ ANDROID_SDK="${ANDROID_SDK:-$HOME/Android/Sdk}"
 # Outside the checkout: the staging tree carries game data lifted out of the
 # depot. dev.sh exports this, so the default here only matters when build.sh
 # is run on its own.
-BUILD_ROOT="${BUILD_ROOT:-${UNITYNATIVE_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/unitynative}/build}"
+BUILD_ROOT="${BUILD_ROOT:-${UNATIVE_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/unative}/build}"
 OUT="${OUT:-$BUILD_ROOT/depot-apk}"
 # Where the signed APK is dropped, as opposed to where it is assembled. The
 # working tree above holds the staging directory, which carries game data
@@ -42,8 +42,8 @@ OUT="${OUT:-$BUILD_ROOT/depot-apk}"
 APK_DIR="${APK_DIR:-$REPO_ROOT/build}"
 STEPS="${STEPS:-5,6}"
 
-PKG="${PKG:-com.jakobkhansen.unitynative}"
-APP_LABEL="${APP_LABEL:-Unity Native}"
+PKG="${PKG:-com.jakobkhansen.unative}"
+APP_LABEL="${APP_LABEL:-UNative}"
 # The version the engine reports, which every serialized file is normalised to:
 # the game's files may carry another (the game before its 6000.0.61f1 update
 # was stamped with an internal 6000.0.50f1 branch, and is built with
@@ -91,7 +91,7 @@ fail() { printf '\033[31m[forge] FAIL:\033[0m %s\n' "$*" >&2; exit 1; }
 # Where the launcher's build output lands. Both the shell step and the
 # packaging step need it -- one for the classes, the other for the native
 # libraries that come with them -- so it is resolved once, here.
-LAUNCHER_OUT="$REPO_ROOT/src/UnityNative.Launcher/app/build/outputs"
+LAUNCHER_OUT="$REPO_ROOT/src/UNative.Launcher/app/build/outputs"
 LAUNCHER_AAR="${LAUNCHER_AAR:-$LAUNCHER_OUT/aar/app-release.aar}"
 LAUNCHER_DEPS="${LAUNCHER_DEPS:-$LAUNCHER_OUT/runtime-deps}"
 
@@ -119,11 +119,11 @@ fi
 # The APK's filename, which is what a person downloading it sees.
 #
 # Named after the project and its version rather than the application id: a
-# file called com.jakobkhansen.unitynative.apk says nothing useful in a downloads
+# file called com.jakobkhansen.unative.apk says nothing useful in a downloads
 # folder, and says nothing at all about which build it is. VERSION at the repo
 # root is the single source of truth, and dev.sh and the Makefile derive the
 # same name from the same file.
-APK_NAME="${APK_NAME:-UnityNative-$VERSION_NAME.apk}"
+APK_NAME="${APK_NAME:-UNative-$VERSION_NAME.apk}"
 
 if [[ -z "${VERSION_CODE:-}" ]]; then
     _core="${VERSION_NAME%%-*}"
@@ -192,7 +192,7 @@ VARIATION="$AP/Variations/il2cpp/Release"
 # --extra-packages), and dex its classes together with the runtime JARs its
 # dependencies need. Build it with:
 #
-#   cd src/UnityNative.Launcher && gradle :app:assembleRelease :app:collectRuntimeDeps
+#   cd src/UNative.Launcher && gradle :app:assembleRelease :app:collectRuntimeDeps
 #
 # Without it the APK still builds and boots straight into the game, which is
 # what the on-device pipeline wants -- it has no Kotlin toolchain.
@@ -231,7 +231,7 @@ step_5_apk_shell() {
         app_attrs='android:debuggable="true"'
     fi
     if (( have_launcher )); then
-        app_attrs="$app_attrs"' android:name="dev.unitynative.launcher.UnityNativeApp" android:appCategory="game"'
+        app_attrs="$app_attrs"' android:name="dev.unative.launcher.UNativeApp" android:appCategory="game"'
         # The launcher screens sit in their own process so that the game
         # calling System.exit on quit does not take them with it.
         launcher_block=$(cat <<'XML'
@@ -242,51 +242,51 @@ step_5_apk_shell() {
           Compose screens; they take the launcher's dark theme so that no
           white window flashes up before the first frame.
         -->
-        <activity android:name="dev.unitynative.launcher.HomeActivity"
+        <activity android:name="dev.unative.launcher.HomeActivity"
             android:exported="true" android:process=":launcher"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation"
             android:windowSoftInputMode="adjustNothing"
-            android:theme="@style/Theme.UnityNative">
+            android:theme="@style/Theme.UNative">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name="dev.unitynative.launcher.GamePageActivity"
+        <activity android:name="dev.unative.launcher.GamePageActivity"
             android:exported="false" android:process=":launcher"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation"
-            android:theme="@style/Theme.UnityNative" />
+            android:theme="@style/Theme.UNative" />
         <!--
           The home-screen shortcut's target: exported, because a launcher
           starts it. It plays the game named in its intent, or opens that
           game's page when there is nothing to play yet.
         -->
-        <activity android:name="dev.unitynative.launcher.PlayShortcutActivity"
+        <activity android:name="dev.unative.launcher.PlayShortcutActivity"
             android:exported="true" android:process=":launcher"
             android:excludeFromRecents="true"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation"
-            android:theme="@style/Theme.UnityNative" />
-        <activity android:name="dev.unitynative.launcher.SettingsActivity"
+            android:theme="@style/Theme.UNative" />
+        <activity android:name="dev.unative.launcher.SettingsActivity"
             android:exported="false" android:process=":launcher"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation"
-            android:theme="@style/Theme.UnityNative" />
-        <activity android:name="dev.unitynative.launcher.SetupActivity"
+            android:theme="@style/Theme.UNative" />
+        <activity android:name="dev.unative.launcher.SetupActivity"
             android:exported="false" android:process=":launcher"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
-        <activity android:name="dev.unitynative.launcher.LoginActivity"
+        <activity android:name="dev.unative.launcher.LoginActivity"
             android:exported="false" android:process=":launcher"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
-        <activity android:name="dev.unitynative.launcher.GogLoginActivity"
+        <activity android:name="dev.unative.launcher.GogLoginActivity"
             android:exported="false" android:process=":launcher"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
-        <activity android:name="dev.unitynative.launcher.LogActivity"
+        <activity android:name="dev.unative.launcher.LogActivity"
             android:exported="false" android:process=":launcher"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
-        <activity android:name="dev.unitynative.launcher.ModsActivity"
+        <activity android:name="dev.unative.launcher.ModsActivity"
             android:exported="false" android:process=":launcher"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
@@ -297,9 +297,9 @@ step_5_apk_shell() {
           that the next run never asks for a process whose predecessor is
           still being reaped.
         -->
-        <service android:name="dev.unitynative.launcher.MonoService"
+        <service android:name="dev.unative.launcher.MonoService"
             android:exported="false" android:process=":builder" />
-        <service android:name="dev.unitynative.launcher.MonoServiceAlt"
+        <service android:name="dev.unative.launcher.MonoServiceAlt"
             android:exported="false" android:process=":builder2" />
         <!--
           Where a port runs: a foreground service, so that it outlives the
@@ -308,7 +308,7 @@ step_5_apk_shell() {
           select others. See BuildService. Its name is BuildStatus.PROCESS_SUFFIX,
           which is how the screens tell a running build from a dead one.
         -->
-        <service android:name="dev.unitynative.launcher.BuildService"
+        <service android:name="dev.unative.launcher.BuildService"
             android:exported="false" android:process=":porter" />
 XML
 )
@@ -431,7 +431,7 @@ $launcher_block
           both: the game is landscape, and a window the user has shaped by
           hand is the user's business.
         -->
-        <activity android:name="dev.unitynative.shell.GameActivity"
+        <activity android:name="dev.unative.shell.GameActivity"
             android:exported="true" android:launchMode="singleTask"
             android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|layoutDirection|density"
             android:screenOrientation="sensorLandscape"
@@ -500,13 +500,13 @@ EOF
             log "  dependency resources: $(ls "$res_cache"/*.zip 2>/dev/null | wc -l) AAR(s), $(( ${#extra_pkg[@]} / 2 )) R package(s)"
         fi
         # The launcher's own layouts and strings. Its compiled code refers to
-        # them through dev.unitynative.launcher.R, which AGP would normally
+        # them through dev.unative.launcher.R, which AGP would normally
         # regenerate at app-build time with the final IDs; --extra-packages is
         # the same thing, emitting a second R.java for that package. Linked
         # after the dependencies', so the launcher's win any clash.
         "$(bt_tool "$bt" aapt2)" compile -o "$sh/res-launcher.zip" --dir "$sh/aar/res"
         link_res+=(-R "$sh/res-launcher.zip")
-        extra_pkg+=(--extra-packages dev.unitynative.launcher)
+        extra_pkg+=(--extra-packages dev.unative.launcher)
     fi
     "$(bt_tool "$bt" aapt2)" link -o "$sh/base.apk" -I "$android_jar" \
         --manifest "$sh/AndroidManifest.xml" "${link_res[@]}" --auto-add-overlay \
@@ -552,7 +552,7 @@ EOF
     # sources (the shell's and the generated R classes) and every jar on the
     # classpath, by content. A rebuild for anything else -- bundle-surgery,
     # a game's patches -- then reuses the jar.
-    local check_jars="${CHECK_PLAYER_JARS-${XDG_CACHE_HOME:-$HOME/.cache}/unitynative/unity-player-2022.3.62f2/android/Variations/il2cpp/Release/Classes/classes.jar}"
+    local check_jars="${CHECK_PLAYER_JARS-${XDG_CACHE_HOME:-$HOME/.cache}/unative/unity-player-2022.3.62f2/android/Variations/il2cpp/Release/Classes/classes.jar}"
     local shell_key shell_cache
     shell_key=$( { printf '%s\n' "${srcs[@]}" | sort | xargs sha256sum | awk '{ print $1 }'
                    tr ':' '\n' <<< "$cp:$check_jars" | sort -u | while IFS= read -r j; do [[ -f "$j" ]] && echo "$j"; done \
@@ -768,7 +768,7 @@ step_6_package() {
     if [[ -f "$sh/d8.zip" ]]; then cp -f "$sh/D8-LICENSE" "$stage/assets/notices/"; fi
     if [[ -f "$stage/lib/arm64-v8a/libshadertool.so" ]]; then
         local cross_license
-        cross_license=$(find "$REPO_ROOT/src/UnityNative.Launcher/app/.cxx" "$REPO_ROOT/src/UnityNative.Launcher/app/build" \
+        cross_license=$(find "$REPO_ROOT/src/UNative.Launcher/app/.cxx" "$REPO_ROOT/src/UNative.Launcher/app/build" \
             -name SPIRV-Cross-LICENSE -type f -print -quit 2>/dev/null || true)
         [[ -n "$cross_license" ]] || fail "libshadertool.so ships but its SPIRV-Cross licence is missing; rebuild the launcher"
         cp -f "$cross_license" "$stage/assets/notices/"

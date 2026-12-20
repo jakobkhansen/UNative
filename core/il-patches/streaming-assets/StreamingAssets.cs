@@ -15,13 +15,13 @@ namespace BundleSurgery.IlPatches;
 // and reads them with System.IO (asset bundles, version files, middleware
 // such as an audio engine's banks) therefore finds nothing. Every read in
 // the game's assemblies is pointed at <data folder>/StreamingAssets instead,
-// which the shell exports as UNITYNATIVE_GAME_DATA (GameActivity, from the
+// which the shell exports as UNATIVE_GAME_DATA (GameActivity, from the
 // launcher's data-path.txt), falling back to Unity's answer when it has not.
 // A game that loads StreamingAssets only through Unity's own APIs
 // (Addressables, UnityWebRequest on the jar URL) does not need this.
 internal sealed class StreamingAssetsModule : IIlPatchModule
 {
-    const string DataVariable = "UNITYNATIVE_GAME_DATA";
+    const string DataVariable = "UNATIVE_GAME_DATA";
     const string StreamingAssetsFolder = "/StreamingAssets";
 
     public string Name => "streaming-assets";
@@ -52,7 +52,7 @@ internal sealed class StreamingAssetsModule : IIlPatchModule
         return reads.Count;
     }
 
-    // static class UnityNative.IlPatches.Paths
+    // static class UNative.IlPatches.Paths
     // {
     //     static string streamingAssets;
     //     public static string StreamingAssets()
@@ -70,11 +70,11 @@ internal sealed class StreamingAssetsModule : IIlPatchModule
     // }
     static MethodDefinition PathsHelper(ModuleDefinition module, MethodReference unityPath)
     {
-        var existing = module.GetType("UnityNative.IlPatches", "Paths");
+        var existing = module.GetType("UNative.IlPatches", "Paths");
         if (existing != null) return existing.Methods.First(m => m.Name == "StreamingAssets");
 
         var ts = module.TypeSystem;
-        var type = new TypeDefinition("UnityNative.IlPatches", "Paths",
+        var type = new TypeDefinition("UNative.IlPatches", "Paths",
             TypeAttributes.Public | TypeAttributes.Abstract | TypeAttributes.Sealed | TypeAttributes.BeforeFieldInit, ts.Object);
         module.Types.Add(type);
         var field = new FieldDefinition("streamingAssets", FieldAttributes.Private | FieldAttributes.Static, ts.String);

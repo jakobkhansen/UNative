@@ -47,7 +47,7 @@ internal sealed class ScreenResolutionsModule : IIlPatchModule
         return reads.Count;
     }
 
-    // static class UnityNative.IlPatches.Screens
+    // static class UNative.IlPatches.Screens
     // {
     //     static Resolution[] android;
     //     public static Resolution[] Resolutions()
@@ -73,11 +73,11 @@ internal sealed class ScreenResolutionsModule : IIlPatchModule
     // }
     static MethodDefinition ResolutionsHelper(ModuleDefinition module, MethodReference unityResolutions)
     {
-        var existing = module.GetType("UnityNative.IlPatches", "Screens");
+        var existing = module.GetType("UNative.IlPatches", "Screens");
         if (existing != null) return existing.Methods.First(m => m.Name == "Resolutions");
 
         var ts = module.TypeSystem;
-        var type = new TypeDefinition("UnityNative.IlPatches", "Screens",
+        var type = new TypeDefinition("UNative.IlPatches", "Screens",
             TypeAttributes.Public | TypeAttributes.Abstract | TypeAttributes.Sealed | TypeAttributes.BeforeFieldInit, ts.Object);
         module.Types.Add(type);
 

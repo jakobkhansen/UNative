@@ -46,7 +46,7 @@ dotnet tools/bundle-surgery/bin/Release/net8.0/BundleSurgery.dll   # usage
 | `shader-report <file> [--programs]`, `sampler-probe <file>`, `metal-probe <in> <out-dir>` | Diagnostics |
 
 Shader recompilation loads libshadertool from `$SHADERTOOL` (on the device
-`<nativeLibraryDir>/libshadertool.so`). `UNITYNATIVE_SHADER_DUMP=<dir>` keeps
+`<nativeLibraryDir>/libshadertool.so`). `UNATIVE_SHADER_DUMP=<dir>` keeps
 every converted variant's SMOL-V (and, for Metal input, the generated HLSL);
 `SHADERTOOL_DUMP=<dir>` makes libshadertool write the GLSL of every program
 that fails. Never commit either output.
@@ -74,7 +74,7 @@ Studio developer environment matching dotnet's architecture, which yields
 `shadertool.dll`), then:
 
 ```sh
-SHADERTOOL=$HOME/.cache/unitynative/build/shadertool-host/libshadertool.so \
+SHADERTOOL=$HOME/.cache/unative/build/shadertool-host/libshadertool.so \
   dotnet tools/bundle-surgery/bin/Release/net8.0/BundleSurgery.dll \
   vulkan-shaders "<depot>/<Game>.app/Contents/Resources/Data/sharedassets0.assets" /tmp/out.assets
 python -m unittest discover -s tools/bundle-surgery/tests

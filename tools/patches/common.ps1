@@ -6,10 +6,10 @@
 # player the device builds the game with. The depot says which Unity made it
 # (globalgamemanagers' header); game.json's unity.engineForGame can map that
 # to the engine actually used. A player module fetched for that version lives
-# at %USERPROFILE%\.cache\unitynative\unity-player-<version>\android; the one
+# at %USERPROFILE%\.cache\unative\unity-player-<version>\android; the one
 # `make player` fetches, at unity-player\android, is the fallback.
 
-$script:UnityNativeCache = Join-Path $env:USERPROFILE '.cache\unitynative'
+$script:UNativeCache = Join-Path $env:USERPROFILE '.cache\unative'
 
 function Get-GameSpec([string]$repo, [string]$game) {
     $gameJson = Join-Path $repo "games\$game\game.json"
@@ -17,12 +17,12 @@ function Get-GameSpec([string]$repo, [string]$game) {
     Get-Content $gameJson -Raw | ConvertFrom-Json
 }
 
-# The depot roots to look in, best first: -Depot / UNITYNATIVE_DEPOT, then a
+# The depot roots to look in, best first: -Depot / UNATIVE_DEPOT, then a
 # sibling of the repo. The sibling is <id>-install by convention, or what
 # game.json's dev.depot names (read only by these scripts).
 function Get-DepotRoots([string]$repo, $spec) {
     $roots = @()
-    if ($env:UNITYNATIVE_DEPOT) { $roots += $env:UNITYNATIVE_DEPOT }
+    if ($env:UNATIVE_DEPOT) { $roots += $env:UNATIVE_DEPOT }
     $parent = Split-Path -Parent $repo
     if ($spec.dev -and $spec.dev.depot) { $roots += (Join-Path $parent $spec.dev.depot) }
     $roots += (Join-Path $parent "$($spec.id)-install")
@@ -86,8 +86,8 @@ function Get-EngineVersion($spec, [string]$depotVersion) {
 function Resolve-PlayerManaged([string]$engineVersion) {
     $suffix = 'android\Variations\il2cpp\Managed'
     if ($engineVersion) {
-        $specific = Join-Path $script:UnityNativeCache "unity-player-$engineVersion\$suffix"
+        $specific = Join-Path $script:UNativeCache "unity-player-$engineVersion\$suffix"
         if (Test-Path (Join-Path $specific 'UnityEngine.CoreModule.dll')) { return $specific }
     }
-    Join-Path $script:UnityNativeCache "unity-player\$suffix"
+    Join-Path $script:UNativeCache "unity-player\$suffix"
 }

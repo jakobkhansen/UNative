@@ -23,10 +23,10 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 # module is Unity's redistributable -- neither is ours to vendor, and the repo
 # should stay copyable and publishable without either. Both default under one
 # cache root outside the tree; override either to move it.
-UNITYNATIVE_CACHE="${UNITYNATIVE_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/unitynative}"
-BUILD_ROOT="${BUILD_ROOT:-$UNITYNATIVE_CACHE/build}"
-PLAYER_ROOT="${PLAYER_ROOT:-$UNITYNATIVE_CACHE/unity-player}"
-export UNITYNATIVE_CACHE BUILD_ROOT PLAYER_ROOT
+UNATIVE_CACHE="${UNATIVE_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/unative}"
+BUILD_ROOT="${BUILD_ROOT:-$UNATIVE_CACHE/build}"
+PLAYER_ROOT="${PLAYER_ROOT:-$UNATIVE_CACHE/unity-player}"
+export UNATIVE_CACHE BUILD_ROOT PLAYER_ROOT
 
 # The Android SDK: build-tools for d8/aapt2/zipalign/apksigner, and a platform
 # android.jar to compile the shell against.
@@ -97,7 +97,7 @@ export ANDROID_SDK AP JDK
 export ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK}"
 
 export STEPS="${STEPS:-5,6}"
-PKG="${PKG:-com.jakobkhansen.unitynative}"
+PKG="${PKG:-com.jakobkhansen.unative}"
 # The Makefile exports this, but the script has to stand on its own: under
 # `set -u` an unset APK_DIR aborts AFTER the APK is built, throwing away a
 # two-minute build over a variable. Same default as the Makefile.
@@ -107,7 +107,7 @@ APK_DIR="${APK_DIR:-$REPO_ROOT/build}"
 # two cannot disagree about what the build just produced. Exported for the same
 # reason: build.sh takes the override if one is set here.
 VERSION_NAME="${VERSION_NAME:-$(tr -d ' \t\r\n' < "$REPO_ROOT/VERSION" 2>/dev/null || echo 0.0.0)}"
-APK_NAME="${APK_NAME:-UnityNative-$VERSION_NAME.apk}"
+APK_NAME="${APK_NAME:-UNative-$VERSION_NAME.apk}"
 
 OUT="${OUT:-$BUILD_ROOT/mk/apk2}"
 export PKG OUT VERSION_NAME APK_NAME
@@ -137,7 +137,7 @@ adb start-server </dev/null >/dev/null 2>&1 || true
 # the locks it held in GRADLE_USER_HOME are left behind for the next run to
 # time out on. There is no warm rebuild to protect, so there is nothing to pay.
 if [[ "${LAUNCHER:-1}" == 1 ]]; then
-    launcher_dir="$REPO_ROOT/src/UnityNative.Launcher"
+    launcher_dir="$REPO_ROOT/src/UNative.Launcher"
     if [[ -f "$launcher_dir/settings.gradle.kts" ]]; then
         gradle_jar=$(ls "$AP/Tools/gradle/lib/gradle-launcher-"*.jar 2>/dev/null | head -1)
         [[ -n "$gradle_jar" ]] || { echo "[dev] no gradle under $AP/Tools" >&2; exit 1; }

@@ -22,11 +22,11 @@
 
 using UnityEngine;
 
-namespace UnityNative
+namespace UNative
 {
     public static class InjectionProbe
     {
-        const string Tag = "[UnityNative] probe: ";
+        const string Tag = "[UNative] probe: ";
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void SubsystemRegistration()

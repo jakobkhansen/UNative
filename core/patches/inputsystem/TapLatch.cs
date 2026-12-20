@@ -48,8 +48,8 @@
 //
 // Off switch, read once per launch, for A/B testing without a rebuild:
 //
-//     adb shell touch /sdcard/Android/data/com.jakobkhansen.unitynative/files/tap_latch_off
-//     adb shell rm    /sdcard/Android/data/com.jakobkhansen.unitynative/files/tap_latch_off
+//     adb shell touch /sdcard/Android/data/com.jakobkhansen.unative/files/tap_latch_off
+//     adb shell rm    /sdcard/Android/data/com.jakobkhansen.unative/files/tap_latch_off
 //
 // Each rescued tap is logged as "[TapLatch] ...".
 

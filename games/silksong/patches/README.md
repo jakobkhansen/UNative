@@ -7,7 +7,7 @@ the core modules `game.json` names (`base`, `perf`, `inputsystem`,
 how, for the entry-point rules, and for `check.ps1` and `test.ps1`.
 
 ```sh
-pwsh tools/patches/check.ps1 -Game silksong   # needs ../silksong-install, or UNITYNATIVE_DEPOT / -Depot
+pwsh tools/patches/check.ps1 -Game silksong   # needs ../silksong-install, or UNATIVE_DEPOT / -Depot
 pwsh tools/patches/test.ps1 -Game silksong
 ```
 

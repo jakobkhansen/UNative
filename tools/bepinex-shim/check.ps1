@@ -33,7 +33,7 @@ param(
     # Where the game's own assemblies live. Any depot copy will do.
     [string]$Depot,
     # Unity's Android player assemblies, as fetched by `make player`.
-    [string]$Player = "$env:USERPROFILE\.cache\unitynative\unity-player\android\Variations\il2cpp\Managed",
+    [string]$Player = "$env:USERPROFILE\.cache\unative\unity-player\android\Variations\il2cpp\Managed",
     # Re-copy the staged assembly set even if one is already cached.
     [switch]$Fresh
 )
@@ -75,7 +75,7 @@ if (-not $Depot) {
         Write-Error @"
 No depot found. Looked in:
 $($roots | ForEach-Object { "  $_" } | Out-String)
-Pass -Depot <path to ..._Data\Managed>, or set UNITYNATIVE_DEPOT.
+Pass -Depot <path to ..._Data\Managed>, or set UNATIVE_DEPOT.
 "@
     }
     $Depot = Join-Path $data 'Managed'
@@ -88,7 +88,7 @@ Write-Host "[shim] game:   $Game"
 Write-Host "[shim] depot:  $Depot"
 Write-Host "[shim] player: $Player"
 
-$work = Join-Path $env:TEMP "unitynative-shim-check-$Game"
+$work = Join-Path $env:TEMP "unative-shim-check-$Game"
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 
 function Invoke-Dotnet {

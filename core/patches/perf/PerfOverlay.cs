@@ -75,9 +75,9 @@ public class PerfOverlay : MonoBehaviour
     {
         // See Settings.cs: exported to a file by the launcher rather than
         // read across processes from its SharedPreferences.
-        bool draw = UnityNative.Settings.GetBool(KEY_PERF_OVERLAY, false);
-        bool log = UnityNative.Settings.GetBool(KEY_PERF_LOG, false);
-        bool minimal = UnityNative.Settings.GetString(KEY_PERF_OVERLAY_MODE, "detailed") == "minimal";
+        bool draw = UNative.Settings.GetBool(KEY_PERF_OVERLAY, false);
+        bool log = UNative.Settings.GetBool(KEY_PERF_LOG, false);
+        bool minimal = UNative.Settings.GetString(KEY_PERF_OVERLAY_MODE, "detailed") == "minimal";
         // Instantiate if EITHER drawing or logging is requested.
         if (!draw && !log) return;
 
@@ -976,7 +976,7 @@ public class PerfOverlay : MonoBehaviour
     static string ReadPref(string key)
     {
         // See Settings.cs.
-        return UnityNative.Settings.GetString(key, null);
+        return UNative.Settings.GetString(key, null);
     }
 
     // Reads an integer from a sysfs file (Hz for the GPU clock nodes).

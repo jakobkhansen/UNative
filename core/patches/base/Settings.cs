@@ -14,7 +14,7 @@
 //
 // The path is Application.persistentDataPath, which on this platform is the
 // app's external files directory -- confirmed on device, where a patch logged
-// "/storage/emulated/0/Android/data/com.jakobkhansen.unitynative/files". The launcher's
+// "/storage/emulated/0/Android/data/com.jakobkhansen.unative/files". The launcher's
 // getExternalFilesDir(null) is the same directory, so neither side has to know
 // the package name or guess at a layout.
 //
@@ -26,7 +26,7 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
-namespace UnityNative
+namespace UNative
 {
     public static class Settings
     {
@@ -50,12 +50,12 @@ namespace UnityNative
                     }
                     else
                     {
-                        Debug.Log("[UnityNative] no settings at " + path + "; using defaults");
+                        Debug.Log("[UNative] no settings at " + path + "; using defaults");
                     }
                 }
                 catch (Exception e)
                 {
-                    Debug.LogError("[UnityNative] could not read settings: " + e);
+                    Debug.LogError("[UNative] could not read settings: " + e);
                 }
                 return _values;
             }

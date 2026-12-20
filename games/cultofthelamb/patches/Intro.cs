@@ -6,7 +6,7 @@ namespace CotlAndroid
     {
         public static bool Skip()
         {
-            bool skip = UnityNative.Settings.GetBool("skip_intro", false);
+            bool skip = UNative.Settings.GetBool("skip_intro", false);
             if (skip) Debug.Log("CotlAndroid: skipping the intro");
             return skip;
         }

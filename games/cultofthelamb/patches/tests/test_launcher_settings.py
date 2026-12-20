@@ -16,10 +16,10 @@ REPO = Path(__file__).resolve().parents[4]
 
 def player_managed():
     """Unity's Android player assemblies; only compiled against, never run."""
-    wanted = os.environ.get("UNITYNATIVE_PLAYER")
+    wanted = os.environ.get("UNATIVE_PLAYER")
     if wanted:
         return Path(wanted)
-    cache = Path.home() / ".cache" / "unitynative"
+    cache = Path.home() / ".cache" / "unative"
     for name in ["unity-player-2022.3.62f2", "unity-player"] + sorted(
             Path(p).name for p in glob.glob(str(cache / "unity-player-*"))):
         managed = cache / name / "android" / "Variations" / "il2cpp" / "Managed"
@@ -43,7 +43,7 @@ class LauncherSettingsTests(unittest.TestCase):
                 '</ItemGroup></Project>'
             )
             (root / "Program.cs").write_text("""
-using UnityNative;
+using UNative;
 static void Check(bool value, string message) {
     if (!value) throw new Exception(message);
 }

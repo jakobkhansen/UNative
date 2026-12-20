@@ -8,7 +8,7 @@ static class Program
 
     static void Main()
     {
-        string root = Path.Combine(Path.GetTempPath(), "unitynative-config-tests-" + Guid.NewGuid().ToString("N"));
+        string root = Path.Combine(Path.GetTempPath(), "unative-config-tests-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         try
         {

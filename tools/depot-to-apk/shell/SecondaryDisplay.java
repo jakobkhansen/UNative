@@ -1,4 +1,4 @@
-package dev.unitynative.shell;
+package dev.unative.shell;
 
 import android.app.Activity;
 import android.app.Dialog;
@@ -29,7 +29,7 @@ import java.util.List;
 // window, and filtering uGUI cannot filter Input.anyKeyDown in a cutscene.
 final class SecondaryDisplay implements SurfaceHolder.Callback
 {
-    private static final String TAG = "UnityNativeDualScreen";
+    private static final String TAG = "UNativeDualScreen";
     private final Activity activity;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final TouchBuffer touches = new TouchBuffer();

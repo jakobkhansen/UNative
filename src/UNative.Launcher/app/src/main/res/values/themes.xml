@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The window theme of the Compose screens (Home, the game page, Settings, the
+  shortcut trampoline). Compose draws everything itself; this only decides what
+  shows before its first frame and behind the system bars, which must be the
+  page's near-black rather than a white flash.
+-->
+<resources>
+    <style name="Theme.UNative" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/surface</item>
+        <item name="android:colorBackground">@color/surface</item>
+        <item name="android:statusBarColor">@color/surface</item>
+        <item name="android:navigationBarColor">@color/surface</item>
+        <item name="android:colorAccent">@color/accent</item>
+    </style>
+</resources>

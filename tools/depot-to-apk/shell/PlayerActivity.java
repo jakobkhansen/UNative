@@ -1,4 +1,4 @@
-package dev.unitynative.shell;
+package dev.unative.shell;
 
 import android.app.Activity;
 import android.content.Context;
@@ -67,13 +67,13 @@ import com.unity3d.player.UnityPlayer;
 //
 //   - com.unity3d.player.* is not in this APK. These types resolve at runtime
 //     from the dex the app builds on the device out of the player module it
-//     downloads (see UnityNativeApp and UnityDex). They are on the compile
+//     downloads (see UNativeApp and UnityDex). They are on the compile
 //     classpath here and nowhere in the shipped dex, which is exactly the
 //     distinction that matters.
 public class PlayerActivity extends Activity
 {
-    private static final String TAG = "UnityNativePlayer";
-    private static final String INPUT_TAG = "UnityNativeInput";
+    private static final String TAG = "UNativePlayer";
+    private static final String INPUT_TAG = "UNativeInput";
 
     // Name fixed by the engine's native code. Do not rename.
     protected UnityPlayer mUnityPlayer;
@@ -83,7 +83,7 @@ public class PlayerActivity extends Activity
 
     // Opt-in, per game: an empty file named input-diagnostics in the game's
     // external directory logs every key event the activity sees under
-    // UnityNativeInput, which is how a "button X does nothing" report on
+    // UNativeInput, which is how a "button X does nothing" report on
     // hardware nobody here owns gets an answer. Off, it costs one boolean test.
     private static final String INPUT_DIAGNOSTICS = "input-diagnostics";
     private boolean inputDiagnostics;

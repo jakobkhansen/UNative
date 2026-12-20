@@ -12,16 +12,16 @@
 # A game's tests are built against the player module for its Unity version
 # when its depot is beside the repo and that module has been fetched (see
 # common.ps1), else against -Player; the python tests get that directory as
-# UNITYNATIVE_PLAYER. Passing -Player uses it for every game.
+# UNATIVE_PLAYER. Passing -Player uses it for every game.
 #
 # Usage:  pwsh tools/patches/test.ps1 [-Game <id>]      (e.g. -Game silksong)
 #
 # -Game limits the game tests to that game's; the core tests always run.
 [CmdletBinding()]
 param(
-    [string]$Player = "$env:USERPROFILE\.cache\unitynative\unity-player\android\Variations\il2cpp\Managed",
+    [string]$Player = "$env:USERPROFILE\.cache\unative\unity-player\android\Variations\il2cpp\Managed",
     # Unity 2022.3's player module, for the shell's second engine. Optional.
-    [string]$Player2022 = "$env:USERPROFILE\.cache\unitynative\unity-player-2022.3.62f2\android\Variations\il2cpp\Managed",
+    [string]$Player2022 = "$env:USERPROFILE\.cache\unative\unity-player-2022.3.62f2\android\Variations\il2cpp\Managed",
     [string]$AndroidSdk = "$env:LOCALAPPDATA\Android\Sdk",
     [string]$Game
 )
@@ -70,7 +70,7 @@ $javaTests = @(Get-ChildItem (Join-Path $repo 'core\patches') -Recurse -Filter *
     Where-Object { $_.Directory.Name -eq 'tests' })
 
 $work = [System.IO.Path]::GetFullPath((Join-Path ([System.IO.Path]::GetTempPath()) (
-    'unitynative-patch-tests-' + [Guid]::NewGuid().ToString('N'))))
+    'unative-patch-tests-' + [Guid]::NewGuid().ToString('N'))))
 New-Item -ItemType Directory -Path $work | Out-Null
 try {
     foreach ($test in $projects) {
@@ -89,7 +89,7 @@ try {
     foreach ($test in $pythonTests) {
         $dir = $test.Dir.FullName
         Write-Host "[test] $($dir.Substring($repo.Length + 1))\test_*.py"
-        $env:UNITYNATIVE_PLAYER = $test.Player
+        $env:UNATIVE_PLAYER = $test.Player
         $env:PYTHONDONTWRITEBYTECODE = '1'
         python -m unittest discover -s $dir -p 'test_*.py'
         if ($LASTEXITCODE -ne 0) { throw "$($dir.Substring($repo.Length + 1)) python tests failed" }
@@ -118,7 +118,7 @@ try {
         foreach ($playerJar in $playerJars) {
             $cp = $playerJar + [System.IO.Path]::PathSeparator + $androidJar.FullName
             Write-Host "[test] run $($test.BaseName) with $playerJar"
-            java -cp ($shipped + [System.IO.Path]::PathSeparator + $cp) "dev.unitynative.shell.$($test.BaseName)"
+            java -cp ($shipped + [System.IO.Path]::PathSeparator + $cp) "dev.unative.shell.$($test.BaseName)"
             if ($LASTEXITCODE -ne 0) { throw "$($test.BaseName) regression tests failed with $playerJar" }
         }
     }

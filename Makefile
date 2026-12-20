@@ -25,18 +25,18 @@ ADB     ?= adb
 # Windows path whose backslashes are already eaten -- C:Usersjakobhansen --
 # which is a valid-looking relative path that silently writes to the wrong
 # place. This yields /c/Users/... on Windows and $HOME everywhere else.
-UNITYNATIVE_CACHE ?= $(shell cd ~ && pwd)/.cache/unitynative
-BUILD_ROOT  ?= $(UNITYNATIVE_CACHE)/build
-PLAYER_ROOT ?= $(UNITYNATIVE_CACHE)/unity-player
+UNATIVE_CACHE ?= $(shell cd ~ && pwd)/.cache/unative
+BUILD_ROOT  ?= $(UNATIVE_CACHE)/build
+PLAYER_ROOT ?= $(UNATIVE_CACHE)/unity-player
 # The one build output that belongs in the repo.
 APK_DIR ?= build
-export UNITYNATIVE_CACHE BUILD_ROOT PLAYER_ROOT APK_DIR
+export UNATIVE_CACHE BUILD_ROOT PLAYER_ROOT APK_DIR
 # Kept in step with dev.sh; only used by the targets that talk to the device.
-PKG     ?= com.jakobkhansen.unitynative
+PKG     ?= com.jakobkhansen.unative
 # The APK is named for the project and its version, not the application id, so
 # that a downloaded file says what it is. Same VERSION file build.sh reads.
 VERSION ?= $(shell tr -d ' \t\r\n' < VERSION 2>/dev/null)
-APK     ?= $(APK_DIR)/UnityNative-$(VERSION).apk
+APK     ?= $(APK_DIR)/UNative-$(VERSION).apk
 FILES   := /sdcard/Android/data/$(PKG)/files
 
 .PHONY: help dev dev-fast device-wipe install logcat game-logcat build-log \
@@ -88,7 +88,7 @@ docker-up: ## Start the persistent build container
 	$(COMPOSE) up -d devbox
 
 docker-dev: ## Rebuild the APK in the running container (incremental)
-	$(COMPOSE) exec devbox /usr/local/bin/unitynative-apk apk
+	$(COMPOSE) exec devbox /usr/local/bin/unative-apk apk
 
 docker-down: ## Stop the persistent build container
 	$(COMPOSE) down
@@ -106,10 +106,10 @@ game-reset: ## Make the app rebuild the game (keeps tools and depot)
 	@echo "Press Start porting in the app."
 
 logcat: ## Stream our logs
-	$(ADB) logcat -v time UnityNative:V DualScreen:V AndroidRuntime:E *:S
+	$(ADB) logcat -v time UNative:V DualScreen:V AndroidRuntime:E *:S
 
 game-logcat: ## Stream Unity's logs from the running game
-	$(ADB) logcat -v brief Unity:V UnityNativeFmod:V *:S
+	$(ADB) logcat -v brief Unity:V UNativeFmod:V *:S
 
 build-log: ## Show the on-device compile log
 	$(ADB) shell cat $(FILES)/build/compile.log
@@ -178,4 +178,4 @@ mod-check: ## Check a plugin against the shims (PLUGIN=a.dll[,b.dll] [GAME=<id>]
 	@pwsh -NoProfile -File tools/bepinex-shim/check.ps1 -Plugin $(PLUGIN)$(if $(GAME), -Game $(GAME))
 
 clean: ## Remove build outputs
-	rm -rf "$(BUILD_ROOT)" "$(APK_DIR)" src/UnityNative.Launcher/app/build src/UnityNative.Launcher/app/.cxx tools/bundle-surgery/bin tools/bundle-surgery/obj tools/mod-weaver/bin tools/mod-weaver/obj
+	rm -rf "$(BUILD_ROOT)" "$(APK_DIR)" src/UNative.Launcher/app/build src/UNative.Launcher/app/.cxx tools/bundle-surgery/bin tools/bundle-surgery/obj tools/mod-weaver/bin tools/mod-weaver/obj

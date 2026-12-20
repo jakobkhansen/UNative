@@ -27,7 +27,7 @@ restore() {
     done
 }
 trap restore EXIT INT TERM
-for f in src/UnityNative.Launcher/local.properties tools/depot-to-apk/dev.env; do
+for f in src/UNative.Launcher/local.properties tools/depot-to-apk/dev.env; do
     # A container killed outright -- docker kill, or a stop that outran the
     # grace period -- never runs the trap, and leaves the host's file stashed.
     # Recovering here rather than only on the way out means the damage lasts

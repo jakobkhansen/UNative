@@ -80,7 +80,7 @@ namespace HarmonyLib
         public static string VersionInfo(out Version currentVersion)
         {
             currentVersion = new Version(2, 10, 0);
-            return "unitynative build-time weaver";
+            return "unative build-time weaver";
         }
 
         static readonly HashSet<string> Told = new HashSet<string>();

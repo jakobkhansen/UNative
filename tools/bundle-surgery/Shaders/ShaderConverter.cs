@@ -52,7 +52,7 @@ static class ShaderConverter
     const uint CodeFlags = 0x02000060;
     const int AttributeChannelBase = 13;
     static readonly string[] OtherStages = { "progGeometry", "progHull", "progDomain", "progRayTracing" };
-    static readonly string? DumpDirectory = Environment.GetEnvironmentVariable("UNITYNATIVE_SHADER_DUMP");
+    static readonly string? DumpDirectory = Environment.GetEnvironmentVariable("UNATIVE_SHADER_DUMP");
 
     static void Dump(string shader, int pass, List<string> keywords, CompiledPair pair, string? vertex, string? fragment)
     {

@@ -13,8 +13,8 @@
 // instead of another guess.
 //
 //     adb shell 'echo "probe=1" > \
-//         /sdcard/Android/data/com.jakobkhansen.unitynative/files/dualscreen_v2'
-//     adb shell am force-stop com.jakobkhansen.unitynative      # then relaunch
+//         /sdcard/Android/data/com.jakobkhansen.unative/files/dualscreen_v2'
+//     adb shell am force-stop com.jakobkhansen.unative      # then relaunch
 //     adb logcat -d | grep DsProbe
 //
 // To turn it off again, delete the file. It SHIPS in every build, gated at
@@ -51,7 +51,7 @@ public static class DsProbe
     /// than by looking harder at the panel.
     ///
     ///     adb shell 'echo "font_probe=1" > \
-    ///         /sdcard/Android/data/com.jakobkhansen.unitynative/files/dualscreen_v2'
+    ///         /sdcard/Android/data/com.jakobkhansen.unative/files/dualscreen_v2'
     /// </summary>
     public static void MaybeDumpFonts()
     {

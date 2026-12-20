@@ -3,7 +3,7 @@
 `libAkSoundEngine.so` (Android arm64-v8a, minSdk 26) implements the C API that the Wwise 2017.2
 Unity integration calls through P/Invoke (`[DllImport("AkSoundEngine")]`, the SWIG `CSharp_*`
 exports) and **plays the game's own sound banks** (`Init.bnk`, `SFX.bnk`: sound effects and
-interactive music) through AAudio. It is written for Unity Native (IL2CPP builds of Unity PC games
+interactive music) through AAudio. It is written for UNative (IL2CPP builds of Unity PC games
 on device); nothing of Audiokinetic's code is used.
 
 - Banks are parsed at run time straight from the game's files (`SFX.bnk`, 177 MB, is `mmap`ed
@@ -34,7 +34,7 @@ notices in `NOTICE.md`.
 | `test/host_test.c` | host harness: drives the exports like the game, renders `.wav`, checks the signal |
 | `test/bank_dump.c` | bank reader / decoder smoke test, event tree dumps, export of media for comparison |
 | `test/compare_vgmstream.py` | compares our decodes with `vgmstream-cli`'s |
-| `integration/unitynative/CMakeLists.txt`, `tools/install_into_unitynative.ps1` | the drop-in for UnityNative's `akstub` directory, and the script that installs it |
+| `integration/unative/CMakeLists.txt`, `tools/install_into_unative.ps1` | the drop-in for UNative's `akstub` directory, and the script that installs it |
 
 ## Architecture
 
@@ -231,7 +231,7 @@ log goes to logcat with tag `AkStandin`.
   1000 events with callbacks (no deadlock, all callbacks delivered), **all 1196 events posted
   (0 failures, 0 decode errors)**, ClearBanks/Term. Rendered files: `out/host/wav/*.wav`.
 
-## Integration contract (UnityNative)
+## Integration contract (UNative)
 
 - The library is `libAkSoundEngine.so`, placed in the game's native library directory next to
   `libil2cpp.so` (IL2CPP resolves `DllImport("AkSoundEngine")` to it).
@@ -240,7 +240,7 @@ log goes to logcat with tag `AkStandin`.
   `Init.bnk` and `SFX.bnk`) and from the added paths. Nothing else to configure: no environment,
   no conversion step, no extra files. Output is AAudio; the log tag is `AkStandin`.
 
-In UnityNative this copy lives in `core/native/wwise2017/standin/`; the parent
+In UNative this copy lives in `core/native/wwise2017/standin/`; the parent
 `CMakeLists.txt` sets `AKSTANDIN_TARGET akwwise`, the APK carries `libakwwise.so`, and a game's
 `nativeLibraries` entry has the `native-libs` recipe step install it as
 `libAkSoundEngine.so`. Bump that entry's `version` when the library changes so installed

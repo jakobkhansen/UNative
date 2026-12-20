@@ -1,4 +1,4 @@
-package dev.unitynative.shell;
+package dev.unative.shell;
 
 import android.os.Build;
 import android.os.Bundle;
@@ -24,7 +24,7 @@ import android.view.WindowManager;
 // side looks for.
 public class GameActivity extends PlayerActivity
 {
-    private static final String TAG = "UnityNativeShell";
+    private static final String TAG = "UNativeShell";
 
     // ── Which game ──────────────────────────────────────────────────────────
     //
@@ -41,7 +41,7 @@ public class GameActivity extends PlayerActivity
     // from this activity: the saves and the launcher's game-settings.txt are
     // there. Unity's PlayerPrefs are a SharedPreferences file it names after
     // the package, so that name gets the game's id too.
-    public static final String EXTRA_GAME = "dev.unitynative.GAME";
+    public static final String EXTRA_GAME = "dev.unative.GAME";
     private String gameId;
 
     private String gameId()
@@ -92,17 +92,17 @@ public class GameActivity extends PlayerActivity
     // environment, before the engine -- and through it everything it loads --
     // is started:
     //
-    //   UNITYNATIVE_GAME           the game's id
-    //   UNITYNATIVE_GAME_FILES     its internal directory (getFilesDir above)
-    //   UNITYNATIVE_GAME_EXTERNAL  its external directory (getExternalFilesDir(null))
-    //   UNITYNATIVE_GAME_DATA      its data folder in the game's files, where the
+    //   UNATIVE_GAME           the game's id
+    //   UNATIVE_GAME_FILES     its internal directory (getFilesDir above)
+    //   UNATIVE_GAME_EXTERNAL  its external directory (getExternalFilesDir(null))
+    //   UNATIVE_GAME_DATA      its data folder in the game's files, where the
     //                              launcher found it (data-path.txt)
     //
     // A value that does not exist is unset rather than left over.
-    static final String ENV_GAME = "UNITYNATIVE_GAME";
-    static final String ENV_GAME_FILES = "UNITYNATIVE_GAME_FILES";
-    static final String ENV_GAME_EXTERNAL = "UNITYNATIVE_GAME_EXTERNAL";
-    static final String ENV_GAME_DATA = "UNITYNATIVE_GAME_DATA";
+    static final String ENV_GAME = "UNATIVE_GAME";
+    static final String ENV_GAME_FILES = "UNATIVE_GAME_FILES";
+    static final String ENV_GAME_EXTERNAL = "UNATIVE_GAME_EXTERNAL";
+    static final String ENV_GAME_DATA = "UNATIVE_GAME_DATA";
 
     private void exportGameEnvironment()
     {
@@ -443,11 +443,11 @@ public class GameActivity extends PlayerActivity
             if (data.isFile()) addAssetPath(data.getAbsolutePath());
             else if (obbFile().isFile()) addAssetPath(obbFile().getAbsolutePath());
 
-            android.util.Log.i("UnityNativeShell", "package staged: apk=" + apk + " lib=" + lib);
+            android.util.Log.i("UNativeShell", "package staged: apk=" + apk + " lib=" + lib);
         }
         catch (Exception e)
         {
-            android.util.Log.e("UnityNativeShell", "could not stage the package: " + e);
+            android.util.Log.e("UNativeShell", "could not stage the package: " + e);
         }
     }
 

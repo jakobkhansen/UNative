@@ -1,4 +1,4 @@
-package dev.unitynative.shell;
+package dev.unative.shell;
 
 public final class SecondaryDisplayTest
 {

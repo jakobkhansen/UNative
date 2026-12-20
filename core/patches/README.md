@@ -62,7 +62,7 @@ carries a game's art or rules belongs to that game. A module may depend on
 | `inputsystem` | `TapLatch`: a gamepad tap or quick re-press shorter than a frame is held for one frame instead of lost; `TriggerClick`: a trigger's digital click (ZL/ZR on Switch pads, Thor "Digital" triggers, a light tap) counts as a full pull; `PadEventOrder`: an Android pad's events are applied in arrival order, so two buttons changing at once are never dropped as "stale" | 3 |
 | `dualscreen` | the second-screen framework: `DsPresentation` (the second display's camera and canvas), `DsTouch`/`DsInput` (touch and gestures), `DsLayout`, `DsShell` (tabs, slide, routing), `IDsScreen`, `DsActions`, `DsCursor`, `DsWidgets`, `DsTheme`, `DsRuleArt`, `DsTitleCard`, `DsTestCard`, `DsConfig` -- and `DsGame`, the seam a game plugs into | none: the game bootstraps it |
 
-`Settings` and `InjectionProbe` are in the `UnityNative` namespace; everything
+`Settings` and `InjectionProbe` are in the `UNative` namespace; everything
 else is in the global namespace.
 
 ### What `dualscreen` needs from a game
@@ -98,7 +98,7 @@ fail.
 
 ```json
 { "entryPoints": [
-  { "nameSpace": "UnityNative", "className": "InjectionProbe", "methodName": "AfterSceneLoad", "loadTypes": 0 },
+  { "nameSpace": "UNative", "className": "InjectionProbe", "methodName": "AfterSceneLoad", "loadTypes": 0 },
   { "className": "PerfOverlay", "methodName": "Bootstrap", "loadTypes": 2 }
 ] }
 ```
@@ -128,13 +128,13 @@ Unity's Android player assemblies for the engine and the depot's own for the
 game. It needs `make player`, and a copy of the game: `<game id>-install/`
 beside the repo by default (or the folder the game's `game.json` `dev.depot`
 names), or wherever
-`UNITYNATIVE_DEPOT` or `-Depot` points. The depot is deliberately not in the
+`UNATIVE_DEPOT` or `-Depot` points. The depot is deliberately not in the
 checkout. It also fails if an entry point names a class that none of the
 sources declares.
 
 The engine assemblies are those of the Unity version the depot was made with
 (read from its `globalgamemanagers`, mapped through `unity.engineForGame`):
-`%USERPROFILE%\.cache\unitynative\unity-player-<version>` when that module has
+`%USERPROFILE%\.cache\unative\unity-player-<version>` when that module has
 been fetched, else the default `unity-player`. So each game compiles against
 its own engine line; `-Player` overrides it.
 
