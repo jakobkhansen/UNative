@@ -60,12 +60,14 @@ Read, in this order, and keep them open:
 - `games/README.md`: the `game.json` schema, every recipe step, saves and
   cloud, settings. This is the contract a port fills in.
 - `core/patches/README.md`: the shared C# patch modules a game can opt in to.
+- `core/il-patches/README.md`: the shared IL patch modules (fixes for an
+  engine line, a middleware library on Android, Windows-only API).
 - `core/engines/*.json`: what differs between Unity engine lines, as data.
 - `tools/bundle-surgery/README.md`: the on-device tool that rewrites Unity
   serialized files and bundles and applies IL patches.
 - The launcher code that runs a port: `Recipe.kt` (steps), `PortJob.kt`
   (the pipeline), `PlayerImage.kt`, `Il2cppConverter.kt`, `NativeBuild.kt`,
-  `EngineProfile.kt`, `EnginePatches.kt`, `NativeLibraries.kt`
+  `EngineProfile.kt`, `EnginePatches.kt`, `NativeLibraries.kt`, `SteamAutoCloud.kt`
   (under `src/UnityNative.Launcher/app/src/main/kotlin/dev/unitynative/launcher/`),
   and the game shell in `tools/depot-to-apk/shell/`.
 - **Every existing `games/<id>/` folder.** They are worked examples of the
@@ -84,7 +86,26 @@ interrupted; the notes are how it resumes.
 
 ### 1. Survey the game on the PC
 
-Measure, don't assume. From the PC depot, find out at least:
+Start with the survey, always:
+
+```sh
+make surgery                                   # once, builds bundle-surgery
+make survey DEPOT=../<depot folder> APPID=<steam app id>
+```
+
+It reads the depot (nothing is written) and reports, measured: the data
+folder and platform, the Unity version and whether `core/engines/` knows its
+line, Mono or IL2CPP, the class library, Addressables or a plain bundle tree,
+which shader platforms the shaders carry, the middleware it finds, every
+native library the game's assemblies import, the calls that have a known
+answer here (with the shared IL patch module or step that handles each), the
+IL2CPP hazards it can see, and Steam's depots and Auto-Cloud rules for the
+app. Each finding points at the mechanism in this repo that handles it,
+where there is one. Save the report in the scratch folder; it is the start of
+the port's notes.
+
+Then go deeper where the survey leaves questions. Measure, don't assume.
+Make sure you know at least:
 
 - **Unity version**: the version string in the header of
   `<Data>/globalgamemanagers`. Is there a `core/engines/` line for it?
@@ -98,9 +119,9 @@ Measure, don't assume. From the PC depot, find out at least:
 - **Content layout**: Addressables, plain AssetBundles in StreamingAssets,
   or everything in the player data. How the game builds paths to it.
 - **Native plugins**: every DLL in `Plugins/` and every `DllImport` target in
-  the managed assemblies, and which of them the game actually reaches at
-  runtime on a non-Windows platform (follow the call sites and the
-  platform/`File.Exists` checks that guard them).
+  the managed assemblies (the survey lists them), and which of them the game
+  actually reaches at runtime on a non-Windows platform (follow the call sites
+  and the platform/`File.Exists` checks that guard them).
 - **Platform SDKs** (Steam, GOG, consoles): how they initialise, and what the
   game does when they are absent.
 - **Input** library and how it detects controllers; **saves**: where, which
@@ -109,8 +130,7 @@ Measure, don't assume. From the PC depot, find out at least:
   driven serializers, native-to-managed callbacks, Windows-only APIs.
 
 Decompile with ilspycmd and use UnityPy for serialized data, into the scratch
-folder. Steam's Auto-Cloud rules for an app are public (e.g.
-`https://api.steamcmd.net/v1/info/<appid>`, `ufs`).
+folder.
 
 ### 2. Decide the shape of the port
 
@@ -126,42 +146,66 @@ folder. Steam's Auto-Cloud rules for an app are public (e.g.
   standard recipe and add only what the survey showed is needed.
 - **Native plugins** the game reaches, in order of preference:
   1. the game already copes without it (nothing to do);
-  2. another depot ships an arm64 build of it (bridge it the way existing
+  2. a stand-in already exists in `core/native/` (list it in `game.json`
+     `nativeLibraries`);
+  3. another depot ships an arm64 build of it (bridge it the way existing
      ports do);
-  3. neutralise the calls with an IL patch (no-ops, platform checks);
-  4. write a stand-in library, from the API's public interface, in
-     `games/<id>/native/<target>/`, listed in `game.json` `nativeLibraries`.
-     If the stand-in is really for a third-party SDK rather than the game,
-     say so: it is a candidate to move to `core/` when a second game needs it.
+  4. neutralise the calls with an IL patch (a shared module such as
+     `windows-imports`, or the game's own: no-ops, platform checks);
+  5. write a stand-in library, from the API's public interface. One for a
+     third-party SDK (audio middleware, a platform SDK) is not about the game:
+     it goes in `core/native/<target>/`. Only what is truly the game's own
+     goes in `games/<id>/native/<target>/`.
+- **IL patches**: use the shared modules the survey points at
+  (`ilPatches.core`). Write a game's own patch only for what is really about
+  that game; if a fix you write would be true of other games, make it a
+  module in `core/il-patches/` instead (generic, never naming a game).
 
 ### 3. Write `games/<id>/`
 
 - `game.json`: identity, store ids and depot, `dataDir`, player options,
   recipe, `ilPatches`/`patches`/`nativeLibraries` as needed, `dev.depot`.
-  Use `"hidden": true` until the game plays. Leave `cloud` out if Steam's
-  Auto-Cloud rules describe the saves (see games/README.md).
+  Use `"hidden": true` until the game plays. Cloud saves follow Steam's own
+  Auto-Cloud rules with no `cloud` section; add one only for what the rules
+  cannot say -- where the Android game keeps its saves when the rules name the
+  Steam account, temporaries to sweep, GOG (see games/README.md). The
+  launcher log shows what it resolved (`Cloud: saves in ...`).
 - `icon.png`: our own placeholder, never the game's art (the launcher shows
   store art).
-- `il-patches/`: Cecil patches applied by `bundle-surgery patch-game <id>`.
-  Each one finds its target by shape, reports what it changed, and says loudly
-  when the shape is unexpected; explain in a comment what breaks without it
-  and why the fix is right.
+- `il-patches/`: the game's own Cecil patches (`IGamePatches`), built into
+  the game's own `IlPatches.dll` by `make surgery` and applied after the
+  shared modules. Each one finds its target by shape, reports what it
+  changed, and says loudly when the shape is unexpected; explain in a comment
+  what breaks without it and why the fix is right.
 - `patches/`: C# runtime patches compiled on the device, if the game needs
   behaviour changes that are easier in C# than in IL.
 - `docs/README.md`: what this port does and why, for the next person.
 
 ### 4. Iterate on the PC first
 
-Device cycles are slow (APK build ~4 min, port ~3+ min), so prove as much as
-possible on the PC: run `bundle-surgery patch-game <id>` on a copy of the
-depot's `Managed/` and decompile the result to check the IL; `make check
-GAME=<id>` for C# patches; build bundle-surgery with `make surgery` after
-changing it. Batch changes before each device cycle.
+Prove as much as possible on the PC before a device cycle:
+
+```sh
+make surgery      # bundle-surgery, the shared IL modules, every game's IlPatches.dll
+dotnet tools/bundle-surgery/bin/Release/net8.0/BundleSurgery.dll patch-game <copy of Managed> \
+    --module <name> ... --plugin tools/bundle-surgery/bin/games/<id>/IlPatches.dll
+ilspycmd -t <Type> <copy of Managed>/Assembly-CSharp.dll     # read what the patch made
+make check GAME=<id>                                        # C# patches
+```
+
+Then batch the changes into one device cycle.
 
 ### 5. Build and port on the device
 
-`make dev`, then port the game from its page in the app (the build runs in
-the background with a notification). Watch `launcher.log` ("recipe: <step>",
+The dev loop is: `make surgery` if bundle-surgery, a shared IL module or a
+game's `il-patches/` changed, then `make dev` (about a minute when only those
+or other assets changed: the launcher's and its libraries' dex are cached by
+content; Gradle and packaging are what remains), then Rebuild on the game's
+page in the app. The build runs in the background with a notification and
+resumes from the first step that needs redoing (an IL patch change re-runs
+the IL2CPP conversion and an incremental native compile). Only the game whose
+inputs changed needs rebuilding: each game's build signature covers the
+tools, its own engine line, the shared C# modules it uses and its own folder. Watch `launcher.log` ("recipe: <step>",
 "build: ... failed: <why>") in the app's external files dir, the per-game
 build logs, then play and read `game.log` and logcat. Take screenshots with
 `adb exec-out screencap -p` and look at them. Fix, batch, repeat. A rebuild
@@ -182,6 +226,12 @@ resumes from the first step that needs redoing.
   line, and belong in the engine line's data, not in the game.
 
 ### 7. Finish
+
+Before finishing, look back: is anything you added to `games/<id>/` really
+about a library, an engine line or the platform rather than this game? Then
+it belongs in `core/` (a shared IL module, a `core/native` library, engine
+line data), where the next port gets it for free.
+
 
 - The game starts, a session can be played with the controller, menus and
   pause work, sound works, saves survive a restart and cloud sync works.

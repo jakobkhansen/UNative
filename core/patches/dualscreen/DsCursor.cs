@@ -148,7 +148,7 @@ public class DsCursor
     /// should leave nothing behind rather than a grey square.
     ///
     /// Guarded by _hasArt because the game's lookup may rescan every loaded
-    /// object when it has not found the cursor yet (Silksong's DsGameArt does),
+    /// object when it has not found the cursor yet (a game's art lookup may),
     /// which is not something to do per frame.
     /// </summary>
     public void Adopt()

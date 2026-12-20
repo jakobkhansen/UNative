@@ -12,8 +12,10 @@ games/<name>/
     entrypoints.json
     dualscreen/    what this game draws on a second screen, if it has one
   il-patches/      optional: Cecil rewrites of the game's assemblies before IL2CPP,
-                   compiled into bundle-surgery (`patch-game <id>`; see
+                   built into the game's own IlPatches.dll (`make surgery`; see
                    tools/bundle-surgery/README.md), never staged into the APK as source
+  native/<target>/ optional: a native library of the game's own (CMake), see
+                   `nativeLibraries`
   mod-weaves/      optional: the port's own weaves for a game with `mods` in its recipe,
                    compiled into mod-weaver (`builtin --game <id>`; see
                    tools/mod-weaver/README.md), never staged into the APK as source
@@ -53,7 +55,6 @@ toolchain and the .NET runtime are shared.
   },
   "cloud": {
     "dir": "default", "files": ["*"], "prune": ["*.bak*"], "strandedTemps": ["*.dat.new"],
-    "steam": { "root": "%WinAppDataLocalLow%Team Cherry/Hollow Knight Silksong/", "folder": "{accountId}" },
     "gog": { "location": "saves" }
   },
   "patches": { "assembly": "SilksongPatches", "core": ["base", "perf", "inputsystem", "dualscreen"] },
@@ -74,14 +75,14 @@ toolchain and the .NET runtime are shared.
 | `unity.engineForGame` | Optional. Maps the Unity version the game was made with to the engine to build it with, when Unity does not publish the game's own (a private branch build, for example). |
 | `stores.steam` | Optional. The app, the depot to download and its `os` (`linux`, `windows` or `macos`): the platform the port is built from. `otherDepots` (optional) names the other platforms' depots, for the message to someone holding the wrong one. `dlc: true` checks DLC ownership before every launch; see [DLC](#dlc). |
 | `stores.gog` | Optional. The product and the path of the game inside its offline installer. |
-| `cloud` | Optional. Where the saves are and how they sync; see [Saves and cloud](#saves-and-cloud). Without it, a Steam game's saves sync by Steam's own Auto-Cloud rules; `false` turns cloud saves off. |
+| `cloud` | Optional. Hints for cloud saves, which otherwise follow Steam's own Auto-Cloud rules; see [Saves and cloud](#saves-and-cloud). `false` turns cloud saves off. |
 | `patches.assembly` | The assembly the patches compile into. |
 | `patches.core` | The shared modules from `core/patches/` compiled in with the game's own. |
 | `features` | Which per-game options the launcher offers; see [Settings](#settings). |
 | `recipe` | The build, step by step: `"standard"` for `core/recipes/standard.json`, or a list. |
 | `player` | Optional. How the player image is assembled; see [The player](#the-player). |
-| `ilPatches` | Required by the `il-patches` step: whose IL patches bundle-surgery's `patch-game` applies (normally the game's own id). |
-| `nativeLibraries` | Required by the `native-libs` step: `[{"name": "<target>", "installAs": "libX.so"}]`. Each is built from `games/<name>/native/<target>/` (its own `CMakeLists.txt` defining `<target>`; the app's CMake adds every such directory and Gradle builds the targets game.json lists), carried in the APK as `lib<target>.so` and installed into the game as `installAs`. Add or bump a `version` key when the library changes, so installed games build again. |
+| `ilPatches` | Required by the `il-patches` step: `{"core": [modules], "game": true}`. `core` names shared IL patch modules from `core/il-patches/` (see its README); `game` is true exactly when the game has its own `il-patches/`. The engine line's own modules (`core/engines/<line>.json` `ilPatches`) are applied to every game on the line, with or without this step. |
+| `nativeLibraries` | Required by the `native-libs` step: `[{"name": "<target>", "installAs": "libX.so"}]`. Each is built from `games/<name>/native/<target>/`, or for a library that is not about one game from `core/native/<target>/` (its own `CMakeLists.txt` defining `<target>`; the app's CMake adds every such directory and Gradle builds the targets the games list), carried in the APK as `lib<target>.so` and installed into the game as `installAs`. Add or bump a `version` key when the library changes, so installed games build again. |
 | `fmod.macho` | Required by the `fmod-bridge` step: the depot's arm64 FMOD Mach-O, relative to the depot root. |
 | `dev.depot` | Optional, read only by `tools/patches/check.ps1` and `test.ps1`: the folder beside the repo that holds a copy of the depot, when it is not `<id>-install`. |
 
@@ -104,37 +105,41 @@ bundle) and refused, saying which platform it is and which is needed.
 
 ## Saves and cloud
 
-Most games need nothing here. A Steam game without a `cloud` section syncs by
-the Auto-Cloud rules Steam publishes for it (its app info's `ufs.savefiles`:
-root, path, pattern), read when the cloud is opened (`SteamAutoCloud`). For a
-Unity game those rules name the desktop persistentDataPath
-(`%WinAppDataLocalLow%<company>/<product>/...`), and on Android
-persistentDataPath is the game's own folder, so the rest of the path is the
-save folder and the patterns are the files that sync; the launcher log says
-what it found (`Cloud: Steam Auto-Cloud ...`). Write a `cloud` section only
-when that is not true of a game: saves in a folder named after the Steam
-account, under another root, or the game behaving differently on Android, or
-to sync with GOG's cloud.
+Steam already describes every game's cloud saves: its app info's Auto-Cloud
+rules (`ufs.savefiles`: root token, path, pattern; and `ufs.rootoverrides`,
+how other platforms map a root). The desktop Steam client resolves those
+tokens to folders on its own OS; there is no Steam client on Android, so the
+launcher does the same resolution for it when the cloud is opened
+(`SteamAutoCloud`). For a Unity game the rules, or their Windows override,
+name the desktop persistentDataPath (`%WinAppDataLocalLow%<company>/<product>/...`),
+and on Android persistentDataPath is the game's own folder, so the rest of the
+path is the save folder and the patterns are the files that sync. The cloud
+copies keep Steam's own spelling. The launcher log says what it found
+(`Cloud: Steam Auto-Cloud ...`, `Cloud: saves in ...`).
+
+So most games need no `cloud` section. Write one only for what no Steam rule
+can say -- how the game behaves on Android -- or to sync with GOG:
 
 ```json
 "cloud": {
-  "dir": "saves",
-  "files": ["*.json", "*.mp"],
-  "adopt": ["saves", "backup"],
-  "steam": { "folder": "saves", "fallbackRoot": "%GameInstall%" }
+  "dir": "default",
+  "prune": ["*.bak*"],
+  "strandedTemps": ["*.dat.new"],
+  "gog": { "location": "saves" }
 }
 ```
 
 | Field | |
 | --- | --- |
-| `dir` | The save folder, relative to the game's `Application.persistentDataPath` (on the device, the game's external files directory). |
-| `files` | Optional, default `["*"]`. Globs (`*`, `?`, any case) naming the files in `dir` that sync. Dot-files never do. |
-| `prune` | Optional. Saves the game rotates out on its own (Silksong's `userN.dat.bakM`): removed from the cloud whenever the device no longer has them. |
+| `dir` | Where the Android game keeps its saves, relative to its `Application.persistentDataPath` (on the device, the game's external files directory), when that is not what Steam's rules imply. Required when the rules name the Steam account (`{Steam3AccountID}`, `{64BitSteamID}`): a game with no Steam to ask falls back to a folder of its own. Required for GOG. |
+| `files` | Optional, default: the rules' patterns. Globs (`*`, `?`, any case) naming the files in `dir` that sync. Dot-files never do. |
+| `prune` | Optional. Saves the game rotates out on its own (e.g. `userN.dat.bakM`): removed from the cloud whenever the device no longer has them. |
 | `strandedTemps` | Optional. Temporaries a failed save of the game's leaves in `dir`, deleted before every launch. |
 | `adopt` | Optional. Folders under persistentDataPath whose files the game must own to write (it saves in place): files copied in from outside the app are replaced by the app's own copy, same bytes and mtime, before every launch. |
-| `steam.root`, `steam.folder` | Steam Cloud keeps the saves at `<root><folder>/`; `{accountId}` in `folder` is the signed-in account's id. With `root`, that is where the saves go. |
-| `steam.fallbackRoot` | Instead of `root`, for an Auto-Cloud root Steam spells per platform: the root is read off the files already in a folder called `folder`, and this is used only when there are none. |
 | `gog.location` | The location GOG's remote config names for the saves; present only if the game's saves sync with GOG's cloud. |
+| `steam` | Rarely: an explicit Steam layout instead of the rules -- `root` and `folder` (Steam keeps the saves at `<root><folder>/`; `{accountId}` and `{steamId64}` stand for the account), or `folder` and `fallbackRoot` (the root read off the files already in a folder called `folder`). With it, `dir` is required and the rules are not read. |
+
+`"cloud": false` turns cloud saves off.
 
 One engine syncs every game, with Steam Cloud or GOG's cloud, whichever
 account is signed in. Newer wins per file, and a conflict asks before either
@@ -174,7 +179,7 @@ assemble the player. A game adds steps around that where it needs them.
 | `safe-io` | Points the game's `File.Replace` calls at `core/safe-io`, for storage without hard links. |
 | `patches` | Compiles the core modules and the game's `patches/` into one assembly. |
 | `mods` | BepInEx plugins, woven in at build time. |
-| `il-patches` | The game's IL patches (`ilPatches`), applied with the .NET Standard facades it references to the staged assemblies inside the conversion. Before `il2cpp`. |
+| `il-patches` | The game's IL patches (`ilPatches`: shared modules, then its own), applied with the .NET Standard facades it references to the staged assemblies inside the conversion. Before `il2cpp`. |
 | `il2cpp` | IL to C++. |
 | `native` | C++ to `libil2cpp.so`. |
 | `fmod-bridge` | Stages the depot's FMOD Mach-O (`fmod.macho`) for `libfmodbridge.so`, and compiles `libfmodstudio.so`, forwarding exactly the exports the game's assemblies import, on the device. After `il2cpp`. |

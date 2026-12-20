@@ -46,7 +46,7 @@ data class SaveProfile(
      * read off the entries already in a folder called [folder] -- for games
      * whose Steam Auto-Cloud root Steam spells per platform -- and
      * [fallbackRoot] is used only when there are none. `{accountId}` in
-     * [folder] is the signed-in account's 32-bit id.
+     * [folder] is the signed-in account's 32-bit id, `{steamId64}` its 64-bit SteamID.
      */
     data class Steam(val root: String?, val folder: String, val fallbackRoot: String?)
 
@@ -69,23 +69,32 @@ data class SaveProfile(
         fun of(game: Game): SaveProfile? = game.raw.optJSONObject("cloud")?.let(::parse)
 
         /**
-         * No "cloud" section: the store says where the saves are -- Steam's
-         * Auto-Cloud rules (SteamAutoCloud), read when the store is opened.
+         * Steam's own Auto-Cloud rules say where the saves are (SteamAutoCloud,
+         * read when the store is opened): no "cloud" section, or one without a
+         * "steam" layout, whose fields are then hints -- "dir" where the
+         * Android game keeps them when that differs from what the rules imply,
+         * and prune/strandedTemps/adopt/gog as for an explicit profile.
          * `"cloud": false` turns cloud saves off.
          */
-        fun isAuto(game: Game): Boolean = !game.raw.has("cloud")
+        fun isAuto(game: Game): Boolean {
+            if (!game.raw.has("cloud")) return true
+            return game.raw.optJSONObject("cloud")?.has("steam") == false
+        }
 
         fun require(game: Game): SaveProfile =
             of(game) ?: throw IOException("${game.name} has no cloud saves")
 
         fun parse(o: JSONObject): SaveProfile {
             val dir = o.optString("dir")
-            if (dir.isEmpty() || dir.startsWith("/") || ".." in dir.split('/')) {
+            // Without a Steam layout the section is hints, and dir may be
+            // left to Steam's rules.
+            val hints = !o.has("steam")
+            if ((dir.isEmpty() && !hints) || dir.startsWith("/") || ".." in dir.split('/')) {
                 throw IOException("cloud.dir must be a folder below persistentDataPath")
             }
             return SaveProfile(
                 dir = dir,
-                files = o.optJSONArray("files")?.strings() ?: listOf("*"),
+                files = o.optJSONArray("files")?.strings() ?: if (hints) emptyList() else listOf("*"),
                 prune = o.optJSONArray("prune")?.strings().orEmpty(),
                 strandedTemps = o.optJSONArray("strandedTemps")?.strings().orEmpty(),
                 adopt = o.optJSONArray("adopt")?.strings().orEmpty(),

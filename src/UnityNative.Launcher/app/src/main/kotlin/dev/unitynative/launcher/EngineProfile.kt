@@ -95,6 +95,12 @@ data class EngineProfile(
     val inlineStreamedTextures: Boolean = false,
     /** Fixes to the line's released libraries, applied to the installed copies ([EnginePatches]). */
     val enginePatches: List<EnginePatch> = emptyList(),
+    /**
+     * Shared IL patch modules (core/il-patches/<name>) every game on this
+     * line gets: fixes for the line's own player, applied inside the
+     * conversion whatever the game's recipe says.
+     */
+    val ilPatches: List<String> = emptyList(),
 ) {
     /** Where [engineResources] goes in the player image, relative to its Data folder. */
     val engineResourcesInImage: String get() = engineResources.removePrefix("Data/")
@@ -151,6 +157,7 @@ data class EngineProfile(
                 enginePatches = o.optJSONArray("enginePatches")?.let { a ->
                     (0 until a.length()).map { EnginePatch.parse(line, a.getJSONObject(it)) }
                 } ?: d.enginePatches,
+                ilPatches = strings("ilPatches", d.ilPatches),
             )
         }
 
@@ -158,7 +165,7 @@ data class EngineProfile(
             "line", "editorApproxBytes", "engineResources", "il2cppDefines", "userAssembliesOnly",
             "il2cppTool", "classLibrary", "dotnetProfile", "editorWanted", "editorRequired",
             "buildScript", "baselib", "staticLibOption", "stubMissingApi", "managedEtc",
-            "inlineStreamedTextures", "enginePatches",
+            "inlineStreamedTextures", "enginePatches", "ilPatches",
         )
 
         /** The line called [line] ("2022.3"), or null when there is no such file. */

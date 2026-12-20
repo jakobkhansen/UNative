@@ -207,7 +207,7 @@ object Il2cppConverter {
         root: File,
         mods: File? = null,
         assets: android.content.res.AssetManager? = null,
-        ilPatches: String? = null,
+        ilPatches: Recipe.IlPatches? = null,
     ): Boolean {
         if (mods != null && Mods.isConversionStale(mods, root, assets)) return true
         // The IL patches are applied inside the conversion, so a conversion
@@ -272,7 +272,7 @@ object Il2cppConverter {
         root: File,
         mods: File? = null,
         assets: android.content.res.AssetManager? = null,
-        ilPatches: String? = null,
+        ilPatches: Recipe.IlPatches? = null,
     ): Flow<Progress> = channelFlow {
         val bcl = bclDir(unity)
         val engine = engineManagedDir(unity)
@@ -628,7 +628,7 @@ object Il2cppConverter {
         context: android.content.Context,
         root: File,
         bcl: File?,
-        gameId: String,
+        patches: Recipe.IlPatches,
         assets: android.content.res.AssetManager,
     ) {
         val surgery = PlayerImage.stageSurgery(root, assets)
@@ -639,24 +639,38 @@ object Il2cppConverter {
                 if (line.isNotBlank()) LauncherLog.log("il2cpp input: ${line.trim()}")
             }
         }
-        PlayerImage.run(surgery, context, listOf("patch-game", gameId, asm.absolutePath)) { line ->
+        val args = mutableListOf("patch-game", asm.absolutePath)
+        for (module in patches.modules) args += listOf("--module", module)
+        if (patches.game) {
+            // The game's own patches are an assembly of their own in its
+            // assets (tools/bundle-surgery/GamePatches), loaded as a plugin.
+            val plugin = File(root, "il-patches/IlPatches.dll")
+            plugin.parentFile?.mkdirs()
+            assets.open(gamePatchesAsset(patches.gameId)).use { input ->
+                plugin.outputStream().use { input.copyTo(it) }
+            }
+            args += listOf("--plugin", plugin.absolutePath)
+        }
+        PlayerImage.run(surgery, context, args) { line ->
             if (line.isNotBlank()) LauncherLog.log("il patches: ${line.trim()}")
         }
-        File(asm, IL_PATCHES_STAMP).writeText(ilPatchesStamp(gameId, assets))
+        File(asm, IL_PATCHES_STAMP).writeText(ilPatchesStamp(patches, assets))
     }
 
     private const val IL_PATCHES_STAMP = ".il-patches"
 
+    /** Where the APK carries a game's own IL patches. */
+    internal fun gamePatchesAsset(gameId: String) = "games/$gameId/il-patches/IlPatches.dll"
+
     /**
-     * What the IL patches are made of: the game they are for and the
-     * bundle-surgery the APK carries (which holds patch-game and the patches
-     * themselves), plus anything staged for them under the game's own assets.
-     * A different APK with the same patches costs one conversion, which is
-     * the direction to be wrong in.
+     * What the IL patches are made of: the modules named, the bundle-surgery
+     * the APK carries (which holds patch-game and the shared modules) and the
+     * game's own patch assembly. A different APK with the same patches costs
+     * one conversion, which is the direction to be wrong in.
      */
-    internal fun ilPatchesStamp(gameId: String, assets: android.content.res.AssetManager): String {
+    internal fun ilPatchesStamp(patches: Recipe.IlPatches, assets: android.content.res.AssetManager): String {
         val md = java.security.MessageDigest.getInstance("SHA-256")
-        md.update(gameId.toByteArray())
+        md.update(patches.modules.joinToString(",").toByteArray())
         fun walk(path: String) {
             val names = assets.list(path).orEmpty().sorted()
             if (names.isEmpty()) {
@@ -666,10 +680,9 @@ object Il2cppConverter {
             }
         }
         walk("ondevice/bundle-surgery")
-        walk("games/$gameId/il-patches")
-        return "$gameId|" + md.digest().joinToString("") { "%02x".format(it) }.take(16)
+        if (patches.game) walk("games/${patches.gameId}/il-patches")
+        return "${patches.gameId}|" + md.digest().joinToString("") { "%02x".format(it) }.take(16)
     }
-
     /**
      * The game's own assemblies, as the player lists them.
      *

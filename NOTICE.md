@@ -111,7 +111,7 @@ change.
 
 | Path | Contents | Licence |
 |---|---|---|
-| `assets/ondevice/bundle-surgery/` | bundle-surgery (this project, including the games' IL patches from `games/*/il-patches`), AssetsTools.NET 3.0.0, Mono.Cecil 0.11.6 (with Mono.Cecil.Rocks), `classdata.tpk` | MIT; see below for `classdata.tpk` |
+| `assets/ondevice/bundle-surgery/` | bundle-surgery (this project, including the shared IL patch modules from `core/il-patches`), AssetsTools.NET 3.0.0, Mono.Cecil 0.11.6 (with Mono.Cecil.Rocks), `classdata.tpk` | MIT; see below for `classdata.tpk` |
 | `assets/ondevice/fmod/` | This project's FMOD forwarding-stub sources (`exports.S`, `export_table.c`), compiled on the device | MIT |
 | `assets/notices/` | `LICENSE`, this file, `D8-LICENSE` (the licence of `d8.jar` and the libraries bundled into it, shipped beside `assets/d8.zip`) and `SPIRV-Cross-LICENSE` | — |
 

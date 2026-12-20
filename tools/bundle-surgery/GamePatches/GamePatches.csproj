@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    One game's IL patches (games/<name>/il-patches/*.cs) as an assembly of its
+    own, loaded by bundle-surgery patch-game (as a plugin). Built once per game by
+    build-game-patches.sh with GameDir and GameId set; the output goes to
+    bin/games/<id>/IlPatches.dll, which Gradle stages into the game's assets.
+
+    Kept out of BundleSurgery.dll so that changing one game's patches changes
+    that game's assets and nothing else: every other game's build stays
+    current.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>IlPatches</AssemblyName>
+    <RootNamespace>BundleSurgery.Games</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <OutputPath>../bin/games/$(GameId)/</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(GameDir)/il-patches/**/*.cs" Exclude="$(GameDir)/il-patches/**/tests/**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Both are already loaded by bundle-surgery on the device; never copied. Built first by make surgery. -->
+    <Reference Include="BundleSurgery">
+      <HintPath>../bin/Release/net8.0/BundleSurgery.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <PackageReference Include="Mono.Cecil" Version="0.11.6" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+</Project>

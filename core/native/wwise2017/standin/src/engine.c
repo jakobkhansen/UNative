@@ -2193,7 +2193,7 @@ int eng_init(int out_rate)
     if (!G.rng) G.rng = 1;
     G.lim_gain = 1.0f;
     G.panning_rule = 0;
-    int mv = 96; /* ETG's Init bank allows 128 physical voices; 96 at once is plenty for a phone */
+    int mv = 96; /* an Init bank commonly allows 128 physical voices; 96 at once is plenty for a phone */
     const char *e = getenv("AKSTANDIN_VOICES");
     if (e && atoi(e) > 0) mv = atoi(e);
     if (!G.v) {

@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -36,13 +36,15 @@
   </ItemGroup>
 
   <!--
-    Each game's IL patches (`patch-game <id>`) live with the game, in
-    games/<name>/il-patches/, and are compiled into this tool. They register
-    themselves by implementing IGamePatches (Commands/PatchGame.cs), so adding
-    a game's patches touches nothing here.
+    The shared IL patch modules (patch-game, option module) live in
+    core/il-patches/<name>/ and are compiled into this tool; they register by
+    implementing IIlPatchModule (Commands/PatchGame.cs). A game's own IL
+    patches are NOT compiled in: GamePatches/GamePatches.csproj builds them
+    into an assembly per game, which the APK carries with that game.
   -->
   <ItemGroup>
-    <Compile Include="../../games/*/il-patches/**/*.cs" Exclude="../../games/*/il-patches/**/tests/**" />
+    <Compile Include="../../core/il-patches/**/*.cs" Exclude="../../core/il-patches/**/tests/**" />
+    <Compile Remove="GamePatches/**" />
   </ItemGroup>
 
   <ItemGroup>

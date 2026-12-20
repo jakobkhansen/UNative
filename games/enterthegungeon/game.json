@@ -19,10 +19,13 @@
     "bundles": "StreamingAssets/Assets"
   },
 
-  "ilPatches": "enterthegungeon",
+  "ilPatches": {
+    "core": ["streaming-assets", "screen-resolutions", "windows-imports", "incontrol-android", "stringbuilder-length"],
+    "game": true
+  },
 
   "nativeLibraries": [
-    { "name": "akwwise", "installAs": "libAkSoundEngine.so", "version": 2 }
+    { "name": "wwise2017", "installAs": "libAkSoundEngine.so", "version": 3 }
   ],
 
   "features": [],

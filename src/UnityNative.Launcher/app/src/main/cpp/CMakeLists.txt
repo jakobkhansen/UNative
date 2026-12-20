@@ -80,3 +80,14 @@ foreach(list ${GAME_NATIVE_LISTS})
     file(RELATIVE_PATH rel ${GAMES_DIR} ${dir})
     add_subdirectory(${dir} ${CMAKE_BINARY_DIR}/games/${rel})
 endforeach()
+
+# Shared ones the same way: core/native/<target>/, for libraries that are not
+# about one game (a stand-in for a middleware SDK, say). A game lists them in
+# "nativeLibraries" exactly like its own.
+set(CORE_NATIVE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../../../../core/native)
+file(GLOB CORE_NATIVE_LISTS ${CORE_NATIVE_DIR}/*/CMakeLists.txt)
+foreach(list ${CORE_NATIVE_LISTS})
+    get_filename_component(dir ${list} DIRECTORY)
+    get_filename_component(name ${dir} NAME)
+    add_subdirectory(${dir} ${CMAKE_BINARY_DIR}/core/${name})
+endforeach()

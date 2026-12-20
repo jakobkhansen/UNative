@@ -17,6 +17,7 @@
   "stubMissingApi": true,
   "managedEtc": true,
   "inlineStreamedTextures": true,
+  "ilPatches": ["argb32-textures"],
   "enginePatches": [
     {
       "version": "2017.4.27f1",

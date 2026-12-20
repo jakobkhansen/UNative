@@ -21,11 +21,11 @@ anything we ship.
 ## The contract
 
 A game's `game.json` says which modules it takes and what the assembly is
-called (Silksong's, for example):
+called, for example:
 
 ```json
 "patches": {
-  "assembly": "SilksongPatches",
+  "assembly": "MyGamePatches",
   "core": ["base", "perf", "inputsystem", "dualscreen"]
 }
 ```
@@ -48,7 +48,7 @@ On the device:
 Core modules must compile **without any game assembly**: the class library,
 Unity's engine modules, `UnityEngine.UI` and `Unity.InputSystem` only. Anything
 that names a game type (`HeroController`, `PlayerData`, `InventoryItem*`,
-`TeamCherry.*`, PlayMaker, InControl, a game's vendored TextMeshPro, ...) or
+a studio's own libraries, PlayMaker, InControl, a game's vendored TextMeshPro, ...) or
 carries a game's art or rules belongs to that game. A module may depend on
 `base`; `dualscreen` does.
 
@@ -57,7 +57,7 @@ carries a game's art or rules belongs to that game. A module may depend on
 | module | | entry points |
 | --- | --- | --- |
 | `base` | `Settings` reads the launcher's settings file (`Parse` and `IsTrue` are its pure halves, tested off the device); `InjectionProbe` proves the assembly is live and logs those settings; `ProfilerTopMarkers` logs the heaviest profiler markers (dev players); `FrameDeadlineHint` reports each frame's work to Android's performance hints when Direct present is on | 3 |
-| `shaderwarmup` | `ShaderWarmup` calls `Shader.WarmupAllShaders()` after every scene load, to cut first-encounter hitches. Only for a game with few enough shader variants: on Cult of the Lamb (~9,500 converted Vulkan variants) the call never returned and the game never drew a frame | 1 |
+| `shaderwarmup` | `ShaderWarmup` calls `Shader.WarmupAllShaders()` after every scene load, to cut first-encounter hitches. Only for a game with few enough shader variants: on a game with ~9,500 converted Vulkan variants the call never returned and the game never drew a frame | 1 |
 | `perf` | `PerfOverlay`, the on-device performance readout and log | 1 |
 | `inputsystem` | `TapLatch`: a gamepad tap or quick re-press shorter than a frame is held for one frame instead of lost; `TriggerClick`: a trigger's digital click (ZL/ZR on Switch pads, Thor "Digital" triggers, a light tap) counts as a full pull; `PadEventOrder`: an Android pad's events are applied in arrival order, so two buttons changing at once are never dropped as "stale" | 3 |
 | `dualscreen` | the second-screen framework: `DsPresentation` (the second display's camera and canvas), `DsTouch`/`DsInput` (touch and gestures), `DsLayout`, `DsShell` (tabs, slide, routing), `IDsScreen`, `DsActions`, `DsCursor`, `DsWidgets`, `DsTheme`, `DsRuleArt`, `DsTitleCard`, `DsTestCard`, `DsConfig` -- and `DsGame`, the seam a game plugs into | none: the game bootstraps it |
@@ -76,10 +76,10 @@ it builds the shell:
   framework as plain `Graphic`s;
 - its screens, each with its tab art: `shell.Register(screen, () => sprite)`;
 - optionally more members on `DsTheme` and `DsWidgets`, which are `partial` for
-  exactly that (Silksong adds its fonts, tool colours and `DsWidgets.Label`).
+  exactly that (a game can add its fonts, colours and `DsWidgets.Label`).
 
-Silksong's `DualScreenV2` and `DsSilksong` are the worked example. See
-`games/silksong/docs/DUALSCREEN-V2.md` and `games/silksong/docs/DUALSCREEN-V3.md` for the design.
+The games under `games/` whose `patches.core` lists `dualscreen` are the worked
+examples; their `docs/` describe their designs.
 
 ## Entry points
 
@@ -118,17 +118,16 @@ fail.
 ## Check before you build
 
 ```sh
-pwsh tools/patches/check.ps1 -Game silksong            # or: make check GAME=silksong
-pwsh tools/patches/check.ps1 -Game silksong -CoreOnly  # core modules, no game assemblies
-pwsh tools/patches/check.ps1 -Game cultofthelamb       # Unity 2022.3
+pwsh tools/patches/check.ps1 -Game <id>            # or: make check GAME=<id>
+pwsh tools/patches/check.ps1 -Game <id> -CoreOnly  # core modules, no game assemblies
 ```
 
 Compiles the game's sources -- its core modules plus its own patches -- against
 your depot in about ten seconds, exactly as the device does: the same split of
 Unity's Android player assemblies for the engine and the depot's own for the
 game. It needs `make player`, and a copy of the game: `<game id>-install/`
-beside the repo by default (or the sibling `game.json`'s `dev.depot` names --
-`cultofthelamb-install-macos` for Cult of the Lamb), or wherever
+beside the repo by default (or the folder the game's `game.json` `dev.depot`
+names), or wherever
 `UNITYNATIVE_DEPOT` or `-Depot` points. The depot is deliberately not in the
 checkout. It also fails if an entry point names a class that none of the
 sources declares.
@@ -136,8 +135,8 @@ sources declares.
 The engine assemblies are those of the Unity version the depot was made with
 (read from its `globalgamemanagers`, mapped through `unity.engineForGame`):
 `%USERPROFILE%\.cache\unitynative\unity-player-<version>` when that module has
-been fetched, else the default `unity-player`. So Cult of the Lamb compiles
-against 2022.3 and Silksong against Unity 6; `-Player` overrides it.
+been fetched, else the default `unity-player`. So each game compiles against
+its own engine line; `-Player` overrides it.
 
 Run it bare: piping its output (`| Select-Object`, `| Select-String`) deadlocks
 it.
@@ -145,8 +144,8 @@ it.
 Worth the habit: a patch build is ~3 minutes of APK plus ~4 minutes of on-device
 IL2CPP, so a mistyped API used to cost seven minutes and a logcat to find. It
 has already caught a `ReadSource` value that does not exist, a TextMeshPro
-property spelled differently in Team Cherry's fork, and a missing
-`TeamCherry.TK2D` reference.
+property spelled differently in a game's own fork of a library, and a
+missing assembly reference.
 
 For the dual-screen layout, HUD routing and input regressions:
 

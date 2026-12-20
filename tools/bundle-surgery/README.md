@@ -21,16 +21,17 @@ dotnet tools/bundle-surgery/bin/Release/net8.0/BundleSurgery.dll   # usage
 | `Commands/` | One file per command or family of commands |
 | `Shaders/` | Metal/D3D11 to Vulkan conversion through libshadertool (`tools/shadertool`) |
 | `tests/` | Python unittests with synthetic fixtures |
-| `../../games/<name>/il-patches/` | A game's own IL patches, compiled in by the csproj |
+| `../../core/il-patches/<name>/` | The shared IL patch modules, compiled in by the csproj |
+| `GamePatches/` | Builds each game's own IL patches (`games/<name>/il-patches/`) into an assembly of its own |
 
 ## Commands
 
 | Command | Used by |
 | --- | --- |
-| `extract-vulkan-android <in> <out>` | Player image of a depot that already ships Vulkan (Silksong) |
-| `retarget-tree <src> <dst>` | Content retarget, Vulkan slice (Silksong). Unchanged by the flags below |
+| `extract-vulkan-android <in> <out>` | Player image of a depot that already ships Vulkan |
+| `retarget-tree <src> <dst>` | Content retarget, Vulkan slice. Unchanged by the flags below |
 | `retarget-tree <src> <dst> --all-files` | The same over every file, for AssetBundles without a `.bundle` extension (game.json `player.bundles`) |
-| `retarget-tree <src> <dst> --convert-shaders [--originals <dir>]` | Content retarget with shader recompilation (Cult of the Lamb). The original of every converted bundle is kept under `<dir>` and is the input of every later run |
+| `retarget-tree <src> <dst> --convert-shaders [--originals <dir>]` | Content retarget with shader recompilation (a depot without Vulkan shaders). The original of every converted bundle is kept under `<dir>` and is the input of every later run |
 | `vulkan-shaders <in> <out>` | Player image of a Metal/D3D11 depot |
 | `set-unity-version <file> <version>` | Player image |
 | `set-graphics-apis <globalgamemanagers> <ids>` | Player image (`21` = Vulkan) |
@@ -39,7 +40,7 @@ dotnet tools/bundle-surgery/bin/Release/net8.0/BundleSurgery.dll   # usage
 | `patch-catalog-path <in> <out> <abs-path>` | Addressables catalog |
 | `redirect-file-replace <Assembly-CSharp.dll> <SafeIo.dll>` | `safe-io` step (`core/safe-io`) |
 | `add-facades <asm-dir> <facades-dir>` | IL2CPP staging of a game whose assemblies need .NET facades |
-| `patch-game <game-id> <asm-dir>` | `il-patches` step |
+| `patch-game <asm-dir> [--module <name>]... [--plugin <dll>]...` | IL2CPP staging: the engine line's and game's shared modules, then the game's own patch assembly |
 | `stub-missing <asm-dir> <reference-dir>` | IL2CPP staging on an engine line without UnityLinker (2017.4): throwing stubs for the engine types and members the assemblies use and the Android engine lacks, shaped after `<reference-dir>` (the depot's own assemblies) |
 | `native-exports <asm-dir> <library> <out>` | `fmod-bridge` step: `X(name, index)` lines for `fmod_exports.inc` |
 | `shader-report <file> [--programs]`, `sampler-probe <file>`, `metal-probe <in> <out-dir>` | Diagnostics |
@@ -52,10 +53,17 @@ that fails. Never commit either output.
 
 ## A game's IL patches
 
-`patch-game <id>` runs the `IGamePatches` implementation whose `GameId` is
-`<id>` (`Commands/PatchGame.cs`). Each lives in `games/<name>/il-patches/*.cs`;
-the csproj compiles those in and the registry finds them by reflection, so
-the tool itself names no game. `GamePatchContext.Patch` loads, patches and
+`patch-game` runs, in order, the shared modules named with `--module`
+(`IIlPatchModule` implementations in `core/il-patches/<name>/`, compiled into
+this tool and found by reflection) and then every `IGamePatches` in the
+assemblies given with `--plugin`. A game's own patches
+(`games/<name>/il-patches/*.cs`) are not compiled into this tool:
+`GamePatches/GamePatches.csproj`, run by `make surgery` through
+`GamePatches/build-game-patches.sh`, builds them into
+`bin/games/<id>/IlPatches.dll`, which Gradle stages into the game's assets.
+So changing one game's patches changes that game's build and no other, and
+the tool itself names no game. `GamePatchContext.GameAssemblies` lists the
+game's own assemblies for a module that has to look through all of them. `GamePatchContext.Patch` loads, patches and
 writes back one assembly; `AssemblyMethod` imports a method of the port's own
 runtime assembly for the patch to call; `Il` has the Cecil helpers.
 

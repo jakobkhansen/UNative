@@ -40,7 +40,7 @@ APK     ?= $(APK_DIR)/UnityNative-$(VERSION).apk
 FILES   := /sdcard/Android/data/$(PKG)/files
 
 .PHONY: help dev dev-fast device-wipe install logcat game-logcat build-log \
-        game-reset check mod-check surgery shadertool player devices clean \
+        game-reset check mod-check surgery survey shadertool player devices clean \
         docker-image docker-apk docker-up docker-dev docker-down docker-shell
 
 help: ## Show this help
@@ -119,8 +119,13 @@ devices: ## List connected devices
 
 # ─── inputs to the build ────────────────────────────────────────────────────
 
-surgery: ## Build bundle-surgery (Gradle stages it into the APK)
+surgery: ## Build bundle-surgery and each game's IL patches (Gradle stages them into the APK)
 	dotnet build -c Release tools/bundle-surgery/BundleSurgery.csproj
+	bash tools/bundle-surgery/GamePatches/build-game-patches.sh
+
+survey: ## Survey a game's depot on the PC, the first step of a port (DEPOT=<dir> [APPID=<steam app id>])
+	@test -n "$(DEPOT)" || { echo "usage: make survey DEPOT=../<depot folder> [APPID=<id>]"; exit 2; }
+	dotnet tools/bundle-surgery/bin/Release/net8.0/BundleSurgery.dll survey "$(DEPOT)" $(if $(APPID),--appid $(APPID))
 
 # libshadertool for this machine, so bundle-surgery can recompile shaders on a
 # PC as well (vulkan-shaders, retarget-tree --convert-shaders):

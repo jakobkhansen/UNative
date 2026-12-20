@@ -104,6 +104,13 @@ object SaveDir {
     fun prepare(context: Context, game: Game = Games.current) {
         try {
             val profile = SaveProfile.of(game) ?: return
+            // Hints for Steam's own rules may leave the folder to them; then
+            // only the adopted folders below are this step's business.
+            if (profile.dir.isEmpty()) {
+                val root = persistentDataPath(context, game)
+                for (name in profile.adopt) File(root, name).takeIf { it.isDirectory }?.let(::adopt)
+                return
+            }
             val dir = of(context, profile, game)
             if (!dir.isDirectory) {
                 // The game may not create this itself -- Silksong's

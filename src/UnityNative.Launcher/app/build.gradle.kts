@@ -481,10 +481,28 @@ fun readGame(dir: File): Map<*, *> {
     val core = ((json["patches"] as? Map<*, *>)?.get("core") as? List<*>).orEmpty()
     core.forEach { if (!File(coreRoot, "patches/$it").isDirectory) fail("no core patch module \"$it\"") }
     nativeLibrariesOf(dir).forEach {
-        if (!File(dir, "native/$it/CMakeLists.txt").isFile) fail("nativeLibraries: no native/$it/CMakeLists.txt")
+        if (nativeLibraryDir(dir, it) == null) fail("nativeLibraries: no native/$it/ here or in core/native/")
+    }
+    // IL patches: shared modules by name, and the game's own il-patches/
+    // exactly when "game" says so (they are built into an assembly of their
+    // own; see tools/bundle-surgery/GamePatches).
+    val ownIlPatches = File(dir, "il-patches").isDirectory
+    when (val il = json["ilPatches"]) {
+        null -> if (ownIlPatches) fail("has il-patches/ but no \"ilPatches\": {\"game\": true}")
+        is Map<*, *> -> {
+            (il["core"] as? List<*>).orEmpty().forEach {
+                if (!File(coreRoot, "il-patches/$it").isDirectory) fail("no core IL patch module \"$it\" (core/il-patches/)")
+            }
+            if ((il["game"] == true) != ownIlPatches) fail("ilPatches.game must be true exactly when il-patches/ exists")
+        }
+        else -> fail("ilPatches is {\"core\": [modules], \"game\": true|false}")
     }
     return json
 }
+
+/** Where a native library target's sources are: the game's own native/, else the shared core/native/. */
+fun nativeLibraryDir(gameDir: File, name: String): File? =
+    listOf(File(gameDir, "native/$name"), File(coreRoot, "native/$name")).firstOrNull { File(it, "CMakeLists.txt").isFile }
 
 /**
  * The CMake targets a game's game.json declares in "nativeLibraries", each
@@ -506,7 +524,7 @@ fun nativeLibrariesOf(dir: File): List<String> {
 /** Every game's native library targets. A function, so the android block above can ask before the vals below exist. */
 fun gameNativeLibraries(): List<String> =
     rootProject.file("../../games").listFiles { f -> File(f, "game.json").isFile }.orEmpty()
-        .sortedBy { it.name }.flatMap { nativeLibrariesOf(it) }
+        .sortedBy { it.name }.flatMap { nativeLibrariesOf(it) }.distinct()
 
 val gameDirs: List<File> = gamesRoot.listFiles { f -> File(f, "game.json").isFile }.orEmpty().sortedBy { it.name }
 
@@ -523,6 +541,13 @@ val stageGames by tasks.registering(Sync::class) {
         from(File(dir, "patches")) {
             exclude("**/tests/**", "**/*.md")
             into("$id/patches")
+        }
+        // The game's own IL patches, built by `make surgery` into an assembly
+        // of their own; patch-game loads it as a plugin.
+        if (File(dir, "il-patches").isDirectory) {
+            val built = rootProject.file("../../tools/bundle-surgery/bin/games/$id/IlPatches.dll")
+            if (!built.isFile) throw GradleException("$id's IL patches are not built. Run: make surgery")
+            from(built) { into("$id/il-patches") }
         }
         id
     }
@@ -549,6 +574,15 @@ val stageCore by tasks.registering(Sync::class) {
         into("engines")
     }
     into(layout.projectDirectory.dir("src/main/assets/core"))
+    doFirst {
+        // An engine line's IL patch modules must exist, like a game's.
+        File(coreRoot, "engines").listFiles { f -> f.name.endsWith(".json") }.orEmpty().forEach { f ->
+            val json = groovy.json.JsonSlurper().parse(f) as Map<*, *>
+            (json["ilPatches"] as? List<*>).orEmpty().forEach {
+                if (!File(coreRoot, "il-patches/$it").isDirectory) throw GradleException("${f.path}: no core IL patch module \"$it\"")
+            }
+        }
+    }
 }
 tasks.named("preBuild") { dependsOn(stageCore) }
 

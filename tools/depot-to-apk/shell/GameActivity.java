@@ -95,11 +95,14 @@ public class GameActivity extends PlayerActivity
     //   UNITYNATIVE_GAME           the game's id
     //   UNITYNATIVE_GAME_FILES     its internal directory (getFilesDir above)
     //   UNITYNATIVE_GAME_EXTERNAL  its external directory (getExternalFilesDir(null))
+    //   UNITYNATIVE_GAME_DATA      its data folder in the game's files, where the
+    //                              launcher found it (data-path.txt)
     //
     // A value that does not exist is unset rather than left over.
     static final String ENV_GAME = "UNITYNATIVE_GAME";
     static final String ENV_GAME_FILES = "UNITYNATIVE_GAME_FILES";
     static final String ENV_GAME_EXTERNAL = "UNITYNATIVE_GAME_EXTERNAL";
+    static final String ENV_GAME_DATA = "UNITYNATIVE_GAME_DATA";
 
     private void exportGameEnvironment()
     {
@@ -107,6 +110,8 @@ public class GameActivity extends PlayerActivity
         setenv(ENV_GAME, gameId());
         setenv(ENV_GAME_FILES, getFilesDir().getAbsolutePath());
         setenv(ENV_GAME_EXTERNAL, ext == null ? null : ext.getAbsolutePath());
+        java.io.File data = ext == null ? null : recordedPath(new java.io.File(ext, "data-path.txt"));
+        setenv(ENV_GAME_DATA, data == null ? null : data.getAbsolutePath());
     }
 
     private static void setenv(String name, String value)
@@ -645,7 +650,12 @@ public class GameActivity extends PlayerActivity
 
     private static java.io.File recordedContentDir(java.io.File ext)
     {
-        java.io.File f = new java.io.File(ext, "content-path.txt");
+        return recordedPath(new java.io.File(ext, "content-path.txt"));
+    }
+
+    /** A path the launcher wrote down for this process (DepotLocation.relink), or null. */
+    private static java.io.File recordedPath(java.io.File f)
+    {
         if (!f.isFile()) return null;
         try
         {
@@ -657,7 +667,7 @@ public class GameActivity extends PlayerActivity
         }
         catch (Exception e)
         {
-            android.util.Log.e(TAG, "could not read the content path: " + e);
+            android.util.Log.e(TAG, "could not read " + f + ": " + e);
             return null;
         }
     }

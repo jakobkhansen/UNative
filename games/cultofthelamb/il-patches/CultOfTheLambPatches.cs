@@ -5,10 +5,11 @@ using static BundleSurgery.Il;
 
 namespace BundleSurgery.Games.CultOfTheLamb;
 
-// Cult of the Lamb's IL patches: `bundle-surgery patch-game cultofthelamb
-// <assembly-dir>`, run on the staged assemblies before IL2CPP converts them.
+// Cult of the Lamb's IL patches, run by bundle-surgery patch-game on the
+// staged assemblies before IL2CPP converts them.
 //
-// Compiled into bundle-surgery (see its csproj) but kept here, with the game.
+// Built into the game's own IlPatches.dll (tools/bundle-surgery/GamePatches),
+// which the APK carries with the game.
 // The calls they insert go to the game's runtime assembly, CotlAndroid.Runtime,
 // compiled from games/cultofthelamb/patches and staged beside the game's own.
 // Bump the converter's patch version whenever these change, so built devices
@@ -18,9 +19,6 @@ internal sealed class CultOfTheLambPatches : IGamePatches
     const string Runtime = "CotlAndroid.Runtime";
     const int RewiredAndroid = 7, RewiredIl2Cpp = 2;
     const int RewiredWindows = 1, RewiredMac = 4, RewiredMono = 0;
-
-    public string GameId => "cultofthelamb";
-
     GamePatchContext context = null!;
 
     public void Apply(GamePatchContext context)

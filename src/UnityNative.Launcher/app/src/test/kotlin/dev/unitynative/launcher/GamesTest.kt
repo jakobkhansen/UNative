@@ -89,7 +89,7 @@ class GamesTest {
                "recipe": ${steps.joinToString(",", "[", "]") { "\"$it\"" }}}""",
             emptyList(),
         )
-        val fields = """"ilPatches": "test", "fmod": {"macho": "Test.app/fmodstudio"},"""
+        val fields = """"ilPatches": {"game": true}, "fmod": {"macho": "Test.app/fmodstudio"},"""
         val good = listOf("acquire", "engine", "engine-patch:gamepad-keys", "il-patches", "il2cpp", "native",
             "fmod-bridge", "steam-stub", "player-image")
         assertEquals(good, Recipe.of(game(good, fields)))

@@ -7,7 +7,7 @@ project(AkStandin C)
 #   cmake -G Ninja -DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake \
 #         -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 -DCMAKE_BUILD_TYPE=Release ..
 # As a subproject: add_subdirectory(<this dir>) gives the target `AkSoundEngine`; set AKSTANDIN_TARGET first
-# to name it otherwise (UnityNative: `akwwise`, see README.md). The output is lib<target>.so.
+# to name it otherwise (UnityNative: `wwise2017`, see README.md). The output is lib<target>.so.
 # Other hosts (Linux/macOS) build it with the null output (no device; the host test renders).
 
 set(CMAKE_C_STANDARD 11)

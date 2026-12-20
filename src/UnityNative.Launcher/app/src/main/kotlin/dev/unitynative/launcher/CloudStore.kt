@@ -67,9 +67,12 @@ sealed class CloudAccount {
         override val label get() = "Steam"
         override suspend fun open(context: Context): CloudStore {
             val game = Games.current
-            val explicit = SaveProfile.of(game)
-            if (explicit != null && explicit.steam == null) throw IOException("${game.name} has no Steam Cloud saves")
-            return SteamCloudStore(credentials, game.steamOrThrow.appId, explicit)
+            val profile = SaveProfile.of(game)
+            return if (SaveProfile.isAuto(game)) {
+                SteamCloudStore(credentials, game.steamOrThrow.appId, explicit = null, hints = profile)
+            } else {
+                SteamCloudStore(credentials, game.steamOrThrow.appId, explicit = profile, hints = null)
+            }
         }
 
         /**
@@ -88,7 +91,8 @@ sealed class CloudAccount {
             val layout = profile.gog ?: throw IOException("${game.name} has no GOG cloud saves")
             return GogCloudStore.open(context, profile, layout)
         }
-        override fun syncs(game: Game) = game.gog != null && SaveProfile.of(game)?.gog != null
+        override fun syncs(game: Game) =
+            game.gog != null && SaveProfile.of(game)?.let { it.gog != null && it.dir.isNotEmpty() } == true
     }
 
     companion object {
@@ -153,8 +157,10 @@ sealed class CloudAccount {
 class SteamCloudStore(
     private val credentials: TokenStore.Credentials,
     private val appId: Int,
-    /** The game's "cloud" section, or null to read Steam's Auto-Cloud rules. */
+    /** The game's "cloud" section with its Steam layout, or null to read Steam's Auto-Cloud rules. */
     explicit: SaveProfile?,
+    /** With [explicit] null: the "cloud" section's hints, if it has one. */
+    private val hints: SaveProfile? = null,
 ) : CloudStore {
 
     private val session = SteamSession()
@@ -175,12 +181,13 @@ class SteamCloudStore(
     }
 
     private fun autoProfile(): SaveProfile {
-        val rules = SteamAutoCloud.rules(session.steamClient, appId)
+        val (rules, overrides) = SteamAutoCloud.rules(session.steamClient, appId)
         LauncherLog.log(
             "Cloud: Steam Auto-Cloud for $appId: " +
-                rules.joinToString().ifEmpty { "no rules" },
+                rules.joinToString().ifEmpty { "no rules" } +
+                if (overrides.isEmpty()) "" else "; overrides ${overrides.joinToString()}",
         )
-        val profile = SteamAutoCloud.profile(rules).getOrThrow()
+        val profile = SteamAutoCloud.profile(rules, overrides, hints).getOrThrow()
         LauncherLog.log("Cloud: saves in persistentDataPath/${profile.dir}, files ${profile.files}, cloud ${profile.steam?.root}")
         return profile
     }
@@ -246,6 +253,9 @@ class SteamCloudStore(
  */
 internal object SteamCloudLayout {
 
+    /** An individual account's 64-bit SteamID is this plus its 32-bit account id. */
+    private const val STEAM_ID64_BASE = 76561197960265728L
+
     /**
      * The cloud-path prefix (everything up to and including the last '/') of
      * the save folder.
@@ -269,6 +279,7 @@ internal object SteamCloudLayout {
      */
     fun prefix(names: List<String>, layout: SaveProfile.Steam, accountId: Long): String {
         val folder = layout.folder.replace("{accountId}", accountId.toString())
+            .replace("{steamId64}", (STEAM_ID64_BASE + accountId).toString())
         val sub = if (folder.isEmpty()) "" else "$folder/"
         if (layout.root != null) {
             val canonical = layout.root + sub

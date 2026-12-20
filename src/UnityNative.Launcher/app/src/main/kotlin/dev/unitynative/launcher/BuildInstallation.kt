@@ -34,11 +34,26 @@ object BuildInstallation {
                 for (name in names) walk("$path/$name")
             }
         }
-        // The tools, the shared patch modules and recipes, and this game's
-        // own folder (game.json and patches): a change to any of them is a
-        // different build. Another game's folder is not.
+        // What this game's build is made with, and nothing else, so that a
+        // change made for one game -- or one engine line -- does not send
+        // every other game back to be rebuilt:
+        //   * the tools (ondevice/: bundle-surgery with the shared IL patch
+        //     modules, the build scripts, ...), which every build runs;
+        //   * the recipes, and this game's engine line with the files it
+        //     names (its own build script, say), not the other lines;
+        //   * the shared C# patch modules this game compiles in, not the rest;
+        //   * this game's own folder (game.json, patches, IL patches).
         walk("ondevice")
-        walk("core")
+        walk("core/recipes")
+        val line = engine.takeIf { it != "unknown" }?.let(EngineProfile::lineOf)
+        val lineFile = line?.let { "${EngineProfile.ASSET_DIR}/$it.json" }
+        if (lineFile != null && assets.list(EngineProfile.ASSET_DIR).orEmpty().contains("$line.json")) {
+            walk(lineFile)
+            EngineProfile.known(line)?.let { p -> p.buildScript.takeIf { it.startsWith("core/") }?.let(::walk) }
+        } else {
+            walk(EngineProfile.ASSET_DIR)
+        }
+        for (module in game.coreModules) walk("core/patches/$module")
         walk(game.assetDir)
         // 3: the content link moved to files/a/<key> (PlayerImage.contentRoot),
         // and a catalog repointed for the old layout points at nothing.

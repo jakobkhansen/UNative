@@ -7,7 +7,7 @@
 // hands those over through this one interface, once, before the shell is
 // built:
 //
-//     DsGame.Use(new DsSilksong());
+//     DsGame.Use(new MyGameDualScreen());
 //
 // Tab icons are not here: each screen's comes with its registration, see
 // DsShell.Register.

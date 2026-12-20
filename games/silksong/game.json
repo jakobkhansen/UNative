@@ -22,11 +22,7 @@
   },
 
   "cloud": {
-    "dir": "default",
-    "files": ["*"],
-    "prune": ["*.bak*"],
-    "strandedTemps": ["*.dat.new"],
-    "steam": { "root": "%WinAppDataLocalLow%Team Cherry/Hollow Knight Silksong/", "folder": "{accountId}" },
+    "dir": "default", "files": ["*"], "prune": ["*.bak*"], "strandedTemps": ["*.dat.new"],
     "gog": { "location": "saves" }
   },
 

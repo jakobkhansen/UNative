@@ -1,4 +1,4 @@
-# wwise-standin — a Wwise 2017.2 stand-in for Enter the Gungeon on Android
+# wwise-standin — a Wwise 2017.2 stand-in for Unity games on Android
 
 `libAkSoundEngine.so` (Android arm64-v8a, minSdk 26) implements the C API that the Wwise 2017.2
 Unity integration calls through P/Invoke (`[DllImport("AkSoundEngine")]`, the SWIG `CSharp_*`
@@ -131,7 +131,7 @@ notices in `NOTICE.md`.
 
 - No effects: EQ, reverb (the Foyer aux bus), delay, compressor, peak limiter and the effect
   plug-ins are bypassed; aux sends (user and game-defined) are ignored. HDR is not modelled.
-- Bus ducking is parsed but not applied (ETG's banks define none).
+- Bus ducking is parsed but not applied (the banks it was validated with define none).
 - Music: stingers, transition segments, "continue to play" on switch change, custom/next-cue sync
   (treated as next bar), exact fade curves (linear) and fade offsets are simplified; music sync,
   marker, duration and MIDI callbacks are never sent (only `AK_EndOfEvent` and `AK_Bank`).
@@ -149,7 +149,7 @@ notices in `NOTICE.md`.
 ## The export list
 
 `tools/gen_exports.py <decompiled Assembly-CSharp dir>` (default:
-`../etg-analysis/decomp/Assembly-CSharp`) parses every `[DllImport("AkSoundEngine")] extern` of
+a game's decompiled `Assembly-CSharp`) parses every `[DllImport("AkSoundEngine")] extern` of
 `AkSoundEnginePINVOKE.cs` (1008) and the SWIG wrapper classes, and writes `gen/`:
 
 - C types from IL2CPP's default marshalling on arm64: `LPWStr` strings → `const uint16_t*`
@@ -208,7 +208,7 @@ Environment variables: `AKSTANDIN_LOG` (0 debug … 3 errors only; default 1), `
 (voice cap, default 96), `AKSTANDIN_RATE` (host null output rate, default 48000). On Android the
 log goes to logcat with tag `AkStandin`.
 
-## Test results (Enter the Gungeon banks, Windows ARM64 host)
+## Test results (a shipping game's banks, Windows ARM64 host)
 
 - Bank reader: Init.bnk 36 HIRC objects, SFX.bnk 6007 objects (3247 nodes, 1487 actions, 1196
   events, 13 attenuations) — **0 objects that do not read to their exact size**; SFX.bnk parses
@@ -240,9 +240,9 @@ log goes to logcat with tag `AkStandin`.
   `Init.bnk` and `SFX.bnk`) and from the added paths. Nothing else to configure: no environment,
   no conversion step, no extra files. Output is AAudio; the log tag is `AkStandin`.
 
-In UnityNative this copy lives in `games/enterthegungeon/native/akwwise/standin/`; the parent
-`CMakeLists.txt` sets `AKSTANDIN_TARGET akwwise`, the APK carries `libakwwise.so`, and the
-game's `nativeLibraries` entry has the `native-libs` recipe step install it as
+In UnityNative this copy lives in `core/native/wwise2017/standin/`; the parent
+`CMakeLists.txt` sets `AKSTANDIN_TARGET akwwise`, the APK carries `libakwwise.so`, and a game's
+`nativeLibraries` entry has the `native-libs` recipe step install it as
 `libAkSoundEngine.so`. Bump that entry's `version` when the library changes so installed
 games pick it up. To refresh the copy, copy `CMakeLists.txt`, `src/`, `gen/`, `third_party/`,
 `NOTICE.md` and `README.md` from the standalone project over it.

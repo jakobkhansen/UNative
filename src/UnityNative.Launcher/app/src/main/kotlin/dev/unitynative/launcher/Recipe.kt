@@ -36,9 +36,11 @@ object Recipe {
     const val MODS = "mods"
 
     /**
-     * The game's IL patches (game.json "ilPatches"), applied by bundle-surgery
-     * to the staged assemblies inside the conversion. Listed before il2cpp,
-     * whose staging is where they run.
+     * The game's IL patches (game.json "ilPatches": shared modules from
+     * core/il-patches and the game's own il-patches/), applied by
+     * bundle-surgery to the staged assemblies inside the conversion. Listed
+     * before il2cpp, whose staging is where they run. The engine line's own
+     * modules are applied with or without this step.
      */
     const val IL_PATCHES = "il-patches"
 
@@ -116,7 +118,7 @@ object Recipe {
                 throw IOException("${game.id}: $step must come before $then")
             }
         }
-        if (IL_PATCHES in steps && ilPatches(game) == null) {
+        if (IL_PATCHES in steps && ilPatches(game).isEmpty) {
             throw IOException("${game.id}: the recipe has $IL_PATCHES but game.json has no \"ilPatches\"")
         }
         if (FMOD_BRIDGE in steps && FmodLibrary.machO(game) == null) {
@@ -129,9 +131,25 @@ object Recipe {
         return steps
     }
 
-    /** game.json "ilPatches": whose patches bundle-surgery's patch-game applies. */
-    fun ilPatches(game: Game): String? =
-        game.raw.optString("ilPatches").takeIf { it.isNotEmpty() }
+    /**
+     * IL patches for one conversion: shared modules by name (core/il-patches)
+     * and whether the game's own patches (games/<name>/il-patches, staged as
+     * games/<id>/il-patches/IlPatches.dll) apply too.
+     */
+    data class IlPatches(val gameId: String, val modules: List<String>, val game: Boolean) {
+        val isEmpty: Boolean get() = modules.isEmpty() && !game
+
+        /** These, after the engine line's own modules. */
+        fun withEngine(engineModules: List<String>): IlPatches =
+            copy(modules = (engineModules + modules).distinct())
+    }
+
+    /** game.json "ilPatches": {"core": [modules], "game": true if games/<name>/il-patches exists}. */
+    fun ilPatches(game: Game): IlPatches {
+        val o = game.raw.optJSONObject("ilPatches") ?: return IlPatches(game.id, emptyList(), false)
+        val core = o.optJSONArray("core")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
+        return IlPatches(game.id, core, o.optBoolean("game", false))
+    }
 
     /**
      * What a game's installation depends on beyond the APK's assets and the

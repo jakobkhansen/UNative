@@ -4,8 +4,8 @@
 // The aim is the game's own look, borrowed rather than imitated -- fonts,
 // icons and strings taken from the running game, so the second screen reads as
 // part of it rather than as a mod of it. What can only come from a game lives
-// with that game, as another part of this class: Silksong's DsThemeFonts adds
-// its fonts (Display, Body) and tool colours. What is here is the framework's
+// with that game, as another part of this class: a game's DsThemeFonts adds
+// its fonts (Display, Body) and colours. What is here is the framework's
 // own and needs no game at all.
 
 #if UNITY_ANDROID && !UNITY_EDITOR

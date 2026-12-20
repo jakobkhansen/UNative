@@ -161,7 +161,7 @@ class PortJob(
             // it has. See Recipe.
             val mods = Mods.dir(context)
             var building = false
-            var ilPatches: String? = null
+            var ilPatches = Recipe.IlPatches(Games.current.id, emptyList(), false)
             for (step in Recipe.of(Games.current)) {
                 LauncherLog.log("recipe: $step")
                 if (step !in Recipe.TOOLS && step != Recipe.ACQUIRE && !building) {
@@ -342,8 +342,11 @@ class PortJob(
                     withContext(Dispatchers.IO) { Mods.ensure(mods) }
                 }
                 Recipe.IL2CPP -> {
-                    if (!Il2cppConverter.isPresent(out) || Il2cppConverter.isStale(out, mods, assets, ilPatches)) {
-                        Il2cppConverter.convert(unity, depot, context, out, mods, assets, ilPatches)
+                    // The engine line's own IL fixes apply to every game on
+                    // it; the game's join them when its recipe has the step.
+                    val patches = ilPatches.withEngine(UnityFetcher.profile(unity).ilPatches).takeUnless { it.isEmpty }
+                    if (!Il2cppConverter.isPresent(out) || Il2cppConverter.isStale(out, mods, assets, patches)) {
+                        Il2cppConverter.convert(unity, depot, context, out, mods, assets, patches)
                             .collect { busy(it.step, it.fraction, it.detail) }
                     }
                 }

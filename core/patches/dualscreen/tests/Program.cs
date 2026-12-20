@@ -3,7 +3,7 @@ using System.Linq;
 using UnityEngine;
 
 // The dual-screen framework's regressions: touch mapping, layout and gestures.
-// A game's own (Silksong's HUD, zoom slider, cycle row) live with the game, in
+// A game's own (its HUD, sliders, rows) live with the game, in
 // games/<name>/patches/tests.
 static class Program
 {

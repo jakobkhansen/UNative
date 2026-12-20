@@ -1,7 +1,7 @@
 // SafeIo -- File.Replace, for devices where File.Replace does not work.
 //
 // A game may commit its saves by writing a temp beside the real file and
-// swapping it in with File.Replace. Silksong, for example, does so for both a
+// swapping it in with File.Replace -- one game, for example, does so for both a
 // save and its shared data:
 //
 //     DesktopPlatform.WriteSaveSlot:  File.Replace(tmp, userN.dat, bak + n)

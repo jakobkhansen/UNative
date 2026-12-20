@@ -13,12 +13,7 @@
                "otherDepots": { "windows": 1313141 } }
   },
 
-  "cloud": {
-    "dir": "saves",
-    "files": ["*.json", "*.mp"],
-    "adopt": ["saves", "backup"],
-    "steam": { "folder": "saves", "fallbackRoot": "%GameInstall%" }
-  },
+  "cloud": { "adopt": ["saves", "backup"] },
 
   "player": {
     "graphicsApis": [21],
@@ -30,7 +25,7 @@
     "macho": "Cult Of The Lamb.app/Contents/PlugIns/fmodstudio.bundle/Contents/MacOS/fmodstudio"
   },
 
-  "ilPatches": "cultofthelamb",
+  "ilPatches": { "game": true },
 
   "patches": {
     "assembly": "CotlAndroid.Runtime",

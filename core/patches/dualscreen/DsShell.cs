@@ -130,7 +130,7 @@ public class DsShell
 
         _header = DsWidgets.Box(_root, "hud-header", DsTheme.Ground).rectTransform;
         DsWidgets.Place(_header, _layout.Hud);
-        // Whatever the game shows in the band -- its own HUD, for Silksong.
+        // Whatever the game shows in the band -- its own HUD, say.
         _hud = DsGame.CreateHeader(_header);
         if (_hud != null) _hud.Build(_header, _layout.Hud.width, _layout.Hud.height);
         DsWidgets.HRule(_header, "rule", DsTheme.Pad, _layout.Hud.height,

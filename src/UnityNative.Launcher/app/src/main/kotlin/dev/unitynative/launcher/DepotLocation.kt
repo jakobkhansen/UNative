@@ -71,6 +71,14 @@ object DepotLocation {
     private const val CONTENT_POINTER = "content-path.txt"
 
     /**
+     * The game's data folder (PlayerImage.depotData), written for the game's
+     * process the same way: the shell exports it as UNITYNATIVE_GAME_DATA,
+     * for anything in the game that has to reach its own files with System.IO
+     * (the streaming-assets IL patch module, a native stand-in).
+     */
+    private const val DATA_POINTER = "data-path.txt"
+
+    /**
      * Left in a picked folder by versions that used the folder in place, to
      * say that it belonged to the game. Removed when the folder is forgotten.
      * The name is what those versions, from when the app ported Silksong
@@ -226,7 +234,10 @@ object DepotLocation {
     fun forget(context: Context) {
         picked(context)?.let { File(it, MARKER).delete() }
         pointerFile(context)?.delete()
-        Games.externalDir(context)?.let { File(it, CONTENT_POINTER).delete() }
+        Games.externalDir(context)?.let {
+            File(it, CONTENT_POINTER).delete()
+            File(it, DATA_POINTER).delete()
+        }
     }
 
     /**
@@ -240,21 +251,26 @@ object DepotLocation {
      */
     fun relink(context: Context, depot: File) {
         PlayerImage.linkContent(File(PlayerImage.contentRootFor(context)), depot)
+        PlayerImage.depotData(depot)?.let { record(context, DATA_POINTER, it, "data") }
         val content = contentDir(depot) ?: return
-        val out = Games.externalDir(context)?.let { File(it, CONTENT_POINTER) } ?: return
+        record(context, CONTENT_POINTER, content, "content")
+    }
+
+    private fun record(context: Context, name: String, dir: File, what: String) {
+        val out = Games.externalDir(context)?.let { File(it, name) } ?: return
         try {
-            if (out.isFile && out.readText().trim() == content.absolutePath) return
-            val tmp = File(out.parentFile, "$CONTENT_POINTER.part")
-            tmp.writeText(content.absolutePath)
+            if (out.isFile && out.readText().trim() == dir.absolutePath) return
+            val tmp = File(out.parentFile, "$name.part")
+            tmp.writeText(dir.absolutePath)
             if (!tmp.renameTo(out)) {
                 tmp.delete()
                 throw java.io.IOException("rename to $out")
             }
-            LauncherLog.log("content: $content")
+            LauncherLog.log("$what: $dir")
         } catch (t: Throwable) {
-            // The link above is what the game reads; this only helps it repair
-            // that link on its own, so a failure here is not fatal.
-            LauncherLog.log("could not record the content path", t)
+            // The link above is what the game reads; these only help it repair
+            // that link, or find its own files, so a failure is not fatal.
+            LauncherLog.log("could not record the $what path", t)
         }
     }
 

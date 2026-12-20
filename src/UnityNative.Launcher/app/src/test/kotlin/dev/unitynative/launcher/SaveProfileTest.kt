@@ -3,52 +3,48 @@ package dev.unitynative.launcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class SaveProfileTest {
 
-    private fun profile(name: String) = SaveProfile.of(TestGames.load(File(TestGames.repo, "games/$name")))!!
+    private fun hints(json: String) = SaveProfile.parse(org.json.JSONObject(json))
 
     @Test fun everyGameWithACloudSectionHasAProfileThatParses() {
         for (dir in TestGames.dirs()) {
             val game = TestGames.load(dir)
-            if (game.raw.has("cloud")) assertNotNull(game.id, SaveProfile.of(game))
+            if (game.raw.optJSONObject("cloud") != null) assertNotNull(game.id, SaveProfile.of(game))
         }
     }
 
-    @Test fun silksongSyncsEveryFileButDotFilesAndPrunesItsRotatedBackups() {
-        val p = profile("silksong")
+    @Test fun hintsWithoutASteamLayoutLeaveItToSteamsRules() {
+        val p = hints("""{"dir": "default", "files": ["*"], "prune": ["*.bak*"], "strandedTemps": ["*.dat.new"], "gog": {"location": "saves"}}""")
         assertEquals("default", p.dir)
-        for (name in listOf("user1.dat", "user1.dat.bak3", "shared.dat", "user1_1.0.30000.dat", "restoreData2.dat")) {
-            assertTrue(name, p.syncs(name))
-        }
+        assertEquals(null, p.steam)
+        for (name in listOf("user1.dat", "user1.dat.bak3", "shared.dat")) assertTrue(name, p.syncs(name))
         assertFalse(p.syncs(".nomedia"))
         assertFalse(p.syncs(".user1.dat.part"))
         assertTrue(p.prunes("user1.dat.bak12"))
-        assertTrue(p.prunes("shared.dat.bak"))
         assertFalse(p.prunes("user1.dat"))
         assertTrue(p.isStrandedTemp("user2.dat.new"))
-        assertFalse(p.isStrandedTemp("user2.dat"))
-        assertEquals(SaveProfile.Steam("%WinAppDataLocalLow%Team Cherry/Hollow Knight Silksong/", "{accountId}", null), p.steam)
         assertEquals(SaveProfile.Gog("saves"), p.gog)
-        assertTrue(p.adopt.isEmpty())
+
+        val adoptOnly = hints("""{"adopt": ["saves", "backup"]}""")
+        assertEquals("", adoptOnly.dir)
+        assertTrue(adoptOnly.files.isEmpty())
+        assertEquals(listOf("saves", "backup"), adoptOnly.adopt)
     }
 
-    @Test fun cultOfTheLambSyncsWhatItsAutoCloudConfigDoesAndAdoptsCopiedInSaves() {
-        val p = profile("cultofthelamb")
-        assertEquals("saves", p.dir)
-        for (name in listOf("slot_0.mp", "meta_0.mp", "persistence.json", "settings.json", "SLOT_1.MP")) {
-            assertTrue(name, p.syncs(name))
-        }
-        assertFalse(p.syncs("slot_0.mp.bak"))
-        assertFalse(p.syncs("Player.log"))
-        assertFalse(p.prunes("slot_0.mp"))
-        assertEquals(listOf("saves", "backup"), p.adopt)
+    @Test fun anExplicitSteamLayoutStillNeedsItsFolder() {
+        val p = hints("""{"dir": "saves", "files": ["*.json", "*.mp"], "steam": {"folder": "saves", "fallbackRoot": "%GameInstall%"}}""")
         assertEquals(SaveProfile.Steam(null, "saves", "%GameInstall%"), p.steam)
-        assertNull(p.gog)
+        for (name in listOf("slot_0.mp", "persistence.json", "SLOT_1.MP")) assertTrue(name, p.syncs(name))
+        assertFalse(p.syncs("slot_0.mp.bak"))
+        try {
+            hints("""{"steam": {"folder": "saves", "fallbackRoot": "%GameInstall%"}}""")
+            throw AssertionError("a Steam layout without dir parsed")
+        } catch (_: java.io.IOException) {
+        }
     }
 
     @Test fun globsMatchWholeNamesOnly() {

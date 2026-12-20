@@ -10,8 +10,8 @@
 // and no GraphicRaycaster -- we own every rect on it and hit-test our own
 // rectangles -- so leaving raycastTarget on would only cost layout work.
 //
-// Labels need a game's font, so they are the game's part of this class (for
-// Silksong, DsWidgetsText) and reach the framework through DsGame.Label.
+// Labels need a game's font, so they are the game's part of this class (a
+// DsWidgetsText of its own) and reach the framework through DsGame.Label.
 
 #if UNITY_ANDROID && !UNITY_EDITOR
 using UnityEngine;

@@ -14,8 +14,9 @@ namespace BundleSurgery;
 // Layout:
 //   Commands/  one file per command or family of commands
 //   Shaders/   Metal/D3D11 -> Vulkan conversion, through libshadertool
-//   games/<name>/il-patches/ (outside this directory) a game's own IL
-//              patches, compiled in by the csproj; see Commands/PatchGame.cs
+//   core/il-patches/<name>/ (outside this directory) the shared IL patch
+//              modules, compiled in by the csproj; see Commands/PatchGame.cs
+//   GamePatches/  builds each game's own IL patches into an assembly of its own
 //
 // ─── Reference: Unity enum values you'll see while poking at bundles ────────
 //
@@ -82,7 +83,8 @@ internal static class Program
             Console.Error.WriteLine("  redirect-file-replace <Assembly-CSharp.dll> <SafeIo.dll>");
             Console.Error.WriteLine("                                                  — point the game's File.Replace calls at SafeIo (fixes saving where ReplaceFile is unsupported)");
             Console.Error.WriteLine("  add-facades <assembly-dir> <facades-dir>        — copy in the facades the assemblies reference, transitively");
-            Console.Error.WriteLine($"  patch-game <game-id> <assembly-dir>             — apply a game's IL patches (games/<name>/il-patches) to its staged assemblies; ids: {string.Join(", ", PatchGame.Registered.Keys.Order(StringComparer.Ordinal))}");
+            Console.Error.WriteLine("  survey <depot-dir> [--appid <id>] [--bundles <n>] [--out <file>]  — the first step of a port: what a depot is, measured (Markdown)");
+            Console.Error.WriteLine($"  patch-game <assembly-dir> [--module <name>]... [--plugin <dll>]...  — apply shared IL patch modules (core/il-patches; have: {string.Join(", ", PatchGame.Modules.Keys.Order(StringComparer.Ordinal))}) and games' patch assemblies to staged assemblies");
             Console.Error.WriteLine("  native-exports <assembly-dir> <library> <out>   — list the P/Invoke entry points of <library> as X(name, index) lines for a forwarding stub");
             Console.Error.WriteLine("  stub-missing <assembly-dir> <reference-dir>     — define every type and member the assemblies use and their engine lacks, as a throwing stub (UnityLinker's job)");
             Console.Error.WriteLine("  inline-textures <file>...                       — move streamed texture pixels (.resS beside the file) into their objects, in place");
@@ -109,7 +111,8 @@ internal static class Program
             "patch-catalog-path" when args.Length >= 4 => CatalogPath.Patch(args[1], args[2], args[3]),
             "redirect-file-replace" when args.Length >= 3 => RedirectFileReplace.Run(args[1], args[2]),
             "add-facades" when args.Length >= 3 => Facades.Add(args[1], args[2]),
-            "patch-game" when args.Length >= 3 => PatchGame.Run(args[1], args[2]),
+            "patch-game" when args.Length >= 2 => PatchGame.Run(args),
+            "survey" when args.Length >= 2 => Survey.Run(args),
             "stub-missing" when args.Length >= 3 => StubMissing.Run(args[1], args[2]),
             "inline-textures" when args.Length >= 2 => InlineTextures.RunFiles(args.Skip(1)),
             "native-exports" when args.Length >= 4 => NativeExports.Run(args[1], args[2], args[3]),

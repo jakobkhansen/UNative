@@ -608,7 +608,7 @@ public class PerfOverlay : MonoBehaviour
             _measuredSize = _style.CalcSize(_content);
         }
         // Anchor top-right so the overlay sits away from the health HUD
-        // most games keep top-left (Silksong's, for one).
+        // most games keep top-left.
         const int pad = 8;
         var size = _measuredSize;
         float w = size.x + pad * 2;
