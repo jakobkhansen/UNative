@@ -117,4 +117,48 @@ class SteamAutoCloudTest {
         assertTrue(SteamAutoCloud.profile(listOf(rule("WinMyDocuments", "My Games/Game"))).isFailure)
         assertTrue(SteamAutoCloud.profile(emptyList()).isFailure)
     }
+
+    /**
+     * A program that runs natively keeps its saves where Steam's override for
+     * its OS sends them, in its home; the cloud keeps the spelling it has.
+     */
+    @Test
+    fun aNativeProgramsSavesAreWhereItsOsOverrideSendsThem() {
+        val rules = listOf(rule("WinMyDocuments", "My Games/Game", "a.sav"), rule("WinMyDocuments", "My Games/Game", "b.sav"))
+        val overrides = listOf(
+            SteamAutoCloud.Override("WinMyDocuments", "MacOS", "MacAppSupport", listOf("My Games/Game" to "Game")),
+            SteamAutoCloud.Override("WinMyDocuments", "Linux", "LinuxXdgDataHome", listOf("My Games/Game" to "Game")),
+        )
+        val p = SteamAutoCloud.profile(rules, overrides, nativeOs = "linux").getOrThrow()
+        assertEquals("${Recomp.HOME}/.local/share/Game", p.dir)
+        assertEquals(listOf("a.sav", "b.sav"), p.files)
+        assertNull(p.steam!!.root)
+        // A first upload takes the rule's own spelling, which every desktop maps; otherwise what the cloud has.
+        assertEquals("%WinMyDocuments%My Games/Game/", SteamCloudLayout.prefix(emptyList(), p.steam!!, 1L))
+        assertEquals("%LinuxXdgDataHome%Game/", SteamCloudLayout.prefix(listOf("%LinuxXdgDataHome%Game/a.sav"), p.steam!!, 1L))
+    }
+
+    @Test
+    fun aNativeProgramsOwnRootIsTheCloudsSpelling() {
+        val p = SteamAutoCloud.profile(listOf(rule("LinuxXdgDataHome", "Studio/Game", "*.sav")), nativeOs = "linux").getOrThrow()
+        assertEquals("${Recomp.HOME}/.local/share/Studio/Game", p.dir)
+        assertEquals("%LinuxXdgDataHome%Studio/Game/", p.steam!!.root)
+        assertEquals("", p.steam!!.folder)
+    }
+
+    /** A rule for other platforms is not the program's; an override for "every OS but Windows" is. */
+    @Test
+    fun aNativeProgramFollowsSteamsPlatformsAndOsCompare() {
+        val rules = listOf(
+            rule("WinMyDocuments", "Game", "*.sav"),
+            rule("LinuxXdgDataHome", "Other", "*.x", "windows"),
+            rule("LinuxXdgDataHome", "Other", "*.y", "windows"),
+        )
+        val overrides = listOf(
+            SteamAutoCloud.Override("WinMyDocuments", "Windows", "LinuxHome", listOf("Game" to ".game"), compare = "<>"),
+        )
+        val p = SteamAutoCloud.profile(rules, overrides, nativeOs = "linux").getOrThrow()
+        assertEquals("${Recomp.HOME}/.game", p.dir)
+        assertEquals(listOf("*.sav"), p.files)
+    }
 }

@@ -5,7 +5,9 @@
 // differs between games is only this:
 //
 //   * the save folder, relative to the game's persistentDataPath (which on
-//     Android is the game's external files directory, Games.externalDir);
+//     Android is the game's external files directory, Games.externalDir;
+//     a game that runs natively has its program's home there, Recomp.HOME,
+//     and keeps its saves below it);
 //   * which files in it are saves ("files"), and which of those the game
 //     rotates out on its own, so that a copy the device no longer has is
 //     removed from the cloud even if the two sides never agreed on it

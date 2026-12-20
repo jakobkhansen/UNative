@@ -69,7 +69,9 @@ sealed class CloudAccount {
             val game = Games.current
             val profile = SaveProfile.of(game)
             return if (SaveProfile.isAuto(game)) {
-                SteamCloudStore(credentials, game.steamOrThrow.appId, explicit = null, hints = profile)
+                // A native game's saves are where its program keeps them on the OS of its depot.
+                val nativeOs = if (Recomp.isNative(game)) game.steamOrThrow.os else null
+                SteamCloudStore(credentials, game.steamOrThrow.appId, explicit = null, hints = profile, nativeOs = nativeOs)
             } else {
                 SteamCloudStore(credentials, game.steamOrThrow.appId, explicit = profile, hints = null)
             }
@@ -161,6 +163,8 @@ class SteamCloudStore(
     explicit: SaveProfile?,
     /** With [explicit] null: the "cloud" section's hints, if it has one. */
     private val hints: SaveProfile? = null,
+    /** For a game whose program runs natively: the desktop OS it was built for. See [SteamAutoCloud.profile]. */
+    private val nativeOs: String? = null,
 ) : CloudStore {
 
     private val session = SteamSession()
@@ -187,8 +191,9 @@ class SteamCloudStore(
                 rules.joinToString().ifEmpty { "no rules" } +
                 if (overrides.isEmpty()) "" else "; overrides ${overrides.joinToString()}",
         )
-        val profile = SteamAutoCloud.profile(rules, overrides, hints).getOrThrow()
-        LauncherLog.log("Cloud: saves in persistentDataPath/${profile.dir}, files ${profile.files}, cloud ${profile.steam?.root}")
+        val profile = SteamAutoCloud.profile(rules, overrides, hints, nativeOs).getOrThrow()
+        val base = if (nativeOs != null) "the game's folder" else "persistentDataPath"
+        LauncherLog.log("Cloud: saves in $base/${profile.dir}, files ${profile.files}, cloud ${profile.steam?.root}")
         return profile
     }
 
@@ -203,11 +208,14 @@ class SteamCloudStore(
         val all = cloud.enumerateFiles(appId)
         // Where the game's files are, folder by folder: what a cloud profile
         // for a new game is written from (games/README.md), and the first
-        // thing to look at when one does not match.
+        // thing to look at when one does not match. The dates say which of
+        // several spellings of one folder the desktops still write.
+        val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT)
+            .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
         all.groupBy { it.filename.substringBeforeLast('/', "") }.forEach { (folder, files) ->
             LauncherLog.log(
                 "Cloud: Steam holds ${files.size} file(s) in \"$folder\": " +
-                    files.take(6).joinToString { it.filename.substringAfterLast('/') } +
+                    files.take(6).joinToString { "${it.filename.substringAfterLast('/')} (${day.format(it.timestampUnix * 1000L)})" } +
                     if (files.size > 6) ", ..." else "",
             )
         }

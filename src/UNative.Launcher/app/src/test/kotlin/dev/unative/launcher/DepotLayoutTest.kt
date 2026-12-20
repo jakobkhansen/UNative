@@ -91,6 +91,23 @@ class DepotLayoutTest {
         )
     }
 
+    @Test fun aNativeGameIsFoundByItsProgram() {
+        use("ftl")
+        val depot = temp.newFolder("Downloads", "ftl-linux")
+        file(depot, "FTL")
+        file(depot, "data/ftl.dat")
+        // The data folder without the program is not the game yet: a copy that has not finished.
+        assertNull(PlayerImage.depotData(depot))
+        file(depot, "data/FTL.amd64")
+        val picked = File(temp.root, "Downloads")
+        for (d in listOf(depot, picked)) {
+            assertEquals(File(depot, "data"), PlayerImage.depotData(d))
+            assertNull(PlayerImage.foreignBuild(d))
+        }
+        assertEquals("FTL.amd64", PlayerImage.lastFileInCopyRoot())
+        assertEquals(File(depot, "data/FTL.amd64"), Recomp.programIn(picked, Games.current))
+    }
+
     @Test fun aWholeBundleIsCopiedWithItsDataLast() {
         use("cultofthelamb")
         val app = File(macDepot(temp.newFolder("picked")), bundle)

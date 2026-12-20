@@ -202,6 +202,8 @@ object UnityFetcher {
      * fetched when they are not.
      */
     fun buildKey(context: android.content.Context, game: Game = Games.current): String {
+        // A game that runs natively is built with no Unity at all.
+        if (Recomp.isNative(game)) return Recomp.BUILD_KEY
         val version = DepotLocation.resolve(context, game)?.let { engineVersionFor(it, game) }
             ?: stampedVersion(rootFor(context, game))
             ?: return "unknown"

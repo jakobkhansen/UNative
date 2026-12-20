@@ -45,6 +45,18 @@ class BuildInstallationTest {
         BuildInstallation.complete(pkg, signature)
     }
 
+    @Test fun aNativeGameIsReadyWithItsLibraryAndLaunchFileAndNoPlayer() {
+        Games.initForTest(listOf(TestGames.load(File(TestGames.repo, "games/ftl"))))
+        val library = File(pkg, "lib/arm64/libgame.so")
+        assertThrows(IOException::class.java) { BuildInstallation.complete(pkg, signature) }
+        library.writeText("library")
+        assertThrows(IOException::class.java) { BuildInstallation.complete(pkg, signature) }
+        File(pkg, "recomp-launch.txt").writeText("exe=/depot/data/FTL.amd64\ncwd=/depot/data\nhome=/home\n")
+        BuildInstallation.complete(pkg, signature)
+        assertTrue(BuildInstallation.isReady(pkg, signature))
+        assertFalse(engine.exists() || image.exists())
+    }
+
     @Test fun incompleteRebuildNeverBecomesLaunchableAtAnIntermediateCheckpoint() {
         val plugin = plugin()
         installInitial(plugin)

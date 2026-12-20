@@ -13,9 +13,12 @@ Stated first because it is the point of the whole design:
   class loader at process start. `apkanalyzer dex packages --defined-only`
   reports **zero** classes defined in the `com.unity3d` package.
 * **No game code, art or audio.** Silksong is © Team Cherry; Cult of the Lamb
-  is © Massive Monster / Devolver Digital. Nothing of either game travels in
-  the APK; it is downloaded from the user's own Steam depot (or GOG installer,
-  or a copy they made), on their own device, with their own account.
+  is © Massive Monster / Devolver Digital; FTL: Faster Than Light is © Subset
+  Games. Nothing of any of them travels in the APK; it is downloaded from the
+  user's own Steam depot (or GOG installer, or a copy they made), on their own
+  device, with their own account. A native game's program is translated to
+  C++ and compiled on that device from the user's own copy: the APK carries
+  only the translator and the runtime, which are this project's own.
 * **No Unity binaries.** `libunity.so`, `libmain.so` and `libil2cpp.so` are
   fetched or built on the device.
 * **No Steam code.** `lib/arm64-v8a/libunsteamstub.so` is this project's own
@@ -73,6 +76,7 @@ A copy of the Apache License 2.0 is at
   JavaSteam contributors
 * **AssetsTools.NET** — Copyright (c) nesrak1
 * **Mono.Cecil** — Copyright (c) Jb Evain
+* **Iced** — Copyright (c) 2018-present iced project and contributors
 * **AssetRipper.Primitives** — Copyright (c) AssetRipper contributors
 * **SLF4J** — Copyright (c) QOS.ch
 
@@ -113,6 +117,7 @@ change.
 |---|---|---|
 | `assets/ondevice/bundle-surgery/` | bundle-surgery (this project, including the shared IL patch modules from `core/il-patches`), AssetsTools.NET 3.0.0, Mono.Cecil 0.11.6 (with Mono.Cecil.Rocks), `classdata.tpk` | MIT; see below for `classdata.tpk` |
 | `assets/ondevice/fmod/` | This project's FMOD forwarding-stub sources (`exports.S`, `export_table.c`), compiled on the device | MIT |
+| `assets/ondevice/recomp/` | x64-recomp (this project) with Iced 1.21.0, and the sources of this project's `core/recomp`, `core/dualscreen` and on-device build script, compiled on the device | MIT |
 | `assets/notices/` | `LICENSE`, this file, `D8-LICENSE` (the licence of `d8.jar` and the libraries bundled into it, shipped beside `assets/d8.zip`) and `SPIRV-Cross-LICENSE` | — |
 
 ## Used only to build, not redistributed

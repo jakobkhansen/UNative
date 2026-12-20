@@ -345,7 +345,9 @@ class GameLauncher(
      * never the switches: a toggle is applied at startup by the woven gate.
      */
     private fun modsNeedBuilding(): Boolean = try {
-        Mods.isStale(Mods.dir(activity), Il2cppConverter.rootFor(activity), activity.assets)
+        // Mods are woven in by the IL2CPP conversion; a native game has none.
+        !Recomp.isNative(Games.current) &&
+            Mods.isStale(Mods.dir(activity), Il2cppConverter.rootFor(activity), activity.assets)
     } catch (t: Throwable) {
         LauncherLog.log("Could not check the mods folder: $t")
         false
@@ -416,6 +418,14 @@ class GameLauncher(
             missingGameFiles()
             return
         }
+        // A native game has no content link and no player classes: its
+        // activity is told where the program is now, in case the depot moved.
+        if (Recomp.isNative(Games.current)) {
+            runCatching { Recomp.writeLaunch(activity, Games.current, depot, File(Games.internalDir(activity), "pkg")) }
+                .onFailure { LauncherLog.log("could not write the launch file", it) }
+            startGameActivity()
+            return
+        }
         runCatching { DepotLocation.relink(activity, depot) }
             .onFailure { LauncherLog.log("could not relink the content", it) }
 
@@ -455,12 +465,13 @@ class GameLauncher(
             return
         }
         try {
-            LauncherLog.log("Launching $UNITY_ACTIVITY_CLASS")
+            val activityClass = if (Recomp.isNative(Games.current)) NATIVE_ACTIVITY_CLASS else UNITY_ACTIVITY_CLASS
+            LauncherLog.log("Launching $activityClass")
             // On top of the calling screen, in the same task, so that leaving
             // the game comes back to it; the ":launcher" process outlives the
             // game's System.exit.
             val intent = Intent().apply {
-                setClassName(activity.packageName, UNITY_ACTIVITY_CLASS)
+                setClassName(activity.packageName, activityClass)
                 putExtra(EXTRA_GAME, Games.current.id)
             }
             // The moment the game reads them, so the moment they cannot be stale.
@@ -597,5 +608,8 @@ class GameLauncher(
         // dev.unative.shell.GameActivity owns the window and points the
         // engine's library lookup at app storage.
         private const val UNITY_ACTIVITY_CLASS = "dev.unative.shell.GameActivity"
+
+        // dev.unative.shell.NativeGameActivity hosts a native game's libgame.so (Recomp).
+        private const val NATIVE_ACTIVITY_CLASS = "dev.unative.shell.NativeGameActivity"
     }
 }

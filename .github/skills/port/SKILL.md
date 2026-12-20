@@ -1,84 +1,154 @@
 ---
 name: port
-description: Port a new Unity PC game to UNative (this repo), or continue/debug a port. Covers surveying the game's Steam depot on the PC, writing games/<id>/, the recipe, IL/C# patches, native shims, the device build loop and how to debug. Use when asked to port, add or fix a game.
+description: Port a PC game to UNative (this repo), or continue/debug a port -- a Unity game (IL2CPP, converted and compiled on the device) or a game on its own engine (its x86-64 Linux program recompiled on the device). Covers surveying the game's depot on the PC, deciding which kind of port it is, writing games/<id>/, the recipe, IL/C# patches or a native game's hooks, native shims, second screens, the device build loop and how to debug. Use when asked to port, add or fix a game.
 ---
 
 # Porting a game to UNative
 
-UNative ports Unity desktop games to Android **on the device**: the app
-downloads the user's own copy of the game from Steam (or GOG), fetches the
-matching Unity Android player and IL2CPP from Unity, converts and compiles the
-game's managed code on the device, and runs the game's own data on Android.
+UNative ports desktop games to Android **on the device**: the app downloads
+the user's own copy of the game from Steam (or GOG) and transforms it there.
+There are two kinds of port, with the same rules and the same loop:
+
+- **A Unity game:** the app fetches the matching Unity Android player and
+  IL2CPP from Unity, converts and compiles the game's managed code on the
+  device, and runs the game's own data on Android.
+- **A native game** (its own engine, compiled for a desktop): the app lifts
+  the game's x86-64 Linux program to C++ on the device (`tools/x64-recomp`)
+  and compiles it with a runtime that stands in for the system it was written
+  for (`core/recomp`) into one library, which `NativeGameActivity` runs.
+
 A port is a recipe plus the fixes that game needs, kept in `games/<id>/`.
 
 ## Rules that are never broken
 
 1. **No game code or game data is ever stored in this repo or in the APK.**
-   No game DLLs, no decompiled source, no extracted art, sounds, shaders,
-   text or other assets, not even "just for reference". Everything of the
-   game's arrives on the device from the user's own purchase and is
-   transformed there. Our fixes are code we write (IL patches applied on the
-   device to the user's copy, C# patches compiled on the device, native
-   stand-ins written from scratch). If a patch needs a game asset, it finds
-   it at runtime from the game's own files. Placeholder art we make
-   ourselves is fine. Decompiled code and analysis notes live outside the
-   repo, in a scratch folder next to it.
-2. **A new port should only add a diff in `games/<id>/`.** Do not change
+   No game DLLs or executables, no decompiled or disassembled source, no
+   lifted C++, no extracted art, sounds, shaders, text or other assets, not
+   even "just for reference". Everything of the game's arrives on the device
+   from the user's own purchase and is transformed there. Our fixes are code
+   we write (IL patches applied on the device to the user's copy, C# patches
+   compiled on the device, a native game's hooks compiled with its lifted
+   code on the device, native stand-ins written from scratch). If a patch
+   needs a game asset, it finds it at runtime from the game's own files -- a
+   native game's second screen is drawn by the game's own renderer. Names
+   are fine (a type, a method, a symbol, a struct field a patch targets); a
+   native game's offsets and addresses are resolved from the user's binary
+   when it is built (`fields.txt`), so they follow the game's version.
+   Placeholder art we make ourselves is fine. Decompiled
+   code, disassembly, lift output and analysis notes live outside the repo,
+   in a scratch folder next to it.
+2. **We never crack games or circumvent DRM.** No patching out licence or
+   ownership checks, no unpacking or removing a DRM wrapper (Steam's DRM
+   wrapper, Denuvo and the like), no keys, no way around a store's
+   entitlement. A game whose files are DRM-protected is not ported from
+   those files: tell the user, and look for a DRM-free build the stores sell
+   (GOG, another platform's depot). What is fine is a runtime shim that
+   answers a platform API the way the platform itself would on a device
+   without it: Steamworks with no Steam client running (`SteamAPI_Init`
+   fails, exactly as on a PC without Steam), an offline Steam API stub, DLC
+   unlocked only by the signed-in account's own licences. The user's
+   purchase is what the port runs; we never decide that they own a game.
+3. **A new port should only add a diff in `games/<id>/`.** Do not change
    `core/`, `tools/`, `src/`, the shell or the build unless it is strictly
-   necessary. When it is (a new Unity engine line, a missing generic
-   mechanism, a real bug), the change must be **generic** and preferably
-   **data-driven** (e.g. `core/engines/<line>.json`, a new `game.json`
-   field), useful to every future game, and must **never name a game**:
-   no game ids, names, branches or game-specific constants in shared code
-   or its comments. Keep a list of every change outside `games/<id>/` with
-   why it was unavoidable, and give it to the user for review.
-3. **Don't regress the games that already work.** Changes to shared code are
-   measured against every game in `games/`.
-4. **Respect licences.** Reimplementing a third-party API from its public
-   interface is fine; copying GPL code is not. MIT/BSD code may be adapted
-   with attribution in the component's NOTICE.
+   necessary. When it is (a new Unity engine line, an API a native game uses
+   that the runtime does not answer yet, a missing generic mechanism, a real
+   bug), the change must be **generic** and preferably **data-driven** (e.g.
+   `core/engines/<line>.json`, a new `game.json` field), useful to every
+   future game, and must **never name a game**: no game ids, names, branches
+   or game-specific constants in shared code or its comments. Keep a list of
+   every change outside `games/<id>/` with why it was unavoidable, and give
+   it to the user for review.
+4. **Don't regress the games that already work.** Changes to shared code are
+   measured against every game in `games/`. A shared change must not alter
+   the build signature of games it does not concern (see
+   `BuildInstallation.signature`): a game rebuilds when its own inputs change.
+5. **Respect licences.** Reimplementing a third-party API from its public
+   interface is fine; copying GPL code is not -- that includes a game engine
+   whose source is GPL: read it to understand behaviour if you must, never
+   copy from it. MIT/BSD code may be adapted with attribution in the
+   component's NOTICE.
 
 ## What you need
 
-- **The game's Steam depot downloaded on the PC**, in a folder next to the
-  repo (`../<something>`), named in `game.json` as `"dev": { "depot": "<folder>" }`.
+- **The game's depot downloaded on the PC**, in a folder next to the repo
+  (`../<something>`), named in `game.json` as `"dev": { "depot": "<folder>" }`.
   Download it with DepotDownloader or steamcmd for the same platform depot
-  the port will build from (you may want several platforms' depots to
-  compare). It is used only on the PC: for surveying the game, compile-
-  checking patches and trying IL patches. The device downloads its own copy.
-  If it is not there, ask the user to download it before doing anything else.
+  the port will build from -- and the other platforms' too: which one can be
+  ported is part of the survey. It is used only on the PC: for surveying the
+  game, compile-checking patches, trying IL patches and bringing a native
+  game up over adb. The device downloads its own copy. If it is not there,
+  ask the user to download it before doing anything else.
 - The Android device over adb, with the app installed and signed in to the
   store that owns the game.
 - The build environment described in `COPILOT.md` (on Windows: Git Bash,
-  with ANDROID_HOME/JAVA_HOME unset for `make dev`).
+  with ANDROID_HOME/JAVA_HOME unset for `make dev`). For a native game also
+  `make recomp` (the lifter) and the Android NDK, for builds run from the PC.
 
 ## Learn the system before changing it
 
 Read, in this order, and keep them open:
 
 - `COPILOT.md`: the dev loop and make targets.
-- `games/README.md`: the `game.json` schema, every recipe step, saves and
-  cloud, settings. This is the contract a port fills in.
-- `core/patches/README.md`: the shared C# patch modules a game can opt in to.
-- `core/il-patches/README.md`: the shared IL patch modules (fixes for an
-  engine line, a middleware library on Android, Windows-only API).
-- `core/engines/*.json`: what differs between Unity engine lines, as data.
-- `tools/bundle-surgery/README.md`: the on-device tool that rewrites Unity
-  serialized files and bundles and applies IL patches.
+- `games/README.md`: the `game.json` schema, every recipe step, native
+  games, saves and cloud, settings. This is the contract a port fills in.
 - The launcher code that runs a port: `Recipe.kt` (steps), `PortJob.kt`
-  (the pipeline), `PlayerImage.kt`, `Il2cppConverter.kt`, `NativeBuild.kt`,
-  `EngineProfile.kt`, `EnginePatches.kt`, `NativeLibraries.kt`, `SteamAutoCloud.kt`
-  (under `src/UNative.Launcher/app/src/main/kotlin/dev/unative/launcher/`),
-  and the game shell in `tools/depot-to-apk/shell/`.
+  (the pipeline), `BuildInstallation.kt` (when a build counts as finished)
+  and `GameLauncher.kt` (under
+  `src/UNative.Launcher/app/src/main/kotlin/dev/unative/launcher/`), and the
+  game shell in `tools/depot-to-apk/shell/`.
+- For a Unity game: `core/patches/README.md` (the shared C# patch modules),
+  `core/il-patches/README.md` (the shared IL patch modules),
+  `core/engines/*.json` (what differs between Unity engine lines, as data),
+  `tools/bundle-surgery/README.md`, and `PlayerImage.kt`,
+  `Il2cppConverter.kt`, `NativeBuild.kt`, `EngineProfile.kt`,
+  `EnginePatches.kt`, `NativeLibraries.kt`, `SteamAutoCloud.kt`.
+- For a native game: `core/recomp/README.md` (the runtime: how a program
+  runs, imports, hooks, the PC bring-up), `tools/x64-recomp/README.md` (the
+  lifter and its manifests), `core/dualscreen/README.md` (second screens),
+  `Recomp.kt`, `tools/ondevice-recomp/build-recomp.sh`,
+  `NativeGameActivity.java` and `DualScreenPanel.java`.
 - **Every existing `games/<id>/` folder.** They are worked examples of the
-  same process: their `game.json`, `il-patches/`, `patches/`, `native/` and
-  `docs/` show how real problems were solved. Whenever you hit a problem,
-  look there first (and in `git log` and the `"why"` fields of
+  same process: their `game.json`, `il-patches/`, `patches/`, `native/`,
+  `recomp/` and `docs/` show how real problems were solved (`games/ftl/` for
+  a native game, with a second screen drawn by the game itself). Whenever you
+  hit a problem, look there first (and in `git log` and the `"why"` fields of
   `core/engines/*.json`) for a game that met the same thing. Reuse the
   mechanism, not the game's specifics, and verify that the same cause
   applies to your game before copying a fix.
 
-## The process
+## Which kind of port
+
+Decided by measuring the depots, not by the store page:
+
+- `<Game>_Data/globalgamemanagers` and `Managed/*.dll`: a **Unity** game on
+  Mono -> [Porting a Unity game](#porting-a-unity-game).
+  `GameAssembly.dll` / `il2cpp_data` means it is already IL2CPP: much
+  harder, stop and tell the user.
+- A program that is the game itself, on its own engine -> a **native** game,
+  which can be ported today when, measured (`x64-recomp info`, `readelf`):
+  - one of its depots has an **x86-64 Linux ELF** (check every platform:
+    another depot of the same game may have the build that ports);
+  - it imports what `core/recomp` answers -- libc, libm, pthread, X11,
+    GLX/OpenGL, ALSA, Steamworks, dl* -- with libstdc++/libgcc linked in;
+    an API the runtime does not answer yet (SDL2, OpenAL, a system
+    libstdc++...) is a generic addition to the runtime, written from the
+    API's documentation;
+  - its code is not DRM-wrapped (rule 2): encrypted or packed code (an entry
+    point outside `.text`, a `.bind` section, nonsense in `info`/`report.txt`)
+    is not ported;
+  - it has symbols (`.symtab`), ideally DWARF: hooks and fields are then
+    found by name. Without them a port can still run, but hooks need
+    signatures or reverse engineering, and a second screen falls back to
+    showing a rectangle of the game's own frame.
+
+  -> [Porting a native game](#porting-a-native-game). A build that exists
+  only for Windows (PE) or macOS (Mach-O) needs another front end for the
+  lifter and that platform's API in the runtime: a large shared change,
+  discuss it with the user first.
+- Anything else (XNA/FNA/MonoGame, Godot, GameMaker, Unreal, Java...):
+  discuss with the user.
+
+## Porting a Unity game
 
 Keep running notes (findings, what was tried, what worked, every change
 outside the game folder) in a scratch folder outside the repo. Long work gets
@@ -175,7 +245,10 @@ folder.
   Auto-Cloud rules with no `cloud` section; add one only for what the rules
   cannot say -- where the Android game keeps its saves when the rules name the
   Steam account, temporaries to sweep, GOG (see games/README.md). The
-  launcher log shows what it resolved (`Cloud: saves in ...`).
+  launcher log shows what it resolved (`Cloud: saves in ...`). Cloud saves
+  are on by default: `"cloud": false` is not a way around a rule the
+  launcher cannot resolve yet -- teach `SteamAutoCloud` (generically) or give
+  hints.
 - `icon.png`: our own placeholder, never the game's art (the launcher shows
   store art).
 - `il-patches/`: the game's own Cecil patches (`IGamePatches`), built into
@@ -279,3 +352,139 @@ line data), where the next port gets it for free.
 - Unhide the game, then report to the user: what works (with screenshots),
   the list of changes outside `games/<id>/` with their justification, and the
   known remaining issues.
+
+## Porting a native game
+
+Keep running notes in the scratch folder, as for any port, and keep the
+scripts you bring the game up with there too (lift, compile, push, run).
+
+### 1. Survey the program
+
+```sh
+make recomp
+dotnet tools/x64-recomp/bin/Release/net8.0/X64Recomp.dll info ../<depot>/<program>
+```
+
+`info` lists the functions it found (from the symbols and the FDEs), the
+imports and the libraries the program needs, and anything it could not make
+sense of. Then go deeper; measure, don't assume:
+
+- **Format and symbols:** `readelf -h -S -s` (ELF64 x86-64, `ET_EXEC` or PIE,
+  `.symtab`, `.debug_info`), the compiler (`.comment`).
+- **How it talks to the system:** the imports, library by library -- which
+  the runtime answers and which it does not; how it gets OpenGL (through
+  `glXGetProcAddress`, every GL entry point comes through one import), its
+  audio, its input, what it does without Steam.
+- **Where it keeps things:** saves and settings (`$HOME`, the XDG folders --
+  the runtime's home is the game's own `home/` in the app's storage), and
+  what it needs to exist before it writes there.
+- **DRM** (rule 2) and **the engine's licence** (rule 5).
+- **A first lift**, into the scratch folder:
+  `x64-recomp lift <program> --out <scratch>/gen --replace core/recomp/replace.txt`,
+  then read `report.txt`. Instructions with no semantics must be zero
+  before anything else: add them to the lifter, generically.
+
+### 2. Bring it up from the PC, over adb
+
+A device build per change is slower than it needs to be at first. Lift on
+the PC, compile with the NDK, push and run the shell host:
+`core/recomp/README.md` has the commands and the `RECOMP_*` variables
+(`RECOMP_STDERR=1` for the log, `RECOMP_DUMP_EVERY` for frames to look at,
+`RECOMP_INPUT` to click through menus). Then, one measured problem at a time:
+
+- **A missing import** stops the program naming it: answer it in the runtime
+  (`HLE(name)` in the matching `core/recomp/src/hle_*.cpp`), from the API's
+  documentation.
+- **A wrong answer** shows as the program doing the wrong thing. Trace the
+  functions around it and the imports they call (a `--trace` manifest logs
+  arguments and results), compare with what Linux would have answered, fix
+  the import. Never guess: every bug of the first native port was of this
+  kind -- a directory that had to exist, `DISPLAY` unset, a `dlopen` that
+  had to fail, a texture format GLES rejects -- and each was found by
+  measuring.
+- **Graphics:** the GL bridge logs every GL error with the call that caused
+  it (`gl:` lines); look at the dumped frames.
+- **Instruction semantics:** a crash in lifted code, or a value that differs
+  from the PC, can be an instruction the lifter gets subtly wrong (flags,
+  x87, NaN compares, shifts, conversions): check it against the
+  instruction's definition and fix it in the lifter, generically.
+
+When it reaches its menus and plays from the shell host, move to the app.
+
+### 3. Write `games/<id>/`
+
+- `game.json`: as for any game, with `"recomp": {"exe": ..., "cwd": ...}`
+  (relative to the depot root), `dataDir` the folder holding the program, the
+  recipe `["acquire", "toolchain", "recomp-lift", "recomp-build"]`,
+  `"hidden": true` until it plays, and the `features` whose settings it
+  honours (`dualscreen`). No `cloud` section: Steam's Auto-Cloud rules are
+  resolved in the program's home, as on its desktop OS (games/README.md,
+  Saves and cloud); check the launcher log's `Cloud: saves in ...` against
+  where the program writes them.
+- `icon.png`: our own placeholder.
+- `recomp/`: the port's own code (next step), only if it needs any:
+  `replace.txt`, `fields.txt`, `*.cpp`.
+- `docs/README.md`: what this port does and why.
+
+### 4. Getting information out: hooks, fields, a second screen
+
+All of it is the port's own C++ in `recomp/`, compiled with the runtime on
+the device (`games/ftl/recomp/panel.cpp` is a worked example):
+
+- **Hook** a function the game runs every frame, or at the moment that
+  matters, with `REPLACEMENT(cname, "symbol")`, its symbol listed in
+  `replace.txt`. Call the original through `rt_original(...)`. The game's
+  objects are plain memory: read them with `LD32`, `LDF`, `LD64`...
+- **Name fields, not offsets:** list them in `fields.txt`
+  (`Class::member.member`, `fn <name> <symbol>`) and use `FIELD_...` and
+  `FN_...` from the generated `fields.h`. `x64-recomp layout <program>
+  <Class>` lists a class's members.
+- **Call the game's own functions** (`rt_guest_call`) for what it computes,
+  and to act, the functions its own input calls -- a hotkey's handler -- so
+  its rules, sounds and feedback apply. Integer and pointer arguments go in
+  the call, floats in `c->xmm[i]` before it; a function returning a
+  `std::string` writes it to a buffer passed first, and it is released the
+  way the game releases one.
+- **Measure what a call does** before relying on it: FTL's
+  `ForceMouseClick(true)` powers a system *up*, the opposite of the first
+  guess, which one tap on the device settled.
+- **A second screen** (`core/dualscreen`): describe controls with `DsPanel`
+  (text, boxes, buttons whose taps come back by id), and for game art have
+  the game draw there itself: between `ds_render_begin` and `ds_render_end`
+  call its own render functions with its own viewport and projection
+  pointed at what should be shown, and forward touches on it to the game as
+  pointer input (`pointer` regions), so its own UI works there. That is how
+  FTL's enemy window moved to the second screen: authentic, live, nothing
+  extracted. Honour the launcher's `dualscreen_enabled`.
+- Without symbols, hooks need signatures or reverse engineering, and the
+  fallback for a second screen is to draw a rectangle of the game's own frame
+  there.
+
+### 5. Build and port on the device
+
+`make recomp` if the lifter changed, then `make dev`: the runtime, the
+second screen and the game's `recomp/` folder ship as source in the APK, so
+a change to any of them is a new APK. Then Port, or Rebuild, on the game's
+page; a hidden game's page opens with
+`adb shell am start -n com.jakobkhansen.unative/dev.unative.launcher.PlayShortcutActivity --es dev.unative.launcher.extra.SHORTCUT_GAME_ID <id>`.
+On an AYN Thor the lift takes seconds and the compile under a minute, and
+both are incremental: an unchanged program is not lifted again, and a
+runtime change recompiles the runtime, not the program.
+
+Logs, besides those every port has (see the Unity process, step 5):
+
+- `port.log`: the lifter's and the compile's own lines (`x64-recomp|`,
+  `build-recomp|`);
+- `games/<id>/build/recomp/`: `gen/report.txt`, `compile.log`, `err.log`
+  (`### unit failed` names a unit and why);
+- `games/<id>/game.log` and logcat (`recomp`, `dualscreen`): the runtime;
+- the game's own files, saves and logs under `games/<id>/home/`.
+
+### 6. Finish
+
+As for a Unity game (step 7 above): it starts from the launcher, plays with
+touch and the controls it supports, menus and pause work, sound works, saves
+survive a restart; JVM tests pass and every other game still builds and
+runs; `core/`, `tools/`, `src/` and the shell name no game; then unhide it
+and report to the user what works (with screenshots), every change outside
+`games/<id>/` with its justification, and what remains.

@@ -1,0 +1,10 @@
+# The game's own functions that games/ftl/recomp/*.cpp replaces (REPLACEMENT,
+# core/recomp/src/rt.h). Every name must be in the user's binary, or the lift
+# fails rather than leaving a replacement unbound.
+
+# Once a frame: second-screen taps, then the frame, then the second screen (panel.cpp).
+_ZN4CApp6OnLoopEv
+
+# Every frame: the enemy's window is drawn on the second screen instead of the main one (panel.cpp).
+_ZN4CApp8OnRenderEv
+_ZN13CombatControl12RenderTargetEv

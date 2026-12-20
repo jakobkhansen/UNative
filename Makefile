@@ -40,7 +40,7 @@ APK     ?= $(APK_DIR)/UNative-$(VERSION).apk
 FILES   := /sdcard/Android/data/$(PKG)/files
 
 .PHONY: help dev dev-fast device-wipe install logcat game-logcat build-log \
-        game-reset check mod-check surgery survey shadertool player devices clean \
+        game-reset check mod-check surgery survey shadertool recomp player devices clean \
         docker-image docker-apk docker-up docker-dev docker-down docker-shell
 
 help: ## Show this help
@@ -141,6 +141,9 @@ shadertool: ## Build libshadertool for the host (for testing bundle-surgery on a
 weaver: ## Build mod-weaver (Gradle stages it into the APK)
 	dotnet build -c Release tools/mod-weaver/ModWeaver.csproj
 
+recomp: ## Build x64-recomp, the lifter for games that run natively (Gradle stages it into the APK)
+	dotnet build -c Release tools/x64-recomp/X64Recomp.csproj
+
 # The one thing the APK build still needs from Unity: the Android player
 # module, which carries the player classes compiled into the dex,
 # UnityPlayerActivity's source, Gradle, and libunity/libmain. This is the same
@@ -178,4 +181,4 @@ mod-check: ## Check a plugin against the shims (PLUGIN=a.dll[,b.dll] [GAME=<id>]
 	@pwsh -NoProfile -File tools/bepinex-shim/check.ps1 -Plugin $(PLUGIN)$(if $(GAME), -Game $(GAME))
 
 clean: ## Remove build outputs
-	rm -rf "$(BUILD_ROOT)" "$(APK_DIR)" src/UNative.Launcher/app/build src/UNative.Launcher/app/.cxx tools/bundle-surgery/bin tools/bundle-surgery/obj tools/mod-weaver/bin tools/mod-weaver/obj
+	rm -rf "$(BUILD_ROOT)" "$(APK_DIR)" src/UNative.Launcher/app/build src/UNative.Launcher/app/.cxx tools/bundle-surgery/bin tools/bundle-surgery/obj tools/mod-weaver/bin tools/mod-weaver/obj tools/x64-recomp/bin tools/x64-recomp/obj

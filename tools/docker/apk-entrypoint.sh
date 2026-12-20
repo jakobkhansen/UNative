@@ -68,6 +68,10 @@ dotnet build -c Release tools/bundle-surgery/BundleSurgery.csproj --nologo -v qu
 say "building mod-weaver"
 dotnet build -c Release tools/mod-weaver/ModWeaver.csproj --nologo -v quiet
 
+# And x64-recomp, which lifts a native game's program on the device.
+say "building x64-recomp"
+dotnet build -c Release tools/x64-recomp/X64Recomp.csproj --nologo -v quiet
+
 # A signing key, because a container has none.
 #
 # apksigner needs one and the build fails at the last step without it. On a

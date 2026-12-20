@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "ftl",
+  "name": "FTL: Faster Than Light",
+  "shortName": "FTL",
+  "developer": "Subset Games",
+  "icon": "icon.png",
+  "hidden": false,
+  "dataDir": "data",
+  "stores": {
+    "steam": { "appId": 212680, "depotId": 221002, "os": "linux", "branch": "public",
+               "otherDepots": { "macos": 212682 } }
+  },
+  "recomp": { "exe": "data/FTL.amd64", "cwd": "data" },
+  "features": ["dualscreen"],
+  "recipe": ["acquire", "toolchain", "recomp-lift", "recomp-build"],
+  "dev": { "depot": "ftl-linux" }
+}

@@ -65,7 +65,8 @@ object GameStatus {
         val pkg = File(Games.internalDir(context, game), "pkg")
         val signature = BuildInstallation.signature(context.assets, UnityFetcher.buildKey(context, game), game)
         val installed = BuildInstallation.isReady(pkg, signature, game)
-        val dex = UnityDex.isBuilt(context, UnityFetcher.rootFor(context, game), game)
+        // A native game runs no Unity player, so it has no player classes to build.
+        val dex = Recomp.isNative(game) || UnityDex.isBuilt(context, UnityFetcher.rootFor(context, game), game)
         val files = DepotLocation.resolve(context, game)?.let { DepotLocation.usable(it, game) } == true
         if (File(pkg, ".built").isFile && !(installed && dex && files)) {
             // Built once, and not playable now: worth a line, since the page

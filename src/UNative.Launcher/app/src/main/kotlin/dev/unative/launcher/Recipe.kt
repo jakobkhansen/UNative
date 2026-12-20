@@ -70,13 +70,25 @@ object Recipe {
     /** Addressables content retargeted to Android in place. */
     const val CONTENT_RETARGET = "content-retarget"
 
+    /** The native toolchain and the .NET runtime, for a game built with no Unity engine. */
+    const val TOOLCHAIN = "toolchain"
+
+    /** A native game's own program, lifted to C++ on the device ([Recomp.lift]). */
+    const val RECOMP_LIFT = "recomp-lift"
+
+    /** The lifted program, the runtime and the port's own code, compiled into libgame.so ([Recomp.build]). */
+    const val RECOMP_BUILD = "recomp-build"
+
     val KNOWN = listOf(
         ACQUIRE, ENGINE, ENGINE_PATCH_GAMEPAD_KEYS, INPUT_SYSTEM, SAFE_IO, PATCHES, MODS, IL_PATCHES, IL2CPP, NATIVE,
-        FMOD_BRIDGE, STEAM_STUB, NATIVE_LIBS, PLAYER_IMAGE, CONTENT_RETARGET,
+        FMOD_BRIDGE, STEAM_STUB, NATIVE_LIBS, PLAYER_IMAGE, CONTENT_RETARGET, TOOLCHAIN, RECOMP_LIFT, RECOMP_BUILD,
     )
 
     /** Steps that happen before the build proper, shown as "supporting tools". */
-    val TOOLS = setOf(ENGINE, ENGINE_PATCH_GAMEPAD_KEYS, INPUT_SYSTEM)
+    val TOOLS = setOf(ENGINE, ENGINE_PATCH_GAMEPAD_KEYS, INPUT_SYSTEM, TOOLCHAIN)
+
+    /** A native game's recipe ([Recomp]): its files, the tools, the lift and the compile. */
+    val NATIVE_RECIPE = listOf(ACQUIRE, TOOLCHAIN, RECOMP_LIFT, RECOMP_BUILD)
 
     /** Steps that must come after another one: step -> the step it follows. */
     private val AFTER = mapOf(
@@ -102,6 +114,13 @@ object Recipe {
         val unknown = steps.filter { it !in KNOWN }
         if (unknown.isNotEmpty()) throw IOException("${game.id}: unknown recipe step(s) $unknown")
         if (steps.toSet().size != steps.size) throw IOException("${game.id}: a recipe step is listed twice")
+        // A game that runs natively has a recipe of its own, and none of Unity's steps.
+        if (Recomp.isNative(game)) {
+            if (steps != NATIVE_RECIPE) throw IOException("${game.id}: a native game's recipe is $NATIVE_RECIPE")
+            return steps
+        }
+        val native = steps.filter { it in NATIVE_RECIPE && it != ACQUIRE }
+        if (native.isNotEmpty()) throw IOException("${game.id}: $native need a \"recomp\" section in game.json")
         val required = listOf(ACQUIRE, ENGINE, IL2CPP, NATIVE, PLAYER_IMAGE)
         val missing = required.filter { it !in steps }
         if (missing.isNotEmpty()) throw IOException("${game.id}: the recipe has no $missing")

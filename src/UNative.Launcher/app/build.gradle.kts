@@ -462,6 +462,7 @@ val coreRoot: File = rootProject.file("../../core")
 val knownSteps = setOf(
     "acquire", "engine", "engine-patch:gamepad-keys", "unity-package:inputsystem", "safe-io", "patches", "mods",
     "il-patches", "il2cpp", "native", "fmod-bridge", "steam-stub", "native-libs", "player-image", "content-retarget",
+    "toolchain", "recomp-lift", "recomp-build",
 )
 
 fun readGame(dir: File): Map<*, *> {
@@ -480,6 +481,12 @@ fun readGame(dir: File): Map<*, *> {
     }
     val core = ((json["patches"] as? Map<*, *>)?.get("core") as? List<*>).orEmpty()
     core.forEach { if (!File(coreRoot, "patches/$it").isDirectory) fail("no core patch module \"$it\"") }
+    // A game that runs natively (Recomp.kt): its program, and its own recomp/ folder if it has one.
+    when (val recomp = json["recomp"]) {
+        null -> if (File(dir, "recomp").isDirectory) fail("has recomp/ but no \"recomp\" section")
+        is Map<*, *> -> if (recomp["exe"] !is String) fail("recomp needs \"exe\": the program, relative to the depot root")
+        else -> fail("recomp is {\"exe\": <program>, \"cwd\": <directory>}")
+    }
     nativeLibrariesOf(dir).forEach {
         if (nativeLibraryDir(dir, it) == null) fail("nativeLibraries: no native/$it/ here or in core/native/")
     }
@@ -542,6 +549,11 @@ val stageGames by tasks.registering(Sync::class) {
             exclude("**/tests/**", "**/*.md")
             into("$id/patches")
         }
+        // A native game's own code and manifests (Recomp.kt), compiled on the device.
+        from(File(dir, "recomp")) {
+            exclude("**/*.md")
+            into("$id/recomp")
+        }
         // The game's own IL patches, built by `make surgery` into an assembly
         // of their own; patch-game loads it as a plugin.
         if (File(dir, "il-patches").isDirectory) {
@@ -585,6 +597,35 @@ val stageCore by tasks.registering(Sync::class) {
     }
 }
 tasks.named("preBuild") { dependsOn(stageCore) }
+
+// A native game's build (Recomp.kt): x64-recomp, which lifts the user's own
+// copy of the program to C++ on the device -- a small framework-dependent
+// .NET app like bundle-surgery -- and, as source, what that C++ is compiled
+// with there: the runtime (core/recomp, without its PC test host), the second
+// screen (core/dualscreen) and the build script. Nothing in it is a game's.
+val stageRecomp by tasks.registering(Sync::class) {
+    val built = rootProject.file("../../tools/x64-recomp/bin/Release/net8.0")
+    from(built) {
+        include("X64Recomp.dll", "X64Recomp.runtimeconfig.json", "X64Recomp.deps.json", "Iced.dll")
+        into("x64-recomp")
+    }
+    from(File(coreRoot, "recomp")) {
+        include("include/**", "src/**", "android/**", "replace.txt")
+        into("runtime")
+    }
+    from(File(coreRoot, "dualscreen")) {
+        include("*.h", "*.cpp")
+        into("dualscreen")
+    }
+    from(rootProject.file("../../tools/ondevice-recomp/build-recomp.sh"))
+    into(layout.projectDirectory.dir("src/main/assets/ondevice/recomp"))
+    doFirst {
+        require(File(built, "X64Recomp.dll").isFile) {
+            "x64-recomp is not built. Run: make recomp"
+        }
+    }
+}
+tasks.named("preBuild") { dependsOn(stageRecomp) }
 
 // SafeIo, staged the same way and for the same reasons, but kept apart from
 // the patches above because it is compiled apart from them. The patches are

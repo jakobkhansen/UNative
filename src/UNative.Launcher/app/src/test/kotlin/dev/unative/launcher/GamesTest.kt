@@ -108,6 +108,23 @@ class GamesTest {
         assertThrows(IOException::class.java) { Recipe.of(game(base.take(3) + "fmod-bridge" + base.drop(3))) }
     }
 
+    @Test fun aNativeGameHasARecipeOfItsOwn() {
+        fun game(steps: List<String>, recomp: Boolean) = Game.parse(
+            """{"schema": 1, "id": "n", "name": "N", "dataDir": "data",
+               ${if (recomp) "\"recomp\": {\"exe\": \"data/N.amd64\"}," else ""}
+               "recipe": ${steps.joinToString(",", "[", "]") { "\"$it\"" }}}""",
+            emptyList(),
+        )
+        assertEquals(Recipe.NATIVE_RECIPE, Recipe.of(game(Recipe.NATIVE_RECIPE, recomp = true)))
+        assertEquals(Recomp.Options("data/N.amd64", "data"), Recomp.of(game(Recipe.NATIVE_RECIPE, recomp = true)))
+        // Unity's steps are not a native game's, a native game's are not a Unity game's, and the order holds.
+        assertThrows(IOException::class.java) {
+            Recipe.of(game(listOf("acquire", "engine", "il2cpp", "native", "player-image"), recomp = true))
+        }
+        assertThrows(IOException::class.java) { Recipe.of(game(Recipe.NATIVE_RECIPE, recomp = false)) }
+        assertThrows(IOException::class.java) { Recipe.of(game(Recipe.NATIVE_RECIPE.reversed(), recomp = true)) }
+    }
+
     @Test fun silksongBuildsAsItAlwaysHas() {
         val silksong = TestGames.load(File(TestGames.repo, "games/silksong"))
         assertEquals(PlayerOptions(), PlayerOptions.of(silksong))

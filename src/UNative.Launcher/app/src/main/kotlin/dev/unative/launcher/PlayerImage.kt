@@ -940,16 +940,25 @@ object PlayerImage {
         }
         var level = childDirs(depot)
         var depth = 0
+        val marker = marker(game)
         while (true) {
-            dataDirIn(level)?.let { return it }
+            dataDirIn(level, marker)?.let { return it }
             if (++depth >= DEPOT_SEARCH_DEPTH || level.isEmpty()) break
             level = level.flatMap(::childDirs)
         }
         // Last, so that a stray globalgamemanagers loose in the depot root --
         // someone who copied the inside of the data directory rather than the
         // directory -- is still accepted, but never beats a real one below.
-        return depot.takeIf { File(it, "globalgamemanagers").isFile }
+        return depot.takeIf { File(it, marker).isFile }
     }
+
+    /**
+     * The file that makes a directory the game's data directory, and that a
+     * copy of it is finished by: Unity's globalgamemanagers, or -- for a game
+     * that runs natively -- its program ([Recomp.markerIn]).
+     */
+    private fun marker(game: Game = Games.current): String =
+        Recomp.markerIn(game, layout(game).root) ?: "globalgamemanagers"
 
     /**
      * The depot's copy root (see the section header): the data directory for
@@ -965,9 +974,9 @@ object PlayerImage {
         }
     }
 
-    /** The relative path of globalgamemanagers inside the copy root: the file a copy is finished by. */
+    /** The relative path of the marker inside the copy root: the file a copy is finished by. */
     fun lastFileInCopyRoot(): String =
-        layout().inside.let { if (it.isEmpty()) "globalgamemanagers" else "$it/globalgamemanagers" }
+        layout().inside.let { if (it.isEmpty()) marker() else "$it/globalgamemanagers" }
 
     /** What the copy root is called when the game is copied into the app: dataDir's first segment. */
     fun copyRootName(): String = layout().root
@@ -1032,13 +1041,14 @@ object PlayerImage {
     /**
      * The data directory among [dirs], if one of them is.
      *
-     * globalgamemanagers is the test, because that is the file every later
-     * step actually needs. The name is only a tie-breaker: it decides between
-     * two candidates at the same level, so a real download is not passed over
-     * for whatever else happens to be sitting beside it.
+     * The [marker] is the test (globalgamemanagers for a Unity game), because
+     * that is the file every later step actually needs. The name is only a
+     * tie-breaker: it decides between two candidates at the same level, so a
+     * real download is not passed over for whatever else happens to be
+     * sitting beside it.
      */
-    private fun dataDirIn(dirs: List<File>): File? {
-        val hits = dirs.filter { File(it, "globalgamemanagers").isFile }
+    private fun dataDirIn(dirs: List<File>, marker: String): File? {
+        val hits = dirs.filter { File(it, marker).isFile }
         return hits.firstOrNull { it.name.endsWith(DATA_SUFFIX) } ?: hits.firstOrNull()
     }
 

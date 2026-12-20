@@ -19,6 +19,8 @@ games/<name>/
   mod-weaves/      optional: the port's own weaves for a game with `mods` in its recipe,
                    compiled into mod-weaver (`builtin --game <id>`; see
                    tools/mod-weaver/README.md), never staged into the APK as source
+  recomp/          a native game's own code (see Native games): replace.txt,
+                   fields.txt and *.cpp, compiled on the device into libgame.so
   docs/            optional: notes about the port of this game
 ```
 
@@ -71,7 +73,7 @@ toolchain and the .NET runtime are shared.
 | `name`, `shortName`, `developer` | Shown in the launcher. `shortName` defaults to `name`. |
 | `icon` | A PNG in the folder. |
 | `hidden` | `true` keeps a game that is still being ported off the main screen. |
-| `dataDir` | The Unity data folder, relative to the depot root: `<Game>_Data`, or `<Game>.app/Contents/Resources/Data` for a macOS build. See [The depot](#the-depot). |
+| `dataDir` | The Unity data folder, relative to the depot root: `<Game>_Data`, or `<Game>.app/Contents/Resources/Data` for a macOS build. For a native game, the folder holding its program. See [The depot](#the-depot). |
 | `unity.engineForGame` | Optional. Maps the Unity version the game was made with to the engine to build it with, when Unity does not publish the game's own (a private branch build, for example). |
 | `stores.steam` | Optional. The app, the depot to download and its `os` (`linux`, `windows` or `macos`): the platform the port is built from. `otherDepots` (optional) names the other platforms' depots, for the message to someone holding the wrong one. `dlc: true` checks DLC ownership before every launch; see [DLC](#dlc). |
 | `stores.gog` | Optional. The `productId`, and how GOG sells it: `os` (`windows`, `macos` or `linux`) downloads that platform's build from GOG's content system, file by file, as Galaxy does; use the same platform as `stores.steam.os`. `installerPrefix` instead unpacks the Linux offline installer (downloaded, or picked on the device), taking the files under that prefix. Check what GOG offers with `https://content-system.gog.com/products/<productId>/os/<osx\|windows\|linux>/builds?generation=2` (public). GOG's build is not always byte-identical to Steam's (it carries the Galaxy SDK instead of Steamworks, and may be another game version), so port it once from GOG before relying on it. |
@@ -84,6 +86,7 @@ toolchain and the .NET runtime are shared.
 | `ilPatches` | Required by the `il-patches` step: `{"core": [modules], "game": true}`. `core` names shared IL patch modules from `core/il-patches/` (see its README); `game` is true exactly when the game has its own `il-patches/`. The engine line's own modules (`core/engines/<line>.json` `ilPatches`) are applied to every game on the line, with or without this step. |
 | `nativeLibraries` | Required by the `native-libs` step: `[{"name": "<target>", "installAs": "libX.so"}]`. Each is built from `games/<name>/native/<target>/`, or for a library that is not about one game from `core/native/<target>/` (its own `CMakeLists.txt` defining `<target>`; the app's CMake adds every such directory and Gradle builds the targets the games list), carried in the APK as `lib<target>.so` and installed into the game as `installAs`. Add or bump a `version` key when the library changes, so installed games build again. |
 | `fmod.macho` | Required by the `fmod-bridge` step: the depot's arm64 FMOD Mach-O, relative to the depot root. |
+| `recomp` | Marks a native game: `{"exe": "<program>", "cwd": "<directory>"}`, both relative to the depot root. See [Native games](#native-games). |
 | `dev.depot` | Optional, read only by `tools/patches/check.ps1` and `test.ps1`: the folder beside the repo that holds a copy of the depot, when it is not `<id>-install`. |
 
 ## The depot
@@ -97,6 +100,9 @@ any folder holding it, and a bundle may have been renamed -- and copies the
 copy root into the app's own depot directory under dataDir's name, the game's
 data last. Any other path game.json gives "relative to the depot root" (such as
 `fmod.macho`) is resolved through the copy root (`PlayerImage.depotFile`).
+
+The depot's copy root holds the game's data directory, found by
+`globalgamemanagers` -- or, for a native game, by its program (`recomp.exe`).
 
 The build is made from one platform's depot, `stores.steam.os` (or, without
 Steam, the platform dataDir implies). A copy of another platform's build is
@@ -113,12 +119,18 @@ launcher does the same resolution for it when the cloud is opened
 (`SteamAutoCloud`). For a Unity game the rules, or their Windows override,
 name the desktop persistentDataPath (`%WinAppDataLocalLow%<company>/<product>/...`),
 and on Android persistentDataPath is the game's own folder, so the rest of the
-path is the save folder and the patterns are the files that sync. The cloud
-copies keep Steam's own spelling. The launcher log says what it found
-(`Cloud: Steam Auto-Cloud ...`, `Cloud: saves in ...`).
+path is the save folder and the patterns are the files that sync. A game
+that runs natively (see [Native games](#native-games)) is the desktop program
+itself, so the rule's root on the OS its depot is for -- the rule's own, or
+Steam's override for that OS -- is resolved in the home directory the runtime
+gives the program, `home/` in the game's folder (`LinuxXdgDataHome` is
+`home/.local/share`, `LinuxXdgConfigHome` `home/.config`, `LinuxHome`
+`home`). The cloud copies keep Steam's own spelling. The launcher log says
+what it found (`Cloud: Steam Auto-Cloud ...`, `Cloud: saves in ...`).
 
-So most games need no `cloud` section. Write one only for what no Steam rule
-can say -- how the game behaves on Android -- or to sync with GOG:
+So most games need no `cloud` section, and cloud saves are on for every game
+Steam has Auto-Cloud rules for. Write one only for what no Steam rule can say
+-- how the game behaves on Android -- or to sync with GOG:
 
 ```json
 "cloud": {
@@ -187,10 +199,14 @@ assemble the player. A game adds steps around that where it needs them.
 | `native-libs` | Installs the game's own native libraries (`nativeLibraries`) into it under the names its code loads. After `engine`. |
 | `player-image` | The player image and its installation. |
 | `content-retarget` | Addressables content (or `player.bundles`) retargeted to Android, in place. |
+| `toolchain` | A native game's tools: the native toolchain and the .NET runtime, without Unity. |
+| `recomp-lift` | A native game's program lifted to C++ on the device by `tools/x64-recomp`. |
+| `recomp-build` | The lifted program, `core/recomp`, `core/dualscreen` and the game's `recomp/*.cpp` compiled into `libgame.so` on the device, and installed with `recomp-launch.txt`. |
 
 `acquire`, `engine`, `il2cpp`, `native` and `player-image` are required, in
 that order; the other steps' places are checked too, and so are the game.json
-fields they need. The list of steps lives in `Recipe.kt` and is mirrored by
+fields they need. A native game's recipe is exactly `acquire`, `toolchain`,
+`recomp-lift`, `recomp-build`. The list of steps lives in `Recipe.kt` and is mirrored by
 `knownSteps` in `build.gradle.kts`; a test keeps the two in step. A new kind
 of step is added in both, and run from `PortJob`.
 
@@ -198,6 +214,38 @@ What a game's installation is made of includes the versions of the
 transformations its recipe uses (`Recipe.versions`: `GamepadKeys.VERSION`,
 `FmodLibrary.VERSION`, the Metal image pipeline), so changing one rebuilds the
 games that use it and no other.
+
+## Native games
+
+A game whose program is native code rather than a Unity player -- its own
+engine, compiled for a desktop -- is ported by recompiling that program for
+the device. `"recomp"` in game.json marks one, and its recipe is
+`acquire`, `toolchain`, `recomp-lift`, `recomp-build` (`Recomp.kt`):
+
+```json
+"dataDir": "data",
+"recomp": { "exe": "data/FTL.amd64", "cwd": "data" },
+"recipe": ["acquire", "toolchain", "recomp-lift", "recomp-build"]
+```
+
+- `recomp-lift` runs `tools/x64-recomp` (x86-64 Linux ELF to C++) on the
+  device, on the user's own copy of the program, with the runtime's
+  replacement manifest and the game's own `recomp/replace.txt` and
+  `recomp/fields.txt`.
+- `recomp-build` compiles that C++ with the runtime (`core/recomp`: the
+  system calls, X11, GLX/OpenGL to GLES, ALSA to AAudio the program uses),
+  `core/dualscreen` and the game's `recomp/*.cpp`, into `libgame.so`
+  (`tools/ondevice-recomp/build-recomp.sh`). Both are incremental.
+- `dev.unative.shell.NativeGameActivity` runs it, reading
+  `recomp-launch.txt` (the program, its directory, its home) that the build
+  and every launch write.
+
+The game's `recomp/` folder is the port's own code: `replace.txt` names the
+game's functions its code replaces (by symbol), `fields.txt` the struct fields
+and functions it reads and calls (resolved from the binary's DWARF and symbols
+into `fields.h`), and its `*.cpp` the code itself -- see `core/recomp/README.md`
+and `games/ftl/` for a worked example, including a second screen drawn by the
+game itself (`core/dualscreen`).
 
 ## The player
 

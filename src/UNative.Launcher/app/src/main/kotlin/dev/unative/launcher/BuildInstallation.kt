@@ -38,16 +38,26 @@ object BuildInstallation {
         // change made for one game -- or one engine line -- does not send
         // every other game back to be rebuilt:
         //   * the tools (ondevice/: bundle-surgery with the shared IL patch
-        //     modules, the build scripts, ...), which every build runs;
+        //     modules, the build scripts, ...), which every build runs -- for
+        //     a native game, only the recompiler, runtime and build script
+        //     under ondevice/recomp, which no Unity game's build uses;
         //   * the recipes, and this game's engine line with the files it
         //     names (its own build script, say), not the other lines;
         //   * the shared C# patch modules this game compiles in, not the rest;
         //   * this game's own folder (game.json, patches, IL patches).
-        walk("ondevice")
+        if (engine == Recomp.BUILD_KEY) {
+            walk(Recomp.ASSET_DIR)
+        } else {
+            for (name in assets.list("ondevice").orEmpty().sorted()) {
+                if ("ondevice/$name" != Recomp.ASSET_DIR) walk("ondevice/$name")
+            }
+        }
         walk("core/recipes")
-        val line = engine.takeIf { it != "unknown" }?.let(EngineProfile::lineOf)
+        val line = engine.takeIf { it != "unknown" && it != Recomp.BUILD_KEY }?.let(EngineProfile::lineOf)
         val lineFile = line?.let { "${EngineProfile.ASSET_DIR}/$it.json" }
-        if (lineFile != null && assets.list(EngineProfile.ASSET_DIR).orEmpty().contains("$line.json")) {
+        if (engine == Recomp.BUILD_KEY) {
+            // A native game is built with no Unity engine line.
+        } else if (lineFile != null && assets.list(EngineProfile.ASSET_DIR).orEmpty().contains("$line.json")) {
             walk(lineFile)
             EngineProfile.known(line)?.let { p -> p.buildScript.takeIf { it.startsWith("core/") }?.let(::walk) }
         } else {
@@ -72,6 +82,10 @@ object BuildInstallation {
     }
 
     private fun haveOutputs(pkg: File, game: Game = Games.current): Boolean {
+        // A native game is its library and the launch file beside it.
+        if (Recomp.isNative(game)) {
+            return File(pkg, "lib/arm64/${Recomp.LIBRARY}").length() > 0 && File(pkg, Recomp.LAUNCH_FILE).isFile
+        }
         val data = File(pkg, "data.apk")
         val engine = File(pkg, "lib/arm64/libil2cpp.so")
         return data.isFile && data.length() > 0 && engine.isFile && engine.length() > 0 &&

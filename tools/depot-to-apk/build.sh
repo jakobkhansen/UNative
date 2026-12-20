@@ -440,6 +440,17 @@ $launcher_block
 $game_filter
             <meta-data android:name="unityplayer.UnityActivity" android:value="true" />
         </activity>
+        <!--
+          The window of a game recompiled from its native code rather than
+          built on Unity (NativeGameActivity.java). Same process, same
+          configuration as GameActivity; the game is one library it loads.
+        -->
+        <activity android:name="dev.unative.shell.NativeGameActivity"
+            android:exported="true" android:launchMode="singleTask"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|layoutDirection|density"
+            android:screenOrientation="sensorLandscape"
+            android:resizeableActivity="true"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen" />
     </application>
 </manifest>
 EOF
@@ -529,13 +540,16 @@ EOF
     cp -f "$SCRIPT_DIR/shell/SecondaryDisplay.java" "$sh/src/"
     cp -f "$SCRIPT_DIR/shell/DirectPresent.java" "$sh/src/"
     cp -f "$SCRIPT_DIR/shell/FrameDeadline.java" "$sh/src/"
+    cp -f "$SCRIPT_DIR/shell/NativeGameActivity.java" "$sh/src/"
+    cp -f "$SCRIPT_DIR/shell/DualScreenPanel.java" "$sh/src/"
 
     local unity_classes="$VARIATION/Classes/classes.jar"
     local cp="$unity_classes:$android_jar"
     # fixed: never changes between rebuilds. changed: rebuilt every time.
     local fixed=() changed=()
     local srcs=("$sh/src/PlayerActivity.java" "$sh/src/GameActivity.java" "$sh/src/SecondaryDisplay.java"
-                "$sh/src/DirectPresent.java" "$sh/src/FrameDeadline.java")
+                "$sh/src/DirectPresent.java" "$sh/src/FrameDeadline.java" "$sh/src/NativeGameActivity.java"
+                "$sh/src/DualScreenPanel.java")
     if (( have_launcher )); then
         cp="$cp:$sh/aar/classes.jar"
         changed+=("$sh/aar/classes.jar")

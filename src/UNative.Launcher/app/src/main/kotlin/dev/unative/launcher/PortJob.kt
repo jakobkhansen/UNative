@@ -468,6 +468,25 @@ class PortJob(
                         .collect { busy(it.step, it.fraction, it.detail) }
 
                 }
+                Recipe.TOOLCHAIN -> {
+                    // ── Step 2, for a game built with no Unity engine ──────────
+                    setStep(toolsStep, "Downloading supporting tools")
+                    if (!ToolchainFetcher.isPresent(tools)) {
+                        ToolchainFetcher.fetch(tools).collect { busy(it.step, it.fraction, it.detail) }
+                    }
+                    MonoRuntime.stage(context).collect { busy(it.step, it.fraction, it.detail) }
+                    if (PlayerImage.depotData(depot) == null) {
+                        throw IOException("the game's files are not on this device")
+                    }
+                }
+                Recipe.RECOMP_LIFT -> {
+                    Recomp.lift(context, Games.current, depot, Recomp.root(context))
+                        .collect { busy(it.step, it.fraction, it.detail) }
+                }
+                Recipe.RECOMP_BUILD -> {
+                    Recomp.build(context, Games.current, tools, Recomp.root(context), pkgDir, depot)
+                        .collect { busy(it.step, it.fraction, it.detail) }
+                }
                 }
                 Unit
                 }
@@ -478,7 +497,8 @@ class PortJob(
             // for cancellation on the way in, so a run cancelled during the
             // last step never gets this far.
             withContext(Dispatchers.IO) {
-                Mods.markInstalled(out)
+                // Mods are woven in by the IL2CPP conversion; a native game has none.
+                if (!Recomp.isNative(Games.current)) Mods.markInstalled(out)
                 BuildInstallation.complete(pkgDir, BuildInstallation.signature(assets, UnityFetcher.buildKey(context)))
             }
 

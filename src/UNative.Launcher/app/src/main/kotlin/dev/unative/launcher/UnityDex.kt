@@ -210,6 +210,8 @@ object UnityDex {
      * is loaded, which is why this runs from Application.attachBaseContext.
      */
     fun inject(context: Context) {
+        // A native game runs no Unity player: it has no player classes, and needs none.
+        if (Recomp.isNative(Games.current)) return
         val jar = outputJar(context)
         if (!jar.isFile) {
             // Silent until issue #24. This is the state in which the game

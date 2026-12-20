@@ -27,6 +27,11 @@
 // its save folder after the Steam account on the desktop has no account to
 // ask on Android, and keeps its saves wherever it falls back to. game.json's
 // "cloud" section gives such hints (SaveProfile.isAuto).
+//
+// A game whose program runs natively (Recomp) is that desktop program, so its
+// saves are where it keeps them on the OS it was built for: the rule's root on
+// that OS -- the rule's own, or Steam's override for that OS -- resolved in
+// the home directory the runtime gives it, in the game's folder.
 
 package dev.unative.launcher
 
@@ -42,8 +47,17 @@ object SteamAutoCloud {
     /** One Auto-Cloud rule: files matching [pattern] in `<root>/<path>`. */
     data class Rule(val root: String, val path: String, val pattern: String, val platforms: List<String>)
 
-    /** One root override: on [os], [root] is [useInstead], with [transforms] applied to the path. */
-    data class Override(val root: String, val os: String, val useInstead: String, val transforms: List<Pair<String, String>>)
+    /** One root override: on [os] (or, with [compare] `<>`, on every other OS), [root] is [useInstead], with [transforms] applied to the path. */
+    data class Override(
+        val root: String,
+        val os: String,
+        val useInstead: String,
+        val transforms: List<Pair<String, String>>,
+        val compare: String = "=",
+    ) {
+        /** Whether this override is the one Steam applies on [platform] (a game.json store os: linux, macos, windows). */
+        fun appliesTo(platform: String): Boolean = os.equals(platform, ignoreCase = true) != (compare == "<>")
+    }
 
     /**
      * How many of a root's leading path segments are Unity's own
@@ -53,6 +67,20 @@ object SteamAutoCloud {
         "WinAppDataLocalLow" to 2,
         "MacAppSupport" to 2,
         "LinuxXdgDataHome" to 3,
+    )
+
+    /**
+     * Where Steam's roots are for a program that runs natively (Recomp), per
+     * the desktop OS it was built for: below the home directory the runtime
+     * gives it ([Recomp.HOME], in the game's folder). The runtime sets only
+     * HOME, so the XDG folders are their defaults.
+     */
+    private val NATIVE_HOMES = mapOf(
+        "linux" to mapOf(
+            "LinuxHome" to "",
+            "LinuxXdgDataHome" to ".local/share",
+            "LinuxXdgConfigHome" to ".config",
+        ),
     )
 
     /** Steam's root tokens, as Steam spells them in cloud paths. */
@@ -88,6 +116,7 @@ object SteamAutoCloud {
         transforms = kv["pathtransforms"].children.map {
             it["find"].value.orEmpty().trim('/') to it["replace"].value.orEmpty().trim('/')
         },
+        compare = kv["oscompare"].value?.takeIf { it.isNotEmpty() } ?: "=",
     )
 
     private fun canonicalRoot(root: String): String = ROOTS[root.lowercase()] ?: root
@@ -96,14 +125,22 @@ object SteamAutoCloud {
      * The save profile [rules] describe, refined by the game's [hints] (its
      * "cloud" section without a Steam layout), or why there is none.
      *
-     * A rule qualifies when it, or its Windows override, names a folder under
-     * the desktop persistentDataPath. Of those, the save folder with the most
-     * rules wins, and its patterns are the files that sync.
+     * For a Unity game, a rule qualifies when it, or its Windows override,
+     * names a folder under the desktop persistentDataPath. For a program that
+     * runs natively, built for [nativeOs], when its root on that OS -- its
+     * own, or that OS's override -- is in the program's home (see
+     * [NATIVE_HOMES]). Of the rules that qualify, the save folder with the
+     * most wins, and its patterns are the files that sync.
      */
-    fun profile(rules: List<Rule>, overrides: List<Override> = emptyList(), hints: SaveProfile? = null): Result<SaveProfile> {
+    fun profile(
+        rules: List<Rule>,
+        overrides: List<Override> = emptyList(),
+        hints: SaveProfile? = null,
+        nativeOs: String? = null,
+    ): Result<SaveProfile> {
         if (rules.isEmpty()) return Result.failure(IOException("Steam lists no Auto-Cloud saves for this game"))
+        if (nativeOs != null) return nativeProfile(rules, overrides, hints, nativeOs)
 
-        data class Layout(val dir: String, val steam: SaveProfile.Steam)
         val usable = rules.mapNotNull { r ->
             val windows = overrides.firstOrNull { it.root == r.root && it.os.equals("windows", ignoreCase = true) }
             val desktop = when {
@@ -154,17 +191,73 @@ object SteamAutoCloud {
             }
             return Result.failure(IOException("$why " + rules.joinToString(prefix = "(", postfix = ")") { "${it.root}/${it.path}/${it.pattern}" }))
         }
+        return Result.success(chosen(usable, hints))
+    }
+
+    /**
+     * [profile] for a program that runs natively: it keeps its saves where it
+     * would on [os], the desktop OS it was built for, and the folder that is
+     * on the device is relative to the game's folder, like persistentDataPath.
+     */
+    private fun nativeProfile(rules: List<Rule>, overrides: List<Override>, hints: SaveProfile?, os: String): Result<SaveProfile> {
+        val homes = NATIVE_HOMES[os.lowercase()]
+            ?: return Result.failure(IOException("Steam Auto-Cloud roots are not known here for a program built for $os"))
+        val usable = rules.mapNotNull { r ->
+            if (r.platforms.isNotEmpty() && r.platforms.none { it == "all" || it.equals(os, ignoreCase = true) }) {
+                return@mapNotNull null
+            }
+            val mine = overrides.firstOrNull { it.root == r.root && it.appliesTo(os) }
+            val home = homes[mine?.useInstead ?: r.root] ?: return@mapNotNull null
+            if (r.pattern.contains('/')) return@mapNotNull null
+            val path = (if (mine != null) transform(r.path, mine.transforms) else r.path)
+                .split('/').filter { it.isNotEmpty() }.map(::accountToken)
+
+            // A folder named after the account is one the desktop program asks
+            // Steam for, which it cannot here: only the port can say (hints.dir).
+            val dir = hints?.dir?.takeIf { it.isNotEmpty() }
+                ?: if (path.any { it in ACCOUNT_TOKENS.values }) return@mapNotNull null
+                else (listOf(Recomp.HOME, home) + path).filter { it.isNotEmpty() }.joinToString("/")
+
+            val segments = r.path.split('/').filter { it.isNotEmpty() }.map(::accountToken)
+            val steam = if (mine == null) {
+                // The program's own root: Steam keeps the files under exactly that spelling.
+                val at = segments.indexOfFirst { it in ACCOUNT_TOKENS.values }.let { if (it < 0) segments.size else it }
+                SaveProfile.Steam(
+                    root = "%${r.root}%" + segments.take(at).joinToString("") { "$it/" },
+                    folder = segments.drop(at).joinToString("/"),
+                    fallbackRoot = null,
+                )
+            } else {
+                // Another OS's root, mapped to this one: which spelling the cloud
+                // holds is read off its files, the rule's own for a first upload.
+                SaveProfile.Steam(root = null, folder = segments.joinToString("/"), fallbackRoot = "%${r.root}%")
+            }
+            Layout(dir, steam) to r
+        }
+        if (usable.isEmpty()) {
+            return Result.failure(
+                IOException(
+                    "none of Steam's Auto-Cloud saves for this game is in the home of a program built for $os " +
+                        rules.joinToString(prefix = "(", postfix = ")") { "${it.root}/${it.path}/${it.pattern}" },
+                ),
+            )
+        }
+        return Result.success(chosen(usable, hints))
+    }
+
+    private data class Layout(val dir: String, val steam: SaveProfile.Steam)
+
+    /** Of the [usable] rules, the save folder with the most; its patterns are the files that sync. */
+    private fun chosen(usable: List<Pair<Layout, Rule>>, hints: SaveProfile?): SaveProfile {
         val (layout, chosen) = usable.groupBy({ it.first }, { it.second }).entries.maxBy { it.value.size }
-        return Result.success(
-            SaveProfile(
-                dir = layout.dir,
-                files = hints?.files?.takeIf { it.isNotEmpty() } ?: chosen.map { it.pattern }.distinct(),
-                prune = hints?.prune.orEmpty(),
-                strandedTemps = hints?.strandedTemps.orEmpty(),
-                adopt = hints?.adopt.orEmpty(),
-                steam = layout.steam,
-                gog = hints?.gog,
-            ),
+        return SaveProfile(
+            dir = layout.dir,
+            files = hints?.files?.takeIf { it.isNotEmpty() } ?: chosen.map { it.pattern }.distinct(),
+            prune = hints?.prune.orEmpty(),
+            strandedTemps = hints?.strandedTemps.orEmpty(),
+            adopt = hints?.adopt.orEmpty(),
+            steam = layout.steam,
+            gog = hints?.gog,
         )
     }
 

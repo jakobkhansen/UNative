@@ -232,7 +232,7 @@ class SetupActivity : Activity() {
      */
     private fun isBuilt(): Boolean = try {
         BuildInstallation.isReady(pkgDir, buildSignature) &&
-            UnityDex.isBuilt(this, UnityFetcher.rootFor(this)) &&
+            (Recomp.isNative(Games.current) || UnityDex.isBuilt(this, UnityFetcher.rootFor(this))) &&
             haveGameFiles()
     } catch (e: java.io.IOException) {
         LauncherLog.log("Could not check the installed build", e)
@@ -275,7 +275,8 @@ class SetupActivity : Activity() {
      */
     private fun modsPending(): Boolean = try {
         val out = Il2cppConverter.rootFor(this)
-        Mods.isStale(Mods.dir(this), out, assets)
+        // Mods are woven in by the IL2CPP conversion; a native game has none.
+        !Recomp.isNative(Games.current) && Mods.isStale(Mods.dir(this), out, assets)
     } catch (t: Throwable) {
         // A folder that cannot be read is not a reason to withhold a build
         // that works.

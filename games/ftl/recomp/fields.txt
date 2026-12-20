@@ -1,0 +1,86 @@
+# The fields games/ftl/recomp/*.cpp reads and the functions it calls. The lift
+# resolves each against the user's own FTL.amd64 (its DWARF and symbols) into
+# fields.h: FIELD_<Class>__<path> offsets and FN_<name> addresses. A name the
+# binary does not have fails the lift, so the code never reads the wrong bytes.
+#
+#   Class::member.member   an offset from the start of Class (bases included)
+#   fn <name> <symbol>      a function's address, to call with rt_guest_call
+#
+# `x64-recomp layout FTL.amd64 <Class>` lists a class's members.
+
+CApp::gui
+CApp::menu.bOpen
+
+CommandGui::shipStatus.ship
+CommandGui::sysControl
+CommandGui::bPaused
+CommandGui::combatControl.weapControl
+CommandGui::combatControl.weapControl.boxes
+CommandGui::combatControl.droneControl
+CommandGui::combatControl.droneControl.boxes
+
+ShipManager::iShipId
+ShipManager::ship.hullIntegrity.first
+ShipManager::ship.hullIntegrity.second
+ShipManager::fuel_count
+ShipManager::currentScrap
+ShipManager::vSystemList
+ShipManager::vCrewList
+ShipManager::shieldSystem
+
+Shields::shields.power.first
+Shields::shields.power.second
+
+ShipSystem::iSystemType
+ShipSystem::powerState.first
+ShipSystem::powerState.second
+ShipSystem::healthState.first
+ShipSystem::healthState.second
+ShipSystem::iBonusPower
+ShipSystem::iBatteryPower
+ShipSystem::bOnFire
+ShipSystem::bBreached
+ShipSystem::iHackEffect
+
+CombatControl::position.x
+CombatControl::position.y
+CombatControl::boxPosition.x
+CombatControl::boxPosition.y
+
+WeaponBox::pWeapon
+WeaponBox::armed
+ProjectileFactory::cooldown.first
+ProjectileFactory::cooldown.second
+
+CrewMember::iShipId
+CrewMember::health.first
+CrewMember::health.second
+CrewMember::bDead
+CrewMember::blueprint.crewName.data
+
+fn ShipManager_GetMissileCount _ZN11ShipManager15GetMissileCountEv
+fn ShipManager_GetDroneCount _ZN11ShipManager13GetDroneCountEv
+fn ShipManager_GetOxygenPercentage _ZN11ShipManager19GetOxygenPercentageEv
+fn ShipManager_GetAvailablePower _ZN11ShipManager17GetAvailablePowerEv
+fn ShipManager_GetNetDodgeFactor _ZN11ShipManager17GetNetDodgeFactorEv
+fn CommandGui_IsPaused _ZN10CommandGui8IsPausedEv
+fn CommandGui_SetPaused _ZN10CommandGui9SetPausedEbb
+fn SystemControl_GetSystemBox _ZN13SystemControl12GetSystemBoxEi
+fn SystemBox_ForceMouseClick _ZN9SystemBox15ForceMouseClickEb
+fn WeaponBox_Empty _ZN9WeaponBox5EmptyEv
+fn WeaponBox_Powered _ZN9WeaponBox7PoweredEv
+fn WeaponBox_Name _ZN9WeaponBox4NameEv
+fn DroneBox_Empty _ZN8DroneBox5EmptyEv
+fn DroneBox_Powered _ZN8DroneBox7PoweredEv
+fn DroneBox_Name _ZN8DroneBox4NameEv
+fn WeaponControl_SelectArmament _ZN13WeaponControl14SelectArmamentEj
+fn WeaponControl_DeselectArmament _ZN13WeaponControl16DeselectArmamentEj
+fn DroneControl_SelectArmament _ZN12DroneControl14SelectArmamentEj
+fn DroneControl_DeselectArmament _ZN12DroneControl16DeselectArmamentEj
+fn String_Dispose _ZNSs4_Rep10_M_disposeERKSaIcE
+fn CombatControl_RenderTarget _ZN13CombatControl12RenderTargetEv
+fn CombatControl_GetHostileBoxSize _ZN13CombatControl17GetHostileBoxSizeEv
+fn CSurface_SetViewPort _ZN8CSurface14GL_SetViewPortEiiii
+fn CSurface_OrthoProjection _ZN8CSurface18GL_OrthoProjectionEffffff
+fn CSurface_LoadIdentity _ZN8CSurface15GL_LoadIdentityEv
+fn CSurface_SetScissor _ZN8CSurface13GL_SetScissorEiiii
