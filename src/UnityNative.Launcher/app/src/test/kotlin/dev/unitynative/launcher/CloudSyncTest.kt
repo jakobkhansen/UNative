@@ -32,6 +32,7 @@ class CloudSyncTest {
         /** Uploads Steam accepts and then does not keep. */
         val dropped = mutableSetOf<String>()
         override val label = "fake cloud"
+        override val profile = SaveProfile("saves", listOf("*"), emptyList(), emptyList(), emptyList(), null, null)
         override fun list() = synchronized(files) {
             files.map { (name, v) -> CloudFile("root/$name", name, v.first.size.toLong(), v.second) }
         }

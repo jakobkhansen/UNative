@@ -134,15 +134,7 @@ object DlcOwnership {
 
     /** The app's DLC, from its PICS info. */
     internal fun dlcOf(client: SteamClient, appId: Int): Set<Int> {
-        val apps = steamApps(client)
-        val tokens = apps.picsGetAccessTokens(appId).toFuture().get(PICS_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        val request = PICSRequest(appId, tokens.appTokens[appId] ?: 0L)
-        val info = apps.picsGetProductInfo(listOf(request), emptyList<PICSRequest>())
-            .toFuture().get(PICS_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        if (!info.complete) throw IOException("incomplete app info from Steam")
-        val app = info.results.firstNotNullOfOrNull { it.apps[appId] }
-            ?: throw IOException("no app info for $appId from Steam")
-        val dlc = parseIds(app.keyValues["extended"]["listofdlc"].value)
+        val dlc = parseIds(SteamAppInfo.of(client, appId)["extended"]["listofdlc"].value)
         // A malformed answer rather than "no DLC": the game has DLC, and
         // recording none would lock it until the next check.
         if (dlc.isEmpty()) throw IOException("no DLC list in the app info for $appId")

@@ -74,7 +74,7 @@ toolchain and the .NET runtime are shared.
 | `unity.engineForGame` | Optional. Maps the Unity version the game was made with to the engine to build it with, when Unity does not publish the game's own (a private branch build, for example). |
 | `stores.steam` | Optional. The app, the depot to download and its `os` (`linux`, `windows` or `macos`): the platform the port is built from. `otherDepots` (optional) names the other platforms' depots, for the message to someone holding the wrong one. `dlc: true` checks DLC ownership before every launch; see [DLC](#dlc). |
 | `stores.gog` | Optional. The product and the path of the game inside its offline installer. |
-| `cloud` | Optional. Where the saves are and how they sync; see [Saves and cloud](#saves-and-cloud). Without it the game has no cloud saves. |
+| `cloud` | Optional. Where the saves are and how they sync; see [Saves and cloud](#saves-and-cloud). Without it, a Steam game's saves sync by Steam's own Auto-Cloud rules; `false` turns cloud saves off. |
 | `patches.assembly` | The assembly the patches compile into. |
 | `patches.core` | The shared modules from `core/patches/` compiled in with the game's own. |
 | `features` | Which per-game options the launcher offers; see [Settings](#settings). |
@@ -103,6 +103,18 @@ recognised by its player (`UnityPlayer.so`, `.dll`, `.dylib` or an `.app`
 bundle) and refused, saying which platform it is and which is needed.
 
 ## Saves and cloud
+
+Most games need nothing here. A Steam game without a `cloud` section syncs by
+the Auto-Cloud rules Steam publishes for it (its app info's `ufs.savefiles`:
+root, path, pattern), read when the cloud is opened (`SteamAutoCloud`). For a
+Unity game those rules name the desktop persistentDataPath
+(`%WinAppDataLocalLow%<company>/<product>/...`), and on Android
+persistentDataPath is the game's own folder, so the rest of the path is the
+save folder and the patterns are the files that sync; the launcher log says
+what it found (`Cloud: Steam Auto-Cloud ...`). Write a `cloud` section only
+when that is not true of a game: saves in a folder named after the Steam
+account, under another root, or the game behaving differently on Android, or
+to sync with GOG's cloud.
 
 ```json
 "cloud": {

@@ -68,6 +68,13 @@ data class SaveProfile(
         /** The current game's profile, or null when it has no cloud saves. */
         fun of(game: Game): SaveProfile? = game.raw.optJSONObject("cloud")?.let(::parse)
 
+        /**
+         * No "cloud" section: the store says where the saves are -- Steam's
+         * Auto-Cloud rules (SteamAutoCloud), read when the store is opened.
+         * `"cloud": false` turns cloud saves off.
+         */
+        fun isAuto(game: Game): Boolean = !game.raw.has("cloud")
+
         fun require(game: Game): SaveProfile =
             of(game) ?: throw IOException("${game.name} has no cloud saves")
 

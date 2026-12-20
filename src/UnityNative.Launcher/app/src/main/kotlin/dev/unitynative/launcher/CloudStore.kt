@@ -32,6 +32,9 @@ interface CloudStore : Closeable {
      */
     val account: String
 
+    /** Where the game's saves are and which files sync: from game.json, or from the store. */
+    val profile: SaveProfile
+
     /**
      * The save files directly in the game's save folder, and nothing below
      * it: the desktop game keeps backups in subfolders that the Android game
@@ -64,20 +67,26 @@ sealed class CloudAccount {
         override val label get() = "Steam"
         override suspend fun open(context: Context): CloudStore {
             val game = Games.current
-            val layout = SaveProfile.require(game).steam
-                ?: throw IOException("${game.name} has no Steam Cloud saves")
-            return SteamCloudStore(credentials, game.steamOrThrow.appId, layout)
+            val explicit = SaveProfile.of(game)
+            if (explicit != null && explicit.steam == null) throw IOException("${game.name} has no Steam Cloud saves")
+            return SteamCloudStore(credentials, game.steamOrThrow.appId, explicit)
         }
-        override fun syncs(game: Game) = game.steam != null && SaveProfile.of(game)?.steam != null
+
+        /**
+         * With a "cloud" section, as it says; without one, Steam's own
+         * Auto-Cloud rules decide when the store is opened (SteamAutoCloud).
+         */
+        override fun syncs(game: Game) =
+            game.steam != null && (SaveProfile.isAuto(game) || SaveProfile.of(game)?.steam != null)
     }
 
     object Gog : CloudAccount() {
         override val label get() = "GOG"
         override suspend fun open(context: Context): CloudStore {
             val game = Games.current
-            val layout = SaveProfile.require(game).gog
-                ?: throw IOException("${game.name} has no GOG cloud saves")
-            return GogCloudStore.open(context, layout)
+            val profile = SaveProfile.require(game)
+            val layout = profile.gog ?: throw IOException("${game.name} has no GOG cloud saves")
+            return GogCloudStore.open(context, profile, layout)
         }
         override fun syncs(game: Game) = game.gog != null && SaveProfile.of(game)?.gog != null
     }
@@ -144,20 +153,36 @@ sealed class CloudAccount {
 class SteamCloudStore(
     private val credentials: TokenStore.Credentials,
     private val appId: Int,
-    private val layout: SaveProfile.Steam,
+    /** The game's "cloud" section, or null to read Steam's Auto-Cloud rules. */
+    explicit: SaveProfile?,
 ) : CloudStore {
 
     private val session = SteamSession()
     private val cloud: SteamCloudClient
+    override val profile: SaveProfile
+    private val layout: SaveProfile.Steam
 
     init {
         try {
             session.logOn(credentials)
             cloud = SteamCloudClient(session)
+            profile = explicit ?: autoProfile()
+            layout = profile.steam ?: throw IOException("no Steam Cloud saves")
         } catch (t: Throwable) {
             session.close()
             throw t
         }
+    }
+
+    private fun autoProfile(): SaveProfile {
+        val rules = SteamAutoCloud.rules(session.steamClient, appId)
+        LauncherLog.log(
+            "Cloud: Steam Auto-Cloud for $appId: " +
+                rules.joinToString().ifEmpty { "no rules" },
+        )
+        val profile = SteamAutoCloud.profile(rules).getOrThrow()
+        LauncherLog.log("Cloud: saves in persistentDataPath/${profile.dir}, files ${profile.files}, cloud ${profile.steam?.root}")
+        return profile
     }
 
     override val label get() = "Steam Cloud"
@@ -169,6 +194,16 @@ class SteamCloudStore(
 
     override fun list(): List<CloudFile> {
         val all = cloud.enumerateFiles(appId)
+        // Where the game's files are, folder by folder: what a cloud profile
+        // for a new game is written from (games/README.md), and the first
+        // thing to look at when one does not match.
+        all.groupBy { it.filename.substringBeforeLast('/', "") }.forEach { (folder, files) ->
+            LauncherLog.log(
+                "Cloud: Steam holds ${files.size} file(s) in \"$folder\": " +
+                    files.take(6).joinToString { it.filename.substringAfterLast('/') } +
+                    if (files.size > 6) ", ..." else "",
+            )
+        }
         val p = SteamCloudLayout.prefix(all.map { it.filename }, layout, accountId())
         prefix = p
         val root = all.filter { SteamCloudLayout.isInFolder(it.filename, p, layout) }

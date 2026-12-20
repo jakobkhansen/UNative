@@ -61,6 +61,7 @@ class GogCloudStore private constructor(
     private val clientSecret: String,
     private val location: String,
     token: String,
+    override val profile: SaveProfile,
 ) : CloudStore {
 
     /** The game's cloud token, replaced when GOG turns it down before it was due to run out. */
@@ -177,11 +178,11 @@ class GogCloudStore private constructor(
         internal const val DELETED_MD5 = "aadd86936a80ee8a369579c3926f1b3c"
 
         /** Signs in to the game's cloud storage with the GOG sign-in. */
-        suspend fun open(context: Context, layout: SaveProfile.Gog): GogCloudStore = withContext(Dispatchers.IO) {
+        suspend fun open(context: Context, profile: SaveProfile, layout: SaveProfile.Gog): GogCloudStore = withContext(Dispatchers.IO) {
             val galaxy = GogAuth.credentials(context)
             val (clientId, clientSecret) = gameClient(context)
             val game = GogAuth.gameCredentials(context, clientId, clientSecret)
-            GogCloudStore(context.applicationContext, galaxy.userId, clientId, clientSecret, layout.location, game.accessToken)
+            GogCloudStore(context.applicationContext, galaxy.userId, clientId, clientSecret, layout.location, game.accessToken, profile)
         }
 
         /**

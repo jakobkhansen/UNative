@@ -189,8 +189,6 @@ object CloudSync {
         val all: List<PushItem> get() = toUpload + conflicts
     }
 
-    private fun profile(): SaveProfile = SaveProfile.require(Games.current)
-
     private fun stateFile(context: Context): File = File(Games.internalDir(context), STATE_FILE)
 
     /**
@@ -210,11 +208,10 @@ object CloudSync {
         context: Context,
         account: CloudAccount,
     ): PullAnalysis = kotlinx.coroutines.withContext(Dispatchers.IO) {
-        val profile = profile()
-        val saveDir = SaveDir.of(context, profile)
-        saveDir.mkdirs()
-
         account.open(context).use { store ->
+            val profile = store.profile
+            val saveDir = SaveDir.of(context, profile)
+            saveDir.mkdirs()
             launcherLog.info("Pull analyze: enumerating ${store.label} files…")
             val state = SyncState.load(stateFile(context), store.account)
             val analysis = planPull(saveDir, saves(store.list(), profile, launcherLog), state, launcherLog)
@@ -363,12 +360,11 @@ object CloudSync {
         context: Context,
         account: CloudAccount,
     ): PushAnalysis = kotlinx.coroutines.withContext(Dispatchers.IO) {
-        val profile = profile()
-        val saveDir = SaveDir.of(context, profile)
-        val locals = collectLocalSaveFiles(saveDir, profile)
-        launcherLog.info("Push analyze: found ${locals.size} local save file(s) in ${saveDir.absolutePath}")
-
         account.open(context).use { store ->
+            val profile = store.profile
+            val saveDir = SaveDir.of(context, profile)
+            val locals = collectLocalSaveFiles(saveDir, profile)
+            launcherLog.info("Push analyze: found ${locals.size} local save file(s) in ${saveDir.absolutePath}")
             launcherLog.info("Push analyze: enumerating ${store.label} files…")
             val state = SyncState.load(stateFile(context), store.account)
             val cloud = saves(store.list(), profile, launcherLog)
