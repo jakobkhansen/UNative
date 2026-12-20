@@ -548,35 +548,49 @@ EOF
         while IFS= read -r f; do srcs+=("$f"); done < <(find "$sh/gen" -name 'R.java')
     fi
 
-    # --release 17 pins the bytecode level to what d8 accepts. Without it
-    # javac targets whatever JDK was found -- a JDK 25 emits class file major
-    # 69 and d8 refuses it. Unity's bundled JDK happened to be 17, which is
-    # why this only surfaced once the build stopped depending on Unity.
-    "$jdk/javac" --release 17 -nowarn -cp "$cp" -d "$sh/javaout" "${srcs[@]}"
-    "$jdk/jar" --create --file "$sh/activity.jar" -C "$sh/javaout" .
-    changed+=("$sh/activity.jar")
-
-    # The same sources against every other engine's player classes, into a
-    # throwaway directory: a call that only Unity 6 has would compile above
-    # and fail at runtime under the other engine. See the step's header.
+    # Both compiles below are skipped when nothing they read has changed: the
+    # sources (the shell's and the generated R classes) and every jar on the
+    # classpath, by content. A rebuild for anything else -- bundle-surgery,
+    # a game's patches -- then reuses the jar.
     local check_jars="${CHECK_PLAYER_JARS-${XDG_CACHE_HOME:-$HOME/.cache}/unitynative/unity-player-2022.3.62f2/android/Variations/il2cpp/Release/Classes/classes.jar}"
-    local other_jar
-    local -a other_jars
-    IFS=':' read -r -a other_jars <<< "$check_jars"
-    for other_jar in "${other_jars[@]}"; do
-        [[ -n "$other_jar" && -f "$other_jar" ]] || continue
-        rm -rf "$sh/javacheck"; mkdir -p "$sh/javacheck"
-        "$jdk/javac" --release 17 -nowarn -cp "$other_jar${cp#"$unity_classes"}" -d "$sh/javacheck" "${srcs[@]}" \
-            || fail "the shell does not compile against $other_jar"
-        log "  shell also compiles against $other_jar"
-    done
-    rm -rf "$sh/javacheck"
+    local shell_key shell_cache
+    shell_key=$( { printf '%s\n' "${srcs[@]}" | sort | xargs sha256sum | awk '{ print $1 }'
+                   tr ':' '\n' <<< "$cp:$check_jars" | sort -u | while IFS= read -r j; do [[ -f "$j" ]] && echo "$j"; done \
+                     | xargs -r sha256sum | awk '{ print $1 }'; } | sha256sum | cut -c1-16)
+    shell_cache="$OUT/shellcache/$shell_key"
+    if [[ -f "$shell_cache/activity.jar" ]]; then
+        cp -f "$shell_cache/activity.jar" "$sh/activity.jar"
+        log "  shell unchanged (cached as $shell_key)"
+    else
+        # --release 17 pins the bytecode level to what d8 accepts. Without it
+        # javac targets whatever JDK was found -- a JDK 25 emits class file major
+        # 69 and d8 refuses it. Unity's bundled JDK happened to be 17, which is
+        # why this only surfaced once the build stopped depending on Unity.
+        "$jdk/javac" --release 17 -nowarn -cp "$cp" -d "$sh/javaout" "${srcs[@]}"
+        "$jdk/jar" --create --file "$sh/activity.jar" -C "$sh/javaout" .
 
+        # The same sources against every other engine's player classes, into a
+        # throwaway directory: a call that only Unity 6 has would compile above
+        # and fail at runtime under the other engine. See the step's header.
+        local other_jar
+        local -a other_jars
+        IFS=':' read -r -a other_jars <<< "$check_jars"
+        for other_jar in "${other_jars[@]}"; do
+            [[ -n "$other_jar" && -f "$other_jar" ]] || continue
+            rm -rf "$sh/javacheck"; mkdir -p "$sh/javacheck"
+            "$jdk/javac" --release 17 -nowarn -cp "$other_jar${cp#"$unity_classes"}" -d "$sh/javacheck" "${srcs[@]}" \
+                || fail "the shell does not compile against $other_jar"
+            log "  shell also compiles against $other_jar"
+        done
+        rm -rf "$sh/javacheck"
+        rm -rf "$OUT/shellcache"; mkdir -p "$shell_cache"
+        cp -f "$sh/activity.jar" "$shell_cache/activity.jar"
+    fi
+    changed+=("$sh/activity.jar")
     # Dexing dominates a rebuild, and almost none of its input moves: the
     # launcher's runtime JARs are the same bytes every time. They are dexed
-    # once into a cache keyed by that input set, and later builds merge the
-    # cache with the jars that actually changed -- d8 takes dex as input, so
-    # this is a merge rather than a recompile.
+    # once into a cache keyed by that input set, and later builds dex only
+    # what actually changed and put the cached files beside it.
     #
     # --lib on Unity's classes.jar, on every d8 call: our activities reference
     # com.unity3d.player.*, and the dexer has to resolve those types to
@@ -587,9 +601,20 @@ EOF
     # Native multidex: min-api 26 means the platform loads classes2.dex and
     # beyond on its own, which this needs -- JavaSteam alone brings in ktor,
     # protobuf and the Kotlin runtime.
+    #
+    # Keyed by the jars' CONTENT, not their size and mtime: Gradle extracts
+    # them afresh on every build (collectRuntimeDeps), so their mtimes always
+    # move, and a key on mtimes missed every time -- re-dexing 50 MB, about
+    # two and a half minutes of every `make dev`.
+    #
+    # And not merged again: the cached dex files go into the APK as they are,
+    # after the ones dexed from what changed. Every class is in exactly one
+    # of the two sets, and min-api 26 loads classes2.dex.. natively, so
+    # numbering the files on is all a merge did -- for another half minute.
     local cache key
     if (( ${#fixed[@]} )); then
-        key=$(for f in "${fixed[@]}"; do stat -c '%n %s %Y' "$f"; done | sha256sum | cut -c1-16)
+        # One sha256sum over all of them: a process per jar costs seconds under Git Bash.
+        key=$(sha256sum "${fixed[@]}" | awk '{ n = $2; sub(/.*\//, "", n); print $1, n }' | sha256sum | cut -c1-16)
         cache="$OUT/dexcache/$key"
         if [[ ! -f "$cache/.done" ]]; then
             log "  dexing the fixed input set (cached as $key)"
@@ -603,10 +628,46 @@ EOF
                 --output "$cache" "@$(native_path "$argfile")"
             touch "$cache/.done"
         fi
-        changed+=("$cache"/classes*.dex)
+    fi
+    # The launcher's own classes, the same way: a change to the shell, to
+    # build.sh or to anything the APK merely carries (bundle-surgery and the
+    # games' patches among them) leaves them byte-identical, and dexing them
+    # was most of what such a rebuild still spent.
+    local launcher_cache=""
+    if (( have_launcher )); then
+        local lkey
+        lkey=$(sha256sum < "$sh/aar/classes.jar" | cut -c1-16)
+        launcher_cache="$OUT/launcherdex/$lkey"
+        if [[ ! -f "$launcher_cache/.done" ]]; then
+            rm -rf "$OUT/launcherdex"; mkdir -p "$launcher_cache"
+            # The dependencies as classpath, so d8 resolves what it desugars
+            # against; through an argument file for the same reason as above.
+            local cpfile="$OUT/launcherdex/classpath.txt"
+            : > "$cpfile"
+            for f in "${fixed[@]}"; do printf -- '--classpath\n%s\n' "$(native_path "$f")" >> "$cpfile"; done
+            "$(bt_tool "$bt" d8)" --min-api 26 --lib "$android_jar" --lib "$unity_classes" \
+                "@$(native_path "$cpfile")" --output "$launcher_cache" "$sh/aar/classes.jar"
+            touch "$launcher_cache/.done"
+        fi
+        local keep=()
+        for f in "${changed[@]}"; do [[ "$f" == "$sh/aar/classes.jar" ]] || keep+=("$f"); done
+        changed=("${keep[@]}")
     fi
     "$(bt_tool "$bt" d8)" --min-api 26 --lib "$android_jar" --lib "$unity_classes" \
+        $( (( have_launcher )) && printf -- '--classpath %s ' "$(native_path "$sh/aar/classes.jar")") \
         --output "$sh/dex" "${changed[@]}"
+    # classes.dex is what was dexed just now; the cached sets follow it,
+    # numbered on.
+    local next=$(( $(ls "$sh/dex"/classes*.dex | wc -l) + 1 )) set n cached
+    for set in "$launcher_cache" "${cache:-}"; do
+        [[ -n "$set" ]] || continue
+        for (( n = 1; ; n++ )); do
+            cached="$set/classes$([[ $n == 1 ]] || echo "$n").dex"
+            [[ -f "$cached" ]] || break
+            cp -f "$cached" "$sh/dex/classes$next.dex"
+            next=$(( next + 1 ))
+        done
+    done
 
     log "  dex: $(ls "$sh/dex"/classes*.dex | wc -l) file(s), $(du -ch "$sh/dex"/classes*.dex | tail -1 | cut -f1)"
 
