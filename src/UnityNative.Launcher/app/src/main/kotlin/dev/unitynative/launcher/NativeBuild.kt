@@ -37,7 +37,7 @@ object NativeBuild {
 
     data class Progress(val step: String, val fraction: Float, val detail: String = "")
 
-    private const val SCRIPT_ASSET = "ondevice/build-il2cpp.sh"
+    private const val SCRIPT_NAME = "build-il2cpp.sh"
 
     /** The built library, which is what the engine loads. */
     fun output(root: File): File = File(root, "libil2cpp.so")
@@ -270,31 +270,39 @@ object NativeBuild {
         assets: android.content.res.AssetManager,
     ): Pair<File, Map<String, String>> {
         root.mkdirs()
+        val profile = UnityFetcher.profile(unity)
         val il2cppSrc = File(unity, "editor/Editor/Data/il2cpp")
         val pieces = mapOf(
             "USR" to File(toolchain, "usr"),
             "SYSROOT" to File(toolchain, "sysroot"),
             "LIBIL2CPP" to File(il2cppSrc, "libil2cpp"),
             "EXTERNAL" to File(il2cppSrc, "external"),
-            "BASELIB" to File(
-                unity,
-                "android/Variations/il2cpp/Release/StaticLibs/arm64-v8a/baselib.a",
-            ),
             "CPPDIR" to Il2cppConverter.cppDir(root),
+        ) + (
+            // Unity's prebuilt baselib exists from 2020.1; 2017.4's script
+            // takes no BASELIB at all.
+            if (profile.baselib) mapOf(
+                "BASELIB" to File(
+                    unity,
+                    "android/Variations/il2cpp/Release/StaticLibs/arm64-v8a/baselib.a",
+                ),
+            ) else emptyMap()
         )
         for ((name, target) in pieces) {
             if (!target.exists()) throw IOException("the build needs $name, which is not at $target")
         }
 
         // Copied out of the APK on every run so that updating the app updates
-        // the build, which is the point of keeping one source of truth.
-        val script = File(root, "build-il2cpp.sh")
-        assets.open(SCRIPT_ASSET).use { input ->
+        // the build, which is the point of keeping one source of truth. Which
+        // script is the engine line's (EngineProfile.buildScript); it is
+        // written under the one name either way.
+        val script = File(root, SCRIPT_NAME)
+        assets.open(profile.buildScript).use { input ->
             script.outputStream().use { out -> input.copyTo(out) }
         }
         // Only when the engine's line has any: an unset variable leaves the
         // script's flags, and so its object cache, exactly as they were.
-        val defines = UnityFetcher.profile(unity).il2cppDefines
+        val defines = profile.il2cppDefines
         val env = pieces.mapValues { it.value.absolutePath } +
             (if (defines.isNotEmpty()) mapOf("IL2CPP_DEFINES" to defines) else emptyMap())
         return script to env

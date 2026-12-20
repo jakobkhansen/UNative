@@ -1,0 +1,78 @@
+{
+  "line": "2017.4",
+  "editorApproxBytes": 702545920,
+  "engineResources": "Data/unity default resources",
+  "il2cppTool": "Editor/Data/il2cpp/build/il2cpp.exe",
+  "classLibrary": null,
+  "dotnetProfile": "net20",
+  "editorWanted": ["Editor/Data/il2cpp/", "Editor/Data/Mono/etc/"],
+  "editorRequired": [
+    "Editor/Data/il2cpp/build/il2cpp.exe",
+    "Editor/Data/il2cpp/libil2cpp/il2cpp-config.h",
+    "Editor/Data/Mono/etc/mono/2.0/machine.config"
+  ],
+  "buildScript": "core/engines/build-il2cpp-2017.4.sh",
+  "baselib": false,
+  "staticLibOption": false,
+  "stubMissingApi": true,
+  "managedEtc": true,
+  "inlineStreamedTextures": true,
+  "enginePatches": [
+    {
+      "version": "2017.4.27f1",
+      "file": "libunity.so",
+      "offset": "0x5dbe88",
+      "expect": "c1470090",
+      "replace": "48000014",
+      "why": "vk::SwapChain::Present treats VK_SUBOPTIMAL_KHR (a rotated or resized surface; Android 13 drivers return it every frame) as a failure, and the callstack it then dumps crashes in its own unwinder. This branches that case to the success path, as AcquireNextImage already does."
+    },
+    {
+      "version": "2017.4.27f1",
+      "file": "libunity.so",
+      "offset": "0x3588f4",
+      "expect": "689a01b9",
+      "replace": "1f2003d5",
+      "why": "L1 (KEYCODE_BUTTON_L1) -> LeftShift as a keyboard key. The player's Android key map (filled at startup into a zeroed table, one int per Android keycode) gives gamepad buttons keyboard KeyCodes as well as their joystick buttons, so a game that reads the keyboard sees a second press: Start arrives as Return too (a menu's confirm, so pausing selected Resume at once), the shoulders as Shift and Alt. Each store is a nop, leaving KeyCode.None, as engine-patch:gamepad-keys does for later engines' static table."
+    },
+    {
+      "version": "2017.4.27f1",
+      "file": "libunity.so",
+      "offset": "0x35888c",
+      "expect": "699e01b9",
+      "replace": "1f2003d5",
+      "why": "R1 -> RightShift as a keyboard key. The player's Android key map (filled at startup into a zeroed table, one int per Android keycode) gives gamepad buttons keyboard KeyCodes as well as their joystick buttons, so a game that reads the keyboard sees a second press: Start arrives as Return too (a menu's confirm, so pausing selected Resume at once), the shoulders as Shift and Alt. Each store is a nop, leaving KeyCode.None, as engine-patch:gamepad-keys does for later engines' static table."
+    },
+    {
+      "version": "2017.4.27f1",
+      "file": "libunity.so",
+      "offset": "0x358900",
+      "expect": "68a201b9",
+      "replace": "1f2003d5",
+      "why": "L2 -> LeftAlt as a keyboard key. The player's Android key map (filled at startup into a zeroed table, one int per Android keycode) gives gamepad buttons keyboard KeyCodes as well as their joystick buttons, so a game that reads the keyboard sees a second press: Start arrives as Return too (a menu's confirm, so pausing selected Resume at once), the shoulders as Shift and Alt. Each store is a nop, leaving KeyCode.None, as engine-patch:gamepad-keys does for later engines' static table."
+    },
+    {
+      "version": "2017.4.27f1",
+      "file": "libunity.so",
+      "offset": "0x358894",
+      "expect": "69a601b9",
+      "replace": "1f2003d5",
+      "why": "R2 -> RightAlt as a keyboard key. The player's Android key map (filled at startup into a zeroed table, one int per Android keycode) gives gamepad buttons keyboard KeyCodes as well as their joystick buttons, so a game that reads the keyboard sees a second press: Start arrives as Return too (a menu's confirm, so pausing selected Resume at once), the shoulders as Shift and Alt. Each store is a nop, leaving KeyCode.None, as engine-patch:gamepad-keys does for later engines' static table."
+    },
+    {
+      "version": "2017.4.27f1",
+      "file": "libunity.so",
+      "offset": "0x358910",
+      "expect": "68b201b9",
+      "replace": "1f2003d5",
+      "why": "Start -> Return as a keyboard key. The player's Android key map (filled at startup into a zeroed table, one int per Android keycode) gives gamepad buttons keyboard KeyCodes as well as their joystick buttons, so a game that reads the keyboard sees a second press: Start arrives as Return too (a menu's confirm, so pausing selected Resume at once), the shoulders as Shift and Alt. Each store is a nop, leaving KeyCode.None, as engine-patch:gamepad-keys does for later engines' static table."
+    },
+    {
+      "version": "2017.4.27f1",
+      "file": "libunity.so",
+      "offset": "0x35889c",
+      "expect": "69b601b9",
+      "replace": "1f2003d5",
+      "why": "Select -> Pause as a keyboard key. The player's Android key map (filled at startup into a zeroed table, one int per Android keycode) gives gamepad buttons keyboard KeyCodes as well as their joystick buttons, so a game that reads the keyboard sees a second press: Start arrives as Return too (a menu's confirm, so pausing selected Resume at once), the shoulders as Shift and Alt. Each store is a nop, leaving KeyCode.None, as engine-patch:gamepad-keys does for later engines' static table."
+    }
+  ]
+}

@@ -24,7 +24,7 @@ internal static class VulkanSlice
     // temporary file and moved into place, and existing outputs are skipped,
     // so an interrupted run resumes rather than restarting -- worth having for
     // a multi-gigabyte job.
-    public static int RetargetTree(string srcRoot, string dstRoot)
+    public static int RetargetTree(string srcRoot, string dstRoot, bool allFiles = false, bool inlineTextures = false)
     {
         srcRoot = Path.GetFullPath(srcRoot);
         dstRoot = Path.GetFullPath(dstRoot);
@@ -37,7 +37,12 @@ internal static class VulkanSlice
         // into subdirectories (scenes, atlases, ...), and processing only the
         // top level silently leaves that content targeted at the wrong
         // platform, to fail at load time rather than here.
-        var inputs = Directory.GetFiles(srcRoot, "*.bundle", SearchOption.AllDirectories);
+        //
+        // An Addressables tree names its bundles *.bundle and keeps other
+        // files beside them; --all-files is for a plain tree of AssetBundles
+        // built without extensions, where every file is one.
+        var inputs = Directory.GetFiles(srcRoot, allFiles ? "*" : "*.bundle", SearchOption.AllDirectories)
+            .Where(p => !p.EndsWith(".tmp", StringComparison.Ordinal)).ToArray();
         if (inputs.Length == 0)
         {
             Console.Error.WriteLine($"  ✗ no bundles under {srcRoot}");
@@ -70,7 +75,7 @@ internal static class VulkanSlice
                 {
                     // Each bundle gets its own AssetsManager: they hold per-file
                     // state and are not safe to share across threads.
-                    if (RetargetOne(input, output)) Interlocked.Increment(ref done);
+                    if (RetargetOne(input, output, inlineTextures)) Interlocked.Increment(ref done);
                     else Interlocked.Increment(ref skipped);
                 }
                 catch (Exception e)
@@ -98,7 +103,7 @@ internal static class VulkanSlice
     //
     // Kept separate from ExtractVulkanAndroid so the batch path stays quiet:
     // printing a line per bundle across thousands of files is just noise.
-    static bool RetargetOne(string inputPath, string outputPath)
+    static bool RetargetOne(string inputPath, string outputPath, bool inlineTextures)
     {
         const int ANDROID_BUILD_TARGET = 13;
 
@@ -108,12 +113,14 @@ internal static class VulkanSlice
         var bundle = manager.LoadBundleFile(inputPath, true);
         manager.LoadClassDatabaseFromPackage(bundle.file.Header.EngineVersion);
         bool changedAnything = false;
+        var inlinedStreams = new HashSet<string>(StringComparer.Ordinal);
+        var source = InlineTextures.BundleSource(bundle.file);
 
         foreach (var dirInfo in bundle.file.BlockAndDirInfo.DirectoryInfos)
         {
             if ((dirInfo.Flags & 4) == 0) continue;
             var afile = manager.LoadAssetsFileFromBundle(bundle, dirInfo.Name);
-            bool anyChange = false;
+            bool anyChange = inlineTextures && InlineTextures.Inline(manager, afile, source, inlinedStreams) > 0;
 
             foreach (var asset in afile.file.GetAssetsOfType(AssetClassID.Shader))
             {
@@ -136,6 +143,14 @@ internal static class VulkanSlice
                 dirInfo.SetNewData(afile.file);
                 changedAnything = true;
             }
+        }
+
+        // Once its textures are inline nothing reads a .resS node: on the
+        // engines that need inlining, textures are all that stream from one.
+        foreach (var dirInfo in bundle.file.BlockAndDirInfo.DirectoryInfos)
+        {
+            if (inlinedStreams.Any(p => p.EndsWith("/" + dirInfo.Name, StringComparison.Ordinal) || p == dirInfo.Name))
+                dirInfo.SetRemoved();
         }
 
         if (!changedAnything && string.Equals(inputPath, outputPath, StringComparison.Ordinal))

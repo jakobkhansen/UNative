@@ -59,6 +59,9 @@ object Recipe {
     /** The offline Steam API stub, installed under the name the game loads ([SteamStub]). */
     const val STEAM_STUB = "steam-stub"
 
+    /** The game's own native libraries (game.json "nativeLibraries"), installed under their load names ([NativeLibraries]). */
+    const val NATIVE_LIBS = "native-libs"
+
     /** The player image (data.apk) and its installation. */
     const val PLAYER_IMAGE = "player-image"
 
@@ -67,7 +70,7 @@ object Recipe {
 
     val KNOWN = listOf(
         ACQUIRE, ENGINE, ENGINE_PATCH_GAMEPAD_KEYS, INPUT_SYSTEM, SAFE_IO, PATCHES, MODS, IL_PATCHES, IL2CPP, NATIVE,
-        FMOD_BRIDGE, STEAM_STUB, PLAYER_IMAGE, CONTENT_RETARGET,
+        FMOD_BRIDGE, STEAM_STUB, NATIVE_LIBS, PLAYER_IMAGE, CONTENT_RETARGET,
     )
 
     /** Steps that happen before the build proper, shown as "supporting tools". */
@@ -78,6 +81,7 @@ object Recipe {
         ENGINE_PATCH_GAMEPAD_KEYS to ENGINE,
         FMOD_BRIDGE to IL2CPP,
         STEAM_STUB to ENGINE,
+        NATIVE_LIBS to ENGINE,
     )
 
     /** Steps that must come before another one: step -> the step it precedes. */
@@ -117,6 +121,9 @@ object Recipe {
         }
         if (FMOD_BRIDGE in steps && FmodLibrary.machO(game) == null) {
             throw IOException("${game.id}: the recipe has $FMOD_BRIDGE but game.json has no \"fmod\": {\"macho\"}")
+        }
+        if (NATIVE_LIBS in steps && NativeLibraries.of(game).isEmpty()) {
+            throw IOException("${game.id}: the recipe has $NATIVE_LIBS but game.json has no \"nativeLibraries\"")
         }
         PlayerOptions.of(game)
         return steps

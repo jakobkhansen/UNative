@@ -81,6 +81,7 @@ toolchain and the .NET runtime are shared.
 | `recipe` | The build, step by step: `"standard"` for `core/recipes/standard.json`, or a list. |
 | `player` | Optional. How the player image is assembled; see [The player](#the-player). |
 | `ilPatches` | Required by the `il-patches` step: whose IL patches bundle-surgery's `patch-game` applies (normally the game's own id). |
+| `nativeLibraries` | Required by the `native-libs` step: `[{"name": "<target>", "installAs": "libX.so"}]`. Each is built from `games/<name>/native/<target>/` (its own `CMakeLists.txt` defining `<target>`; the app's CMake adds every such directory and Gradle builds the targets game.json lists), carried in the APK as `lib<target>.so` and installed into the game as `installAs`. Add or bump a `version` key when the library changes, so installed games build again. |
 | `fmod.macho` | Required by the `fmod-bridge` step: the depot's arm64 FMOD Mach-O, relative to the depot root. |
 | `dev.depot` | Optional, read only by `tools/patches/check.ps1` and `test.ps1`: the folder beside the repo that holds a copy of the depot, when it is not `<id>-install`. |
 
@@ -166,8 +167,9 @@ assemble the player. A game adds steps around that where it needs them.
 | `native` | C++ to `libil2cpp.so`. |
 | `fmod-bridge` | Stages the depot's FMOD Mach-O (`fmod.macho`) for `libfmodbridge.so`, and compiles `libfmodstudio.so`, forwarding exactly the exports the game's assemblies import, on the device. After `il2cpp`. |
 | `steam-stub` | Installs the APK's offline Steam API stub as the game's `libsteam_api.so`. After `engine`. |
+| `native-libs` | Installs the game's own native libraries (`nativeLibraries`) into it under the names its code loads. After `engine`. |
 | `player-image` | The player image and its installation. |
-| `content-retarget` | Addressables content retargeted to Android, in place. |
+| `content-retarget` | Addressables content (or `player.bundles`) retargeted to Android, in place. |
 
 `acquire`, `engine`, `il2cpp`, `native` and `player-image` are required, in
 that order; the other steps' places are checked too, and so are the game.json
@@ -191,6 +193,7 @@ games that use it and no other.
 | `graphicsApis` | Optional, default `[21]` (Vulkan). BuildSettings' graphics API list. |
 | `hdrMode` | Optional. The HDR buffer format the player is told to use (`2` = R11G11B10); without it the game's own stands. |
 | `shaders` | Optional. `"metal"` for a depot whose shaders are Metal only (a macOS build): every top-level serialized file is copied and its shaders recompiled to SPIR-V (`bundle-surgery vulkan-shaders`, with `libshadertool.so`), and the content is retargeted with `--convert-shaders`, reading the originals from `StreamingAssets/aa-metal`. Without it the depot must already carry Vulkan shaders, whose slice is extracted (Silksong's road). |
+| `bundles` | Optional. For a game whose content is a plain tree of AssetBundles it loads by path rather than Addressables: the folder, relative to the data directory (`"StreamingAssets/Assets"`). Every file in it is a bundle, extension or not; `content-retarget` retargets them in place (`retarget-tree --all-files`) and there is no catalog to repoint. The game itself has to be pointed at the depot, `<game external>/depot/<dataDir>`, by an IL patch of its own (the shell exports the game's external directory as `UNITYNATIVE_GAME_EXTERNAL`). |
 
 A game without `player` is built exactly as Silksong always has been. A JSON
 Addressables catalog (`catalog.json`, older Addressables) is repointed
@@ -206,14 +209,20 @@ on different engines never share one. Pinned, with their files' digests:
 2022.3.62f2 (Cult of the Lamb), 6000.0.52f1 and 6000.0.61f1 (Silksong); any
 other public release is looked up in Unity's release list.
 
-What differs between Unity lines is in `EngineProfile`, keyed by major.minor:
+What differs between Unity lines is data: `core/engines/<line>.json`, read by `EngineProfile` (see its fields for what each key means; a missing key is 6000.0's value). A new line is a new file there:
 
-| | 6000.0 | 2022.3 |
-| --- | --- | --- |
-| Engine built-in resources (module and image) | `Data/Resources/unity default resources` | `Data/unity default resources` |
-| Extra libil2cpp defines (`IL2CPP_DEFINES` for `build-il2cpp.sh`) | none | `-DIL2CPP_HAVE_GNU_STRERROR_R=1` |
-| Depot assemblies taken | all of `Managed` | only `ScriptingAssemblies.json`'s project assemblies (type 16) |
-| Editor archive read (progress bar only) | ~640 MB | ~810 MB |
+| | 6000.0 | 2022.3 | 2017.4 |
+| --- | --- | --- | --- |
+| Engine built-in resources (module and image) | `Data/Resources/unity default resources` | `Data/unity default resources` | `Data/unity default resources` |
+| Extra libil2cpp defines (`IL2CPP_DEFINES` for `build-il2cpp.sh`) | none | `-DIL2CPP_HAVE_GNU_STRERROR_R=1` | (own script) |
+| Depot assemblies taken | all of `Managed` | only `ScriptingAssemblies.json`'s project assemblies (type 16) | all of `Managed`, which is also the class library |
+| Editor archive read (progress bar only) | ~640 MB | ~810 MB | ~670 MB, nearly all of it |
+| Converter | `il2cpp/build/deploy/il2cpp.dll` | the same | `il2cpp/build/il2cpp.exe` (.NET Framework; runs on the same runtime), with an empty `MonoBleedingEdge` beside it |
+| Class library, `--dotnetprofile` | the editor's `unityaot-linux` | the same | the depot's own (.NET 3.5), `net20` |
+| Native build | `build-il2cpp.sh`, with `baselib.a` | the same | `core/engines/build-il2cpp-2017.4.sh`: no baselib, Boehm 7.4, C++11 against libc++, API 21 |
+| Missing engine API | -- | -- | stubbed (`bundle-surgery stub-missing`), as UnityLinker would |
+| Player Java API | `UnityPlayerForActivityOrService` | `UnityPlayer(Context, IUnityPlayerLifecycleEvents)` | `UnityPlayer(Context)`, `start`/`stop`/`pause`/`resume`/`quit` |
+| Mono's `etc` in `Managed/etc` | no | no | yes; the engine's extracted copy is dropped after each new image |
 
 A newer line builds like the nearest known one below it until shown otherwise.
 

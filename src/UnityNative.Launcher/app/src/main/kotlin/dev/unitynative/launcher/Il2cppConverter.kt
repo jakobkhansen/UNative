@@ -237,14 +237,19 @@ object Il2cppConverter {
 
     // ── inputs ─────────────────────────────────────────────────────────────
 
-    private fun bclDir(unity: File) =
-        File(unity, "editor/Editor/Data/MonoBleedingEdge/lib/mono/unityaot-linux")
+    /**
+     * The class library il2cpp converts against: the engine line's, or null
+     * when it is the depot's own (see [EngineProfile.classLibrary]).
+     */
+    private fun bclDir(unity: File): File? =
+        UnityFetcher.profile(unity).classLibrary?.let { File(unity, "editor/$it") }
 
     private fun engineManagedDir(unity: File) =
         File(unity, "android/Variations/il2cpp/Managed")
 
-    private fun deployDir(unity: File) =
-        File(unity, "editor/Editor/Data/il2cpp/build/deploy")
+    /** il2cpp itself: deploy/il2cpp.dll, or 2017.4's build/il2cpp.exe. */
+    private fun il2cppTool(unity: File) =
+        File(unity, "editor/${UnityFetcher.profile(unity).il2cppTool}")
 
     /**
      * The depot's Managed folder.
@@ -271,7 +276,9 @@ object Il2cppConverter {
     ): Flow<Progress> = channelFlow {
         val bcl = bclDir(unity)
         val engine = engineManagedDir(unity)
-        val deploy = deployDir(unity)
+        val tool = il2cppTool(unity)
+        val deploy = tool.parentFile!!
+        val profile = UnityFetcher.profile(unity)
         val managed = depotManaged(depot)
             ?: throw IOException("no Managed folder with Assembly-CSharp.dll under $depot")
         // Last line of defence, and the one that names the cause. Everything
@@ -281,9 +288,12 @@ object Il2cppConverter {
         // one this check exists because of: four minutes of work, then il2cpp
         // dying on two class libraries at once with nothing readable to say.
         PlayerImage.wrongBuildProblem(depot)?.let { throw IOException(it) }
-        if (!bcl.isDirectory) throw IOException("the unityaot class library is missing: $bcl")
+        if (bcl != null && !bcl.isDirectory) throw IOException("the class library is missing: $bcl")
+        if (bcl == null && !File(managed, "mscorlib.dll").isFile) {
+            throw IOException("the game's Managed folder has no class library (mscorlib.dll): $managed")
+        }
         if (!engine.isDirectory) throw IOException("the Android player's Managed folder is missing: $engine")
-        if (!File(deploy, "il2cpp.dll").isFile) throw IOException("il2cpp.dll is missing: $deploy")
+        if (!tool.isFile) throw IOException("${tool.name} is missing: $deploy")
 
         if (doneMarker(root).exists() && !doneMarker(root).delete()) {
             throw IOException("Could not invalidate the previous conversion")
@@ -291,9 +301,17 @@ object Il2cppConverter {
         val modSnapshot = mods?.let { Mods.snapshot(it, assets) }
         var modReport = emptyList<Mods.Plugin>()
         send(Progress("Preparing the converter", -1f, "assemblies"))
-        val user = if (UnityFetcher.profile(unity).userAssembliesOnly) userAssemblies(managed) else null
+        val user = if (profile.userAssembliesOnly) userAssemblies(managed) else null
         var assemblies = stageAssemblies(bcl, engine, managed, PackageCompiler.outputDir(root), asmDir(root), user)
         LauncherLog.log("il2cpp input: ${assemblies.size} assemblies")
+
+        if (profile.stubMissingApi) {
+            send(Progress("Preparing the converter", -1f, "engine API stubs"))
+            val surgery = PlayerImage.stageSurgery(root, assets ?: context.assets)
+            PlayerImage.run(surgery, context, listOf("stub-missing", asmDir(root).absolutePath, managed.absolutePath)) { line ->
+                if (line.isNotBlank()) LauncherLog.log("il2cpp input: ${line.trim()}")
+            }
+        }
 
         redirectSaveCalls(context, root)
 
@@ -357,10 +375,10 @@ object Il2cppConverter {
         argv += "--generatedcppdir=${cppDir(root).absolutePath}"
         argv += "--data-folder=${dataDir(root).absolutePath}"
         // Must match the class library staged above.
-        argv += "--dotnetprofile=unityaot-linux"
+        argv += "--dotnetprofile=${profile.dotnetProfile}"
         argv += "--emit-null-checks"
         argv += "--enable-array-bounds-check"
-        argv += "--static-lib-il2-cpp"
+        if (profile.staticLibOption) argv += "--static-lib-il2-cpp"
 
         val expected = expectedSources(root)
         val log = File(root, "convert.log")
@@ -423,7 +441,7 @@ object Il2cppConverter {
             return try {
                 MonoRuntime.exec(
                     context,
-                    File(deploy, "il2cpp.dll"),
+                    tool,
                     argv,
                     // il2cpp resolves parts of its own installation relative to
                     // the working directory.
@@ -609,14 +627,14 @@ object Il2cppConverter {
     private suspend fun applyIlPatches(
         context: android.content.Context,
         root: File,
-        bcl: File,
+        bcl: File?,
         gameId: String,
         assets: android.content.res.AssetManager,
     ) {
         val surgery = PlayerImage.stageSurgery(root, assets)
         val asm = asmDir(root)
-        val facades = File(bcl, "Facades")
-        if (facades.isDirectory) {
+        val facades = bcl?.let { File(it, "Facades") }
+        if (facades != null && facades.isDirectory) {
             PlayerImage.run(surgery, context, listOf("add-facades", asm.absolutePath, facades.absolutePath)) { line ->
                 if (line.isNotBlank()) LauncherLog.log("il2cpp input: ${line.trim()}")
             }
@@ -677,7 +695,7 @@ object Il2cppConverter {
      * folder: see [userAssemblies].
      */
     private fun stageAssemblies(
-        bcl: File,
+        bcl: File?,
         engine: File,
         managed: File,
         packages: File,
@@ -689,7 +707,7 @@ object Il2cppConverter {
         var fromBcl = 0
         var fromEngine = 0
         var fromDepot = 0
-        for ((source, counter) in listOf(bcl to 0, engine to 1, managed to 2)) {
+        for ((source, counter) in listOfNotNull(bcl?.let { it to 0 }, engine to 1, managed to 2)) {
             for (dll in source.listFiles().orEmpty()) {
                 if (!dll.isFile || !dll.name.endsWith(".dll")) continue
                 if (counter == 2 && user != null && dll.name !in user) continue
@@ -741,8 +759,18 @@ object Il2cppConverter {
      * framework load a mismatched core library.
      *
      * Done in place, once, marked so a re-run is free.
+     *
+     * 2017.4's il2cpp.exe (in build/, not build/deploy/) is a .NET Framework
+     * program with none of that beside it, and runs on this runtime as it is.
+     * It does insist that the editor's MonoBleedingEdge directory exists --
+     * MonoInstall.BleedingEdge answers "Unable to find mono install" otherwise
+     * -- though for a net20 conversion it reads nothing from it, so an empty
+     * one is made. Checked on every run: it costs a stat.
      */
     private fun prepareTool(deploy: File) {
+        if (deploy.name == "build" && File(deploy, "il2cpp.exe").isFile) {
+            deploy.parentFile?.parentFile?.let { File(it, "MonoBleedingEdge").mkdirs() }
+        }
         val marker = File(deploy, ".silksong-prepared")
         if (marker.isFile) return
 

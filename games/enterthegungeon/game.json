@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "id": "enterthegungeon",
+  "name": "Enter the Gungeon",
+  "shortName": "Gungeon",
+  "developer": "Dodge Roll",
+  "icon": "icon.png",
+  "hidden": false,
+
+  "dataDir": "EtG_Data",
+
+  "stores": {
+    "steam": { "appId": 311690, "depotId": 311691, "os": "windows", "branch": "public",
+               "otherDepots": { "linux": 311693, "macos": 311692 } }
+  },
+
+  "player": {
+    "graphicsApis": [21],
+    "bundles": "StreamingAssets/Assets"
+  },
+
+  "ilPatches": "enterthegungeon",
+
+  "nativeLibraries": [
+    { "name": "akwwise", "installAs": "libAkSoundEngine.so", "version": 2 }
+  ],
+
+  "features": [],
+
+  "recipe": [
+    "acquire",
+    "engine",
+    "il-patches",
+    "il2cpp",
+    "native",
+    "native-libs",
+    "player-image",
+    "content-retarget"
+  ],
+
+  "dev": {
+    "depot": "enterthegungeon-windows-64"
+  }
+}

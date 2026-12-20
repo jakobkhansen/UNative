@@ -1,6 +1,7 @@
 // PlayerOptions — how a game's player image is assembled, from its game.json.
 //
-//   "player": { "graphicsApis": [21], "hdrMode": 2, "shaders": "metal" }
+//   "player": { "graphicsApis": [21], "hdrMode": 2, "shaders": "metal",
+//               "bundles": "StreamingAssets/Assets" }
 //
 // Every field is optional, and a game without the section is built exactly the
 // way Silksong always has been: Vulkan only, the depot's own HDR setting, and
@@ -21,6 +22,15 @@ data class PlayerOptions(
      * with libshadertool. Null for a depot that already has Vulkan.
      */
     val shaders: String? = null,
+    /**
+     * A plain tree of AssetBundles the game loads by path, relative to the
+     * data directory ("StreamingAssets/Assets"), in place of Addressables
+     * content under StreamingAssets/aa. Every file in it is a bundle, with or
+     * without an extension; content-retarget retargets it in place, and there
+     * is no catalog to repoint -- the game is pointed at the depot instead
+     * (UNITYNATIVE_STREAMING_ASSETS, from the shell).
+     */
+    val bundles: String? = null,
 ) {
     val metalShaders: Boolean get() = shaders == METAL
 
@@ -49,7 +59,11 @@ data class PlayerOptions(
             if (shaders != null && shaders != METAL) {
                 throw IOException("${game.id}: player.shaders \"$shaders\" is not one this app converts (\"$METAL\")")
             }
-            return PlayerOptions(apis, hdr, shaders)
+            val bundles = o.optString("bundles").trim('/').takeIf { it.isNotEmpty() }
+            if (bundles != null && (bundles.split('/').any { it == ".." || it.isEmpty() } || bundles.startsWith("StreamingAssets/aa"))) {
+                throw IOException("${game.id}: player.bundles must be a folder inside the data directory, other than StreamingAssets/aa")
+            }
+            return PlayerOptions(apis, hdr, shaders, bundles)
         }
     }
 }

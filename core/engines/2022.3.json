@@ -1,0 +1,7 @@
+{
+  "line": "2022.3",
+  "editorApproxBytes": 849346560,
+  "engineResources": "Data/unity default resources",
+  "il2cppDefines": "-DIL2CPP_HAVE_GNU_STRERROR_R=1",
+  "userAssembliesOnly": true
+}

@@ -272,7 +272,7 @@ object UnityFetcher {
      */
     fun isPresent(root: File, version: String): Boolean =
         isCurrent(root, version) &&
-            File(root, "editor/Editor/Data/il2cpp/build/deploy/il2cpp.dll").isFile &&
+            File(root, "editor/${EngineProfile.of(version).il2cppTool}").isFile &&
             engineLibsIn(File(root, "android")) != null
 
     /**
@@ -345,7 +345,7 @@ object UnityFetcher {
         }
 
         val editor = File(root, "editor")
-        if (!File(editor, "Editor/Data/il2cpp/build/deploy/il2cpp.dll").isFile) {
+        if (!File(editor, engine.profile.il2cppTool).isFile) {
             send(Progress("Unity IL2CPP toolchain", 0f, "connecting"))
             fetchEditor(editor, engine) { done, total -> report("Unity IL2CPP toolchain", done, total) }
         }
@@ -473,14 +473,14 @@ object UnityFetcher {
             // intended end of this operation, not a failure.
             runCatching {
                 TarArchiveInputStream(XZCompressorInputStream(BufferedInputStream(counted, 1 shl 16)))
-                    .use { tar -> extractTar(tar, tmp, EDITOR_WANTED) }
+                    .use { tar -> extractTar(tar, tmp, engine.profile.editorWanted) }
             }.exceptionOrNull()?.let { if (it is Enough) Unit else throw it }
         }
 
         if (engine.editorSha256 == null) {
             LauncherLog.log("unity: ${engine.version}'s editor files are not pinned; trusting HTTPS from Unity")
         }
-        for (path in EDITOR_REQUIRED) {
+        for (path in engine.profile.editorRequired) {
             val f = File(tmp, path)
             if (!f.isFile) {
                 tmp.deleteRecursively()
@@ -528,12 +528,11 @@ object UnityFetcher {
      * fails in a way that looks like corruption. This asks the archive instead
      * of assuming.
      *
-     * In practice it stops after roughly 600 MB of 4.29 GB.
+     * In practice it stops after roughly 600 MB of 4.29 GB. Which trees are
+     * wanted is the engine line's ([EngineProfile.editorWanted]); 2017.4's
+     * archive is a sixth of that size, and the Mono/etc it needs comes nearly
+     * last, so that one is read almost to the end.
      */
-    private val EDITOR_WANTED = listOf(
-        "Editor/Data/il2cpp/",
-        "Editor/Data/MonoBleedingEdge/lib/mono/unityaot-linux/",
-    )
 
     /**
      * What must exist afterwards, and what it must be.
@@ -542,13 +541,9 @@ object UnityFetcher {
      * pinning the bytes they arrived in: it survives Unity repacking the
      * archive, and it checks the thing that actually runs. Unity publishes a
      * digest only for the archive as a whole, which is of no use when most of
-     * it is never fetched. The digests are per engine, in [Engine.editorSha256].
+     * it is never fetched. The digests are per engine, in [Engine.editorSha256];
+     * which files, per engine line, in [EngineProfile.editorRequired].
      */
-    private val EDITOR_REQUIRED = listOf(
-        "Editor/Data/il2cpp/build/deploy/il2cpp.dll",
-        "Editor/Data/il2cpp/libil2cpp/il2cpp-config.h",
-        "Editor/Data/MonoBleedingEdge/lib/mono/unityaot-linux/mscorlib.dll",
-    )
 
     // ── Unity packages ─────────────────────────────────────────────────────
 

@@ -25,6 +25,8 @@ class UnityNativeApp : Application() {
         // Which game this process is for decides where its Unity dex is, so
         // before the injection below.
         Games.init(this)
+        // The Unity engine lines (core/engines), which every build step asks.
+        EngineProfile.init(assets)
         // Not in the porter: it never loads a player class, and the build it
         // runs may rewrite the very jar that would be injected.
         if (!isPorter()) UnityDex.inject(this)

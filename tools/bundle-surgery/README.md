@@ -29,6 +29,7 @@ dotnet tools/bundle-surgery/bin/Release/net8.0/BundleSurgery.dll   # usage
 | --- | --- |
 | `extract-vulkan-android <in> <out>` | Player image of a depot that already ships Vulkan (Silksong) |
 | `retarget-tree <src> <dst>` | Content retarget, Vulkan slice (Silksong). Unchanged by the flags below |
+| `retarget-tree <src> <dst> --all-files` | The same over every file, for AssetBundles without a `.bundle` extension (game.json `player.bundles`) |
 | `retarget-tree <src> <dst> --convert-shaders [--originals <dir>]` | Content retarget with shader recompilation (Cult of the Lamb). The original of every converted bundle is kept under `<dir>` and is the input of every later run |
 | `vulkan-shaders <in> <out>` | Player image of a Metal/D3D11 depot |
 | `set-unity-version <file> <version>` | Player image |
@@ -39,6 +40,7 @@ dotnet tools/bundle-surgery/bin/Release/net8.0/BundleSurgery.dll   # usage
 | `redirect-file-replace <Assembly-CSharp.dll> <SafeIo.dll>` | `safe-io` step (`core/safe-io`) |
 | `add-facades <asm-dir> <facades-dir>` | IL2CPP staging of a game whose assemblies need .NET facades |
 | `patch-game <game-id> <asm-dir>` | `il-patches` step |
+| `stub-missing <asm-dir> <reference-dir>` | IL2CPP staging on an engine line without UnityLinker (2017.4): throwing stubs for the engine types and members the assemblies use and the Android engine lacks, shaped after `<reference-dir>` (the depot's own assemblies) |
 | `native-exports <asm-dir> <library> <out>` | `fmod-bridge` step: `X(name, index)` lines for `fmod_exports.inc` |
 | `shader-report <file> [--programs]`, `sampler-probe <file>`, `metal-probe <in> <out-dir>` | Diagnostics |
 

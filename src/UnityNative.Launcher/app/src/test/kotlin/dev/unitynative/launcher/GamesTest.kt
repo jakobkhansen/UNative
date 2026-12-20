@@ -132,15 +132,30 @@ class GamesTest {
     }
 
     @Test fun engineProfilesFollowTheUnityLine() {
-        assertEquals(EngineProfile.UNITY_2022_3, EngineProfile.of("2022.3.62f2"))
-        assertEquals(EngineProfile.UNITY_6000_0, EngineProfile.of("6000.0.61f1"))
-        assertEquals(EngineProfile.UNITY_6000_0, EngineProfile.of("6000.0.50f1-uum-100966-branch1"))
+        TestGames.loadEngines()
+        val l6000 = EngineProfile.known("6000.0")!!
+        val l2022 = EngineProfile.known("2022.3")!!
+        val l2017 = EngineProfile.known("2017.4")!!
+        assertEquals(l2022, EngineProfile.of("2022.3.62f2"))
+        assertEquals(l6000, EngineProfile.of("6000.0.61f1"))
+        assertEquals(l6000, EngineProfile.of("6000.0.50f1-uum-100966-branch1"))
         // A newer line builds like the nearest one below it until shown otherwise.
-        assertEquals(EngineProfile.UNITY_6000_0, EngineProfile.of("6000.2.1f1"))
-        assertEquals(EngineProfile.UNITY_2022_3, EngineProfile.of("2023.1.0f1"))
-        assertEquals("", EngineProfile.UNITY_6000_0.il2cppDefines)
-        assertEquals("Resources/unity default resources", EngineProfile.UNITY_6000_0.engineResourcesInImage)
-        assertEquals("unity default resources", EngineProfile.UNITY_2022_3.engineResourcesInImage)
+        assertEquals(l6000, EngineProfile.of("6000.2.1f1"))
+        assertEquals(l2022, EngineProfile.of("2023.1.0f1"))
+        assertEquals(l2017, EngineProfile.of("2017.4.27f1"))
+        // What 6000.0 and 2022.3 were before the lines became data.
+        assertEquals(EngineProfile("6000.0"), l6000)
+        assertEquals(EngineProfile("2022.3", editorApproxBytes = 810L * 1024 * 1024,
+            engineResources = "Data/unity default resources",
+            il2cppDefines = "-DIL2CPP_HAVE_GNU_STRERROR_R=1", userAssembliesOnly = true), l2022)
+        assertEquals("Resources/unity default resources", l6000.engineResourcesInImage)
+        assertEquals("unity default resources", l2022.engineResourcesInImage)
+        // A script a line names must be one the APK stages.
+        for (line in listOf(l6000, l2022, l2017)) {
+            val script = line.buildScript
+            assertTrue(script, script == "ondevice/build-il2cpp.sh" || File(TestGames.repo, script).isFile)
+        }
+        assertThrows(IOException::class.java) { EngineProfile.parse("""{"line": "1.0", "baselibb": false}""") }
     }
 
     @Test fun aJsonCatalogIsRepointedLocationByLocation() {

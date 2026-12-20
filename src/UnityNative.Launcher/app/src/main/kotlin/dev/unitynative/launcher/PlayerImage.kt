@@ -96,6 +96,9 @@ object PlayerImage {
      * the engine will not load, or an older release than the engine it is
      * built with -- so every serialized file is normalised to this.
      */
+    /** The engine line the game's own files say it was made with. */
+    private fun profileFor(depot: File): EngineProfile = EngineProfile.of(unityVersion(depot))
+
     private fun unityVersion(depot: File): String = UnityFetcher.engineVersionFor(depot)
         ?: throw IOException("could not read which Unity version the game in $depot was made with")
 
@@ -222,6 +225,7 @@ object PlayerImage {
             // Only for the games that have them, so a game without either
             // keeps the stamp it always had.
             options.hdrMode?.let { append("\nhdr ").append(it) }
+            if (profileFor(depot).inlineStreamedTextures) append("\ntextures inline")
             if (options.metalShaders) append("\nlayout ").append(IMAGE_LAYOUT).append("\nshaders ").append(SHADER_CONVERSION)
         }
     }
@@ -365,6 +369,13 @@ object PlayerImage {
                 f.copyTo(File(img, "Managed/Resources/${f.name}"), overwrite = true)
             }
         }
+        // And, for a .NET 3.5 game of 2017.4, Mono's configuration (machine.config
+        // and friends, for System.Configuration), which the player reads from
+        // Managed/etc as Unity's own builds lay it out.
+        if (profile.managedEtc) {
+            File(converted, "etc").takeIf { it.isDirectory }?.copyRecursively(File(img, "Managed/etc"), overwrite = true)
+                ?: throw IOException("the conversion wrote no Mono configuration (etc)")
+        }
 
         send(Progress("Normalising the player image", -1f, "version and platform"))
         if (options.metalShaders) {
@@ -393,6 +404,20 @@ object PlayerImage {
             File(img, "Resources/unity_builtin_extra").takeIf { it.isFile }?.let {
                 run(surgery, context, listOf("set-unity-version", it.absolutePath, unityVersion))
                 retargetToAndroid(it)
+            }
+        }
+
+        // An engine whose player cannot finish loading a streamed texture off
+        // the main thread gets the pixels inline, as its own builds have them
+        // ([EngineProfile.inlineStreamedTextures]). The .resS files stay:
+        // they are small beside the bundles, and nothing reads them any more.
+        if (profile.inlineStreamedTextures) {
+            send(Progress("Normalising the player image", -1f, "textures"))
+            val files = (listOf("globalgamemanagers.assets", "resources.assets") + numbered(data, LEVEL) + numbered(data, SHARED_ASSETS))
+                .map { File(img, it) }.filter { it.isFile }
+            if (files.isNotEmpty()) {
+                val r = run(surgery, context, listOf("inline-textures") + files.map { it.absolutePath })
+                LauncherLog.log("inline textures: ${r.output.trim().lines().joinToString("; ")}")
             }
         }
 
@@ -440,7 +465,7 @@ object PlayerImage {
             LauncherLog.log("catalog: $repointed bundle locations now under $contentRoot")
             File(aaSrc, "settings.json").takeIf { it.isFile }
                 ?.copyTo(File(aaOut, "settings.json"), overwrite = true)
-        } else {
+        } else if (options.bundles == null) {
             LauncherLog.log("no catalog.bin or catalog.json under $aaSrc -- Addressables content will not resolve")
         }
 
@@ -660,6 +685,10 @@ object PlayerImage {
         assets: android.content.res.AssetManager,
     ): Flow<Progress> = channelFlow {
         val data = depotData(depot) ?: throw IOException("no player data under $depot")
+        options.bundles?.let { bundles ->
+            retargetBundles(File(data, bundles), depot, context, root, assets)
+            return@channelFlow
+        }
         val aa = File(data, "StreamingAssets/aa")
         if (!aa.isDirectory) throw IOException("no Addressables content at $aa")
 
@@ -773,6 +802,74 @@ object PlayerImage {
     }.flowOn(Dispatchers.IO)
 
     private val PROGRESS = Regex("""^\s*(\d+)\s*/\s*(\d+)\s""")
+
+    /**
+     * [retargetContent] for a game whose content is a plain tree of
+     * AssetBundles (game.json "player.bundles"): every file in [dir] is a
+     * bundle, retargeted in place in one run. No catalog, no groups.
+     */
+    private suspend fun kotlinx.coroutines.channels.ProducerScope<Progress>.retargetBundles(
+        dir: File,
+        depot: File,
+        context: android.content.Context,
+        root: File,
+        assets: android.content.res.AssetManager,
+    ) {
+        if (!dir.isDirectory) throw IOException("no asset bundles at $dir")
+        send(Progress("Retargeting content", -1f, "checking what is already done"))
+        val inline = profileFor(depot).inlineStreamedTextures
+        val stamp = bundleStamp(dir, inline)
+        if (contentStampFile(root).takeIf { it.isFile }?.readText() == stamp) {
+            LauncherLog.log("content is already retargeted; skipping")
+            send(Progress("Content ready", 1f, "already retargeted"))
+            return
+        }
+        val surgery = stageSurgery(root, assets)
+        val total = dir.walkTopDown().count { it.isFile }
+        send(Progress("Retargeting content", 0f, "$total bundles"))
+        val args = listOf("retarget-tree", dir.absolutePath, dir.absolutePath, "--all-files") +
+            (if (inline) listOf("--inline-textures") else emptyList())
+        val r = run(surgery, context, args)
+        LauncherLog.log("retargeted ${dir.name}: ${r.output.trim().lines().lastOrNull()}")
+        contentStampFile(root).writeText(bundleStamp(dir, inline))
+        send(Progress("Content ready", 1f, "$total bundles"))
+    }
+
+    /** [contentStamp] for a plain bundle tree: every file counts. */
+    private fun bundleStamp(dir: File, inlineTextures: Boolean): String {
+        var count = 0L
+        var bytes = 0L
+        var newest = 0L
+        for (f in dir.walkTopDown()) {
+            if (!f.isFile) continue
+            count++
+            bytes += f.length()
+            if (f.lastModified() > newest) newest = f.lastModified()
+        }
+        return (if (inlineTextures) "inline/" else "") + "bundles/$count/$bytes/$newest"
+    }
+
+    /**
+     * Forgets what the engine extracted out of the last image.
+     *
+     * A 2017.4 player copies the image's Managed folder (metadata, resources,
+     * Mono's etc) into the game's own storage the first time it starts and
+     * reads it from there, and nothing in its image says when that copy is
+     * out of date -- the unity_app_guid newer engines compare is not read by
+     * it. So after a new image is installed the copy goes, and the next start
+     * makes it again. Only for that line ([EngineProfile.managedEtc]); a newer
+     * engine keeps its own record.
+     */
+    fun dropExtractedManaged(context: android.content.Context, unity: File) {
+        if (!UnityFetcher.profile(unity).managedEtc) return
+        for (base in listOfNotNull(Games.internalDir(context), Games.externalDir(context))) {
+            val extracted = File(base, "il2cpp")
+            if (extracted.exists()) {
+                BuildReset.remove(extracted)
+                LauncherLog.log("dropped the engine's extracted copy of the old image at $extracted")
+            }
+        }
+    }
 
     /**
      * How often the bundle tree is counted while the retarget runs.
@@ -1149,7 +1246,10 @@ object PlayerImage {
      */
     private fun retargetToAndroid(f: File) {
         val b = f.readBytes()
-        var i = 48
+        // The version string starts at 48 from format 22 on, at 20 before
+        // (2017.4 writes format 17); see UnityFetcher.serializedFileVersion.
+        val format = if (b.size >= 12) java.nio.ByteBuffer.wrap(b, 8, 4).order(java.nio.ByteOrder.BIG_ENDIAN).int else 0
+        var i = if (format in 9..21) 20 else 48
         while (i < b.size && b[i].toInt() != 0) i++
         if (i + 4 >= b.size) throw IOException("${f.name}: no version string to retarget after")
         val at = i + 1

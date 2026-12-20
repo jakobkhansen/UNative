@@ -68,6 +68,8 @@ internal static class Program
             Console.Error.WriteLine("commands:");
             Console.Error.WriteLine("  extract-vulkan-android <in.bundle> <out.bundle>  — extract Vulkan SPIR-V slice + retarget to Android");
             Console.Error.WriteLine("  retarget-tree <src-dir> <dst-dir>               — extract-vulkan-android over a whole bundle tree, in parallel, resumable");
+            Console.Error.WriteLine("  retarget-tree <src-dir> <dst-dir> --all-files   — the same over every file, for bundles without a .bundle extension");
+            Console.Error.WriteLine("  retarget-tree ... --inline-textures              — also move streamed texture pixels (.resS) into their objects (pre-2018.3 Android players)");
             Console.Error.WriteLine("  retarget-tree <src-dir> <dst-dir> --convert-shaders [--originals <dir>]");
             Console.Error.WriteLine("                                                  — vulkan-shaders + Android stamp over a whole bundle tree; the original of");
             Console.Error.WriteLine("                                                    each converted bundle is kept in (and later read from) <dir>");
@@ -82,6 +84,8 @@ internal static class Program
             Console.Error.WriteLine("  add-facades <assembly-dir> <facades-dir>        — copy in the facades the assemblies reference, transitively");
             Console.Error.WriteLine($"  patch-game <game-id> <assembly-dir>             — apply a game's IL patches (games/<name>/il-patches) to its staged assemblies; ids: {string.Join(", ", PatchGame.Registered.Keys.Order(StringComparer.Ordinal))}");
             Console.Error.WriteLine("  native-exports <assembly-dir> <library> <out>   — list the P/Invoke entry points of <library> as X(name, index) lines for a forwarding stub");
+            Console.Error.WriteLine("  stub-missing <assembly-dir> <reference-dir>     — define every type and member the assemblies use and their engine lacks, as a throwing stub (UnityLinker's job)");
+            Console.Error.WriteLine("  inline-textures <file>...                       — move streamed texture pixels (.resS beside the file) into their objects, in place");
             Console.Error.WriteLine();
             Console.Error.WriteLine("inspection (diagnostic):");
             Console.Error.WriteLine("  shader-report <file> [--programs]               — bundle: shader blob chunks and platforms; serialized file or --programs:");
@@ -106,6 +110,8 @@ internal static class Program
             "redirect-file-replace" when args.Length >= 3 => RedirectFileReplace.Run(args[1], args[2]),
             "add-facades" when args.Length >= 3 => Facades.Add(args[1], args[2]),
             "patch-game" when args.Length >= 3 => PatchGame.Run(args[1], args[2]),
+            "stub-missing" when args.Length >= 3 => StubMissing.Run(args[1], args[2]),
+            "inline-textures" when args.Length >= 2 => InlineTextures.RunFiles(args.Skip(1)),
             "native-exports" when args.Length >= 4 => NativeExports.Run(args[1], args[2], args[3]),
             "shader-report" when args.Length >= 2 => ShaderReport.Run(args[1], args.Skip(2).Contains("--programs")),
             "sampler-probe" when args.Length >= 2 => SamplerProbe.Run(args[1]),
@@ -121,6 +127,8 @@ internal static class Program
     {
         var options = args.Skip(3).ToList();
         bool convert = options.Remove("--convert-shaders");
+        bool allFiles = options.Remove("--all-files");
+        bool inlineTextures = options.Remove("--inline-textures");
         string? originals = null;
         int at = options.IndexOf("--originals");
         if (at >= 0)
@@ -129,14 +137,14 @@ internal static class Program
             originals = options[at + 1];
             options.RemoveRange(at, 2);
         }
-        if (options.Count > 0 || (originals != null && !convert))
+        if (options.Count > 0 || (originals != null && !convert) || (allFiles && convert) || (inlineTextures && convert))
         {
-            Console.Error.WriteLine("usage: retarget-tree <src-dir> <dst-dir> [--convert-shaders [--originals <dir>]]");
+            Console.Error.WriteLine("usage: retarget-tree <src-dir> <dst-dir> [--all-files] [--inline-textures] | --convert-shaders [--originals <dir>]]");
             return 2;
         }
         return convert
             ? ShaderRetarget.RetargetTree(args[1], args[2], originals)
-            : VulkanSlice.RetargetTree(args[1], args[2]);
+            : VulkanSlice.RetargetTree(args[1], args[2], allFiles, inlineTextures);
     }
 
     static int Usage()

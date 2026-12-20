@@ -67,3 +67,16 @@ add_library(fmodbridge SHARED
 set_target_properties(fmodbridge PROPERTIES C_VISIBILITY_PRESET hidden)
 target_link_options(fmodbridge PRIVATE "-Wl,-z,max-page-size=16384")
 target_link_libraries(fmodbridge aaudio log m)
+
+# Every game's own native libraries: games/<name>/native/<target>/, each with a
+# CMakeLists.txt defining <target>. The APK carries them as lib<target>.so,
+# under names no game loads; a game lists the ones it uses in game.json
+# ("nativeLibraries", which Gradle's target list reads) and its native-libs
+# recipe step installs them into the game under the names it does load.
+set(GAMES_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../../../../games)
+file(GLOB GAME_NATIVE_LISTS ${GAMES_DIR}/*/native/*/CMakeLists.txt)
+foreach(list ${GAME_NATIVE_LISTS})
+    get_filename_component(dir ${list} DIRECTORY)
+    file(RELATIVE_PATH rel ${GAMES_DIR} ${dir})
+    add_subdirectory(${dir} ${CMAKE_BINARY_DIR}/games/${rel})
+endforeach()

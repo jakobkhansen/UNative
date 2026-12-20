@@ -56,7 +56,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -441,7 +440,7 @@ class HomeActivity : PadActivity() {
                     when (state) {
                         GameState.READY -> Icons.Filled.Check
                         GameState.UPDATE_NEEDED -> Icons.Filled.Refresh
-                        else -> Icons.Filled.Close
+                        else -> DownloadIcon
                     },
                     contentDescription = statusLabel(state),
                     tint = color,
@@ -509,7 +508,7 @@ class HomeActivity : PadActivity() {
     private fun statusColor(state: GameState) = when (state) {
         GameState.READY -> Palette.Ready
         GameState.PORTING, GameState.UPDATE_NEEDED -> Palette.Warn
-        GameState.NOT_PORTED, GameState.INCOMPLETE -> Palette.Bad
+        GameState.NOT_PORTED, GameState.INCOMPLETE -> Palette.Warn
     }
 
     @Composable

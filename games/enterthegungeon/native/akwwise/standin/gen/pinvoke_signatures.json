@@ -1,0 +1,7687 @@
+[
+{
+"name": "CSharp_AK_SOUNDBANK_VERSION_get",
+"ret": "uint",
+"params": []
+},
+{
+"name": "CSharp_AkExternalSourceInfo_iExternalSrcCookie_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkExternalSourceInfo_iExternalSrcCookie_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkExternalSourceInfo_idCodec_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkExternalSourceInfo_idCodec_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkExternalSourceInfo_szFile_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"[MarshalAs(UnmanagedType.LPWStr)] string"
+]
+},
+{
+"name": "CSharp_AkExternalSourceInfo_szFile_get",
+"ret": "string",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkExternalSourceInfo_pInMemory_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkExternalSourceInfo_pInMemory_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkExternalSourceInfo_uiMemorySize_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkExternalSourceInfo_uiMemorySize_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkExternalSourceInfo_idFile_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkExternalSourceInfo_idFile_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkExternalSourceInfo__SWIG_0",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_new_AkExternalSourceInfo__SWIG_1",
+"ret": "IntPtr",
+"params": [
+"IntPtr",
+"uint",
+"uint",
+"uint"
+]
+},
+{
+"name": "CSharp_new_AkExternalSourceInfo__SWIG_2",
+"ret": "IntPtr",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"uint",
+"uint"
+]
+},
+{
+"name": "CSharp_new_AkExternalSourceInfo__SWIG_3",
+"ret": "IntPtr",
+"params": [
+"uint",
+"uint",
+"uint"
+]
+},
+{
+"name": "CSharp_delete_AkExternalSourceInfo",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkVector_Zero",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkVector_X_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkVector_X_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkVector_Y_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkVector_Y_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkVector_Z_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkVector_Z_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkVector",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkVector",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkTransform_Position",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkTransform_OrientationFront",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkTransform_OrientationTop",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkTransform_Set__SWIG_0",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr",
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkTransform_Set__SWIG_1",
+"ret": "void",
+"params": [
+"IntPtr",
+"float",
+"float",
+"float",
+"float",
+"float",
+"float",
+"float",
+"float",
+"float"
+]
+},
+{
+"name": "CSharp_AkTransform_SetPosition__SWIG_0",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkTransform_SetPosition__SWIG_1",
+"ret": "void",
+"params": [
+"IntPtr",
+"float",
+"float",
+"float"
+]
+},
+{
+"name": "CSharp_AkTransform_SetOrientation__SWIG_0",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkTransform_SetOrientation__SWIG_1",
+"ret": "void",
+"params": [
+"IntPtr",
+"float",
+"float",
+"float",
+"float",
+"float",
+"float"
+]
+},
+{
+"name": "CSharp_new_AkTransform",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkTransform",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkObstructionOcclusionValues_occlusion_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkObstructionOcclusionValues_occlusion_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkObstructionOcclusionValues_obstruction_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkObstructionOcclusionValues_obstruction_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkObstructionOcclusionValues",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkObstructionOcclusionValues",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkChannelEmitter_position_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkChannelEmitter_position_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkChannelEmitter_uInputChannels_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkChannelEmitter_uInputChannels_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkChannelEmitter",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkChannelEmitter",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkAuxSendValue_listenerID_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"ulong"
+]
+},
+{
+"name": "CSharp_AkAuxSendValue_listenerID_get",
+"ret": "ulong",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkAuxSendValue_auxBusID_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkAuxSendValue_auxBusID_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkAuxSendValue_fControlValue_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkAuxSendValue_fControlValue_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkAuxSendValue_Set",
+"ret": "void",
+"params": [
+"IntPtr",
+"ulong",
+"uint",
+"float"
+]
+},
+{
+"name": "CSharp_AkAuxSendValue_IsSame",
+"ret": "bool",
+"params": [
+"IntPtr",
+"ulong",
+"uint"
+]
+},
+{
+"name": "CSharp_AkAuxSendValue_GetSizeOf",
+"ret": "int",
+"params": []
+},
+{
+"name": "CSharp_AkAuxSendValue_SetGameObjectAuxSendValues",
+"ret": "int",
+"params": [
+"IntPtr",
+"ulong",
+"uint"
+]
+},
+{
+"name": "CSharp_AkAuxSendValue_GetGameObjectAuxSendValues",
+"ret": "int",
+"params": [
+"IntPtr",
+"ulong",
+"ref uint"
+]
+},
+{
+"name": "CSharp_delete_AkAuxSendValue",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkRamp__SWIG_0",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_new_AkRamp__SWIG_1",
+"ret": "IntPtr",
+"params": [
+"float",
+"float"
+]
+},
+{
+"name": "CSharp_AkRamp_fPrev_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkRamp_fPrev_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkRamp_fNext_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkRamp_fNext_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_delete_AkRamp",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AK_INT_get",
+"ret": "ushort",
+"params": []
+},
+{
+"name": "CSharp_AK_FLOAT_get",
+"ret": "ushort",
+"params": []
+},
+{
+"name": "CSharp_AK_INTERLEAVED_get",
+"ret": "byte",
+"params": []
+},
+{
+"name": "CSharp_AK_NONINTERLEAVED_get",
+"ret": "byte",
+"params": []
+},
+{
+"name": "CSharp_AK_LE_NATIVE_BITSPERSAMPLE_get",
+"ret": "uint",
+"params": []
+},
+{
+"name": "CSharp_AK_LE_NATIVE_SAMPLETYPE_get",
+"ret": "uint",
+"params": []
+},
+{
+"name": "CSharp_AK_LE_NATIVE_INTERLEAVE_get",
+"ret": "uint",
+"params": []
+},
+{
+"name": "CSharp_AkAudioFormat_uSampleRate_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkAudioFormat_uSampleRate_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkAudioFormat_channelConfig_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkAudioFormat_channelConfig_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkAudioFormat_uBitsPerSample_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkAudioFormat_uBitsPerSample_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkAudioFormat_uBlockAlign_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkAudioFormat_uBlockAlign_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkAudioFormat_uTypeID_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkAudioFormat_uTypeID_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkAudioFormat_uInterleaveID_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkAudioFormat_uInterleaveID_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkAudioFormat_GetNumChannels",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkAudioFormat_GetBitsPerSample",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkAudioFormat_GetBlockAlign",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkAudioFormat_GetTypeID",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkAudioFormat_GetInterleaveID",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkAudioFormat_SetAll",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint",
+"IntPtr",
+"uint",
+"uint",
+"uint",
+"uint"
+]
+},
+{
+"name": "CSharp_AkAudioFormat_IsChannelConfigSupported",
+"ret": "bool",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkAudioFormat",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkAudioFormat",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkIterator_pItem_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkIterator_pItem_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkIterator_NextIter",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkIterator_PrevIter",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkIterator_GetItem",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkIterator_IsEqualTo",
+"ret": "bool",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkIterator_IsDifferentFrom",
+"ret": "bool",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkIterator",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkIterator",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp__ArrayPoolDefault_Get",
+"ret": "int",
+"params": []
+},
+{
+"name": "CSharp_new__ArrayPoolDefault",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete__ArrayPoolDefault",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp__ArrayPoolLEngineDefault_Get",
+"ret": "int",
+"params": []
+},
+{
+"name": "CSharp_new__ArrayPoolLEngineDefault",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete__ArrayPoolLEngineDefault",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkPlaylistItem__SWIG_0",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_new_AkPlaylistItem__SWIG_1",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_delete_AkPlaylistItem",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlaylistItem_Assign",
+"ret": "IntPtr",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlaylistItem_IsEqualTo",
+"ret": "bool",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlaylistItem_SetExternalSources",
+"ret": "int",
+"params": [
+"IntPtr",
+"uint",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlaylistItem_audioNodeID_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkPlaylistItem_audioNodeID_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlaylistItem_msDelay_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"int"
+]
+},
+{
+"name": "CSharp_AkPlaylistItem_msDelay_get",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlaylistItem_pCustomInfo_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlaylistItem_pCustomInfo_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkPlaylistArray",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkPlaylistArray",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlaylistArray_Begin",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlaylistArray_End",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlaylistArray_FindEx",
+"ret": "IntPtr",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlaylistArray_Erase__SWIG_0",
+"ret": "IntPtr",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlaylistArray_Erase__SWIG_1",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkPlaylistArray_EraseSwap",
+"ret": "IntPtr",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlaylistArray_Reserve",
+"ret": "int",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkPlaylistArray_Reserved",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlaylistArray_Term",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlaylistArray_Length",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlaylistArray_IsEmpty",
+"ret": "bool",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlaylistArray_Exists",
+"ret": "IntPtr",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlaylistArray_AddLast__SWIG_0",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlaylistArray_AddLast__SWIG_1",
+"ret": "IntPtr",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlaylistArray_Last",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlaylistArray_RemoveLast",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlaylistArray_Remove",
+"ret": "int",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlaylistArray_RemoveSwap",
+"ret": "int",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlaylistArray_RemoveAll",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlaylistArray_ItemAtIndex",
+"ret": "IntPtr",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkPlaylistArray_Insert",
+"ret": "IntPtr",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkPlaylistArray_GrowArray__SWIG_0",
+"ret": "bool",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkPlaylistArray_GrowArray__SWIG_1",
+"ret": "bool",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlaylistArray_Resize",
+"ret": "bool",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkPlaylistArray_Transfer",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlaylistArray_Copy",
+"ret": "int",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlaylist_Enqueue__SWIG_0",
+"ret": "int",
+"params": [
+"IntPtr",
+"uint",
+"int",
+"IntPtr",
+"uint",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlaylist_Enqueue__SWIG_1",
+"ret": "int",
+"params": [
+"IntPtr",
+"uint",
+"int",
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkPlaylist_Enqueue__SWIG_2",
+"ret": "int",
+"params": [
+"IntPtr",
+"uint",
+"int",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlaylist_Enqueue__SWIG_3",
+"ret": "int",
+"params": [
+"IntPtr",
+"uint",
+"int"
+]
+},
+{
+"name": "CSharp_AkPlaylist_Enqueue__SWIG_4",
+"ret": "int",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_new_AkPlaylist",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkPlaylist",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_DynamicSequenceOpen__SWIG_0",
+"ret": "uint",
+"params": [
+"ulong",
+"uint",
+"IntPtr",
+"IntPtr",
+"int"
+]
+},
+{
+"name": "CSharp_DynamicSequenceOpen__SWIG_1",
+"ret": "uint",
+"params": [
+"ulong",
+"uint",
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_DynamicSequenceOpen__SWIG_2",
+"ret": "uint",
+"params": [
+"ulong",
+"uint"
+]
+},
+{
+"name": "CSharp_DynamicSequenceOpen__SWIG_3",
+"ret": "uint",
+"params": [
+"ulong"
+]
+},
+{
+"name": "CSharp_DynamicSequenceClose",
+"ret": "int",
+"params": [
+"uint"
+]
+},
+{
+"name": "CSharp_DynamicSequencePlay__SWIG_0",
+"ret": "int",
+"params": [
+"uint",
+"int",
+"int"
+]
+},
+{
+"name": "CSharp_DynamicSequencePlay__SWIG_1",
+"ret": "int",
+"params": [
+"uint",
+"int"
+]
+},
+{
+"name": "CSharp_DynamicSequencePlay__SWIG_2",
+"ret": "int",
+"params": [
+"uint"
+]
+},
+{
+"name": "CSharp_DynamicSequencePause__SWIG_0",
+"ret": "int",
+"params": [
+"uint",
+"int",
+"int"
+]
+},
+{
+"name": "CSharp_DynamicSequencePause__SWIG_1",
+"ret": "int",
+"params": [
+"uint",
+"int"
+]
+},
+{
+"name": "CSharp_DynamicSequencePause__SWIG_2",
+"ret": "int",
+"params": [
+"uint"
+]
+},
+{
+"name": "CSharp_DynamicSequenceResume__SWIG_0",
+"ret": "int",
+"params": [
+"uint",
+"int",
+"int"
+]
+},
+{
+"name": "CSharp_DynamicSequenceResume__SWIG_1",
+"ret": "int",
+"params": [
+"uint",
+"int"
+]
+},
+{
+"name": "CSharp_DynamicSequenceResume__SWIG_2",
+"ret": "int",
+"params": [
+"uint"
+]
+},
+{
+"name": "CSharp_DynamicSequenceStop__SWIG_0",
+"ret": "int",
+"params": [
+"uint",
+"int",
+"int"
+]
+},
+{
+"name": "CSharp_DynamicSequenceStop__SWIG_1",
+"ret": "int",
+"params": [
+"uint",
+"int"
+]
+},
+{
+"name": "CSharp_DynamicSequenceStop__SWIG_2",
+"ret": "int",
+"params": [
+"uint"
+]
+},
+{
+"name": "CSharp_DynamicSequenceBreak",
+"ret": "int",
+"params": [
+"uint"
+]
+},
+{
+"name": "CSharp_DynamicSequenceGetPauseTimes",
+"ret": "int",
+"params": [
+"uint",
+"out uint",
+"out uint"
+]
+},
+{
+"name": "CSharp_DynamicSequenceLockPlaylist",
+"ret": "IntPtr",
+"params": [
+"uint"
+]
+},
+{
+"name": "CSharp_DynamicSequenceUnlockPlaylist",
+"ret": "int",
+"params": [
+"uint"
+]
+},
+{
+"name": "CSharp_new_AkOutputSettings__SWIG_0",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_new_AkOutputSettings__SWIG_1",
+"ret": "IntPtr",
+"params": [
+"[MarshalAs(UnmanagedType.LPStr)] string",
+"uint",
+"IntPtr",
+"int"
+]
+},
+{
+"name": "CSharp_new_AkOutputSettings__SWIG_2",
+"ret": "IntPtr",
+"params": [
+"[MarshalAs(UnmanagedType.LPStr)] string",
+"uint",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkOutputSettings__SWIG_3",
+"ret": "IntPtr",
+"params": [
+"[MarshalAs(UnmanagedType.LPStr)] string",
+"uint"
+]
+},
+{
+"name": "CSharp_new_AkOutputSettings__SWIG_4",
+"ret": "IntPtr",
+"params": [
+"[MarshalAs(UnmanagedType.LPStr)] string"
+]
+},
+{
+"name": "CSharp_AkOutputSettings_audioDeviceShareset_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkOutputSettings_audioDeviceShareset_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkOutputSettings_idDevice_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkOutputSettings_idDevice_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkOutputSettings_ePanningRule_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"int"
+]
+},
+{
+"name": "CSharp_AkOutputSettings_ePanningRule_get",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkOutputSettings_channelConfig_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkOutputSettings_channelConfig_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_delete_AkOutputSettings",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkInitSettings_pfnAssertHook_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkInitSettings_pfnAssertHook_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkInitSettings_uMaxNumPaths_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkInitSettings_uMaxNumPaths_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkInitSettings_uDefaultPoolSize_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkInitSettings_uDefaultPoolSize_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkInitSettings_fDefaultPoolRatioThreshold_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkInitSettings_fDefaultPoolRatioThreshold_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkInitSettings_uCommandQueueSize_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkInitSettings_uCommandQueueSize_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkInitSettings_uPrepareEventMemoryPoolID_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"int"
+]
+},
+{
+"name": "CSharp_AkInitSettings_uPrepareEventMemoryPoolID_get",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkInitSettings_bEnableGameSyncPreparation_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"bool"
+]
+},
+{
+"name": "CSharp_AkInitSettings_bEnableGameSyncPreparation_get",
+"ret": "bool",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkInitSettings_uContinuousPlaybackLookAhead_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkInitSettings_uContinuousPlaybackLookAhead_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkInitSettings_uNumSamplesPerFrame_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkInitSettings_uNumSamplesPerFrame_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkInitSettings_uMonitorPoolSize_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkInitSettings_uMonitorPoolSize_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkInitSettings_uMonitorQueuePoolSize_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkInitSettings_uMonitorQueuePoolSize_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkInitSettings_settingsMainOutput_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkInitSettings_settingsMainOutput_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkInitSettings_uMaxHardwareTimeoutMs_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkInitSettings_uMaxHardwareTimeoutMs_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkInitSettings_bUseSoundBankMgrThread_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"bool"
+]
+},
+{
+"name": "CSharp_AkInitSettings_bUseSoundBankMgrThread_get",
+"ret": "bool",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkInitSettings_bUseLEngineThread_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"bool"
+]
+},
+{
+"name": "CSharp_AkInitSettings_bUseLEngineThread_get",
+"ret": "bool",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkInitSettings_szPluginDLLPath_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"[MarshalAs(UnmanagedType.LPWStr)] string"
+]
+},
+{
+"name": "CSharp_AkInitSettings_szPluginDLLPath_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkInitSettings",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkInitSettings",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSourceSettings_sourceID_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkSourceSettings_sourceID_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSourceSettings_pMediaMemory_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSourceSettings_pMediaMemory_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSourceSettings_uMediaSize_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkSourceSettings_uMediaSize_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkSourceSettings",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkSourceSettings",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkAudioSettings_uNumSamplesPerFrame_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkAudioSettings_uNumSamplesPerFrame_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkAudioSettings_uNumSamplesPerSecond_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkAudioSettings_uNumSamplesPerSecond_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkAudioSettings",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkAudioSettings",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_IsInitialized",
+"ret": "bool",
+"params": []
+},
+{
+"name": "CSharp_GetAudioSettings",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_GetSpeakerConfiguration__SWIG_0",
+"ret": "IntPtr",
+"params": [
+"ulong"
+]
+},
+{
+"name": "CSharp_GetSpeakerConfiguration__SWIG_1",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_GetPanningRule__SWIG_0",
+"ret": "int",
+"params": [
+"out int",
+"ulong"
+]
+},
+{
+"name": "CSharp_GetPanningRule__SWIG_1",
+"ret": "int",
+"params": [
+"out int"
+]
+},
+{
+"name": "CSharp_SetPanningRule__SWIG_0",
+"ret": "int",
+"params": [
+"int",
+"ulong"
+]
+},
+{
+"name": "CSharp_SetPanningRule__SWIG_1",
+"ret": "int",
+"params": [
+"int"
+]
+},
+{
+"name": "CSharp_GetSpeakerAngles__SWIG_0",
+"ret": "int",
+"params": [
+"[In][Out][MarshalAs(UnmanagedType.LPArray)] float[]",
+"ref uint",
+"out float",
+"ulong"
+]
+},
+{
+"name": "CSharp_GetSpeakerAngles__SWIG_1",
+"ret": "int",
+"params": [
+"[In][Out][MarshalAs(UnmanagedType.LPArray)] float[]",
+"ref uint",
+"out float"
+]
+},
+{
+"name": "CSharp_SetSpeakerAngles__SWIG_0",
+"ret": "int",
+"params": [
+"[In][MarshalAs(UnmanagedType.LPArray)] float[]",
+"uint",
+"float",
+"ulong"
+]
+},
+{
+"name": "CSharp_SetSpeakerAngles__SWIG_1",
+"ret": "int",
+"params": [
+"[In][MarshalAs(UnmanagedType.LPArray)] float[]",
+"uint",
+"float"
+]
+},
+{
+"name": "CSharp_SetVolumeThreshold",
+"ret": "int",
+"params": [
+"float"
+]
+},
+{
+"name": "CSharp_SetMaxNumVoicesLimit",
+"ret": "int",
+"params": [
+"ushort"
+]
+},
+{
+"name": "CSharp_RenderAudio__SWIG_0",
+"ret": "int",
+"params": [
+"bool"
+]
+},
+{
+"name": "CSharp_RenderAudio__SWIG_1",
+"ret": "int",
+"params": []
+},
+{
+"name": "CSharp_RegisterPluginDLL",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string"
+]
+},
+{
+"name": "CSharp_GetIDFromString__SWIG_0",
+"ret": "uint",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string"
+]
+},
+{
+"name": "CSharp_PostEvent__SWIG_0",
+"ret": "uint",
+"params": [
+"uint",
+"ulong",
+"uint",
+"IntPtr",
+"IntPtr",
+"uint",
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_PostEvent__SWIG_1",
+"ret": "uint",
+"params": [
+"uint",
+"ulong",
+"uint",
+"IntPtr",
+"IntPtr",
+"uint",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_PostEvent__SWIG_2",
+"ret": "uint",
+"params": [
+"uint",
+"ulong",
+"uint",
+"IntPtr",
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_PostEvent__SWIG_3",
+"ret": "uint",
+"params": [
+"uint",
+"ulong",
+"uint",
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_PostEvent__SWIG_4",
+"ret": "uint",
+"params": [
+"uint",
+"ulong",
+"uint"
+]
+},
+{
+"name": "CSharp_PostEvent__SWIG_5",
+"ret": "uint",
+"params": [
+"uint",
+"ulong"
+]
+},
+{
+"name": "CSharp_PostEvent__SWIG_6",
+"ret": "uint",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"ulong",
+"uint",
+"IntPtr",
+"IntPtr",
+"uint",
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_PostEvent__SWIG_7",
+"ret": "uint",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"ulong",
+"uint",
+"IntPtr",
+"IntPtr",
+"uint",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_PostEvent__SWIG_8",
+"ret": "uint",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"ulong",
+"uint",
+"IntPtr",
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_PostEvent__SWIG_9",
+"ret": "uint",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"ulong",
+"uint",
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_PostEvent__SWIG_10",
+"ret": "uint",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"ulong",
+"uint"
+]
+},
+{
+"name": "CSharp_PostEvent__SWIG_11",
+"ret": "uint",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"ulong"
+]
+},
+{
+"name": "CSharp_ExecuteActionOnEvent__SWIG_0",
+"ret": "int",
+"params": [
+"uint",
+"int",
+"ulong",
+"int",
+"int",
+"uint"
+]
+},
+{
+"name": "CSharp_ExecuteActionOnEvent__SWIG_1",
+"ret": "int",
+"params": [
+"uint",
+"int",
+"ulong",
+"int",
+"int"
+]
+},
+{
+"name": "CSharp_ExecuteActionOnEvent__SWIG_2",
+"ret": "int",
+"params": [
+"uint",
+"int",
+"ulong",
+"int"
+]
+},
+{
+"name": "CSharp_ExecuteActionOnEvent__SWIG_3",
+"ret": "int",
+"params": [
+"uint",
+"int",
+"ulong"
+]
+},
+{
+"name": "CSharp_ExecuteActionOnEvent__SWIG_4",
+"ret": "int",
+"params": [
+"uint",
+"int"
+]
+},
+{
+"name": "CSharp_ExecuteActionOnEvent__SWIG_5",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"int",
+"ulong",
+"int",
+"int",
+"uint"
+]
+},
+{
+"name": "CSharp_ExecuteActionOnEvent__SWIG_6",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"int",
+"ulong",
+"int",
+"int"
+]
+},
+{
+"name": "CSharp_ExecuteActionOnEvent__SWIG_7",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"int",
+"ulong",
+"int"
+]
+},
+{
+"name": "CSharp_ExecuteActionOnEvent__SWIG_8",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"int",
+"ulong"
+]
+},
+{
+"name": "CSharp_ExecuteActionOnEvent__SWIG_9",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"int"
+]
+},
+{
+"name": "CSharp_PostMIDIOnEvent",
+"ret": "int",
+"params": [
+"uint",
+"ulong",
+"IntPtr",
+"ushort"
+]
+},
+{
+"name": "CSharp_StopMIDIOnEvent__SWIG_0",
+"ret": "int",
+"params": [
+"uint",
+"ulong"
+]
+},
+{
+"name": "CSharp_StopMIDIOnEvent__SWIG_1",
+"ret": "int",
+"params": [
+"uint"
+]
+},
+{
+"name": "CSharp_StopMIDIOnEvent__SWIG_2",
+"ret": "int",
+"params": []
+},
+{
+"name": "CSharp_PinEventInStreamCache__SWIG_0",
+"ret": "int",
+"params": [
+"uint",
+"char",
+"char"
+]
+},
+{
+"name": "CSharp_PinEventInStreamCache__SWIG_1",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"char",
+"char"
+]
+},
+{
+"name": "CSharp_UnpinEventInStreamCache__SWIG_0",
+"ret": "int",
+"params": [
+"uint"
+]
+},
+{
+"name": "CSharp_UnpinEventInStreamCache__SWIG_1",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string"
+]
+},
+{
+"name": "CSharp_GetBufferStatusForPinnedEvent__SWIG_0",
+"ret": "int",
+"params": [
+"uint",
+"out float",
+"out int"
+]
+},
+{
+"name": "CSharp_GetBufferStatusForPinnedEvent__SWIG_1",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPStr)] string",
+"out float",
+"out int"
+]
+},
+{
+"name": "CSharp_SeekOnEvent__SWIG_0",
+"ret": "int",
+"params": [
+"uint",
+"ulong",
+"int",
+"bool",
+"uint"
+]
+},
+{
+"name": "CSharp_SeekOnEvent__SWIG_1",
+"ret": "int",
+"params": [
+"uint",
+"ulong",
+"int",
+"bool"
+]
+},
+{
+"name": "CSharp_SeekOnEvent__SWIG_2",
+"ret": "int",
+"params": [
+"uint",
+"ulong",
+"int"
+]
+},
+{
+"name": "CSharp_SeekOnEvent__SWIG_3",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"ulong",
+"int",
+"bool",
+"uint"
+]
+},
+{
+"name": "CSharp_SeekOnEvent__SWIG_4",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"ulong",
+"int",
+"bool"
+]
+},
+{
+"name": "CSharp_SeekOnEvent__SWIG_5",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"ulong",
+"int"
+]
+},
+{
+"name": "CSharp_SeekOnEvent__SWIG_9",
+"ret": "int",
+"params": [
+"uint",
+"ulong",
+"float",
+"bool",
+"uint"
+]
+},
+{
+"name": "CSharp_SeekOnEvent__SWIG_10",
+"ret": "int",
+"params": [
+"uint",
+"ulong",
+"float",
+"bool"
+]
+},
+{
+"name": "CSharp_SeekOnEvent__SWIG_11",
+"ret": "int",
+"params": [
+"uint",
+"ulong",
+"float"
+]
+},
+{
+"name": "CSharp_SeekOnEvent__SWIG_12",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"ulong",
+"float",
+"bool",
+"uint"
+]
+},
+{
+"name": "CSharp_SeekOnEvent__SWIG_13",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"ulong",
+"float",
+"bool"
+]
+},
+{
+"name": "CSharp_SeekOnEvent__SWIG_14",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"ulong",
+"float"
+]
+},
+{
+"name": "CSharp_CancelEventCallbackCookie",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_CancelEventCallbackGameObject",
+"ret": "void",
+"params": [
+"ulong"
+]
+},
+{
+"name": "CSharp_CancelEventCallback",
+"ret": "void",
+"params": [
+"uint"
+]
+},
+{
+"name": "CSharp_GetSourcePlayPosition__SWIG_0",
+"ret": "int",
+"params": [
+"uint",
+"out int",
+"bool"
+]
+},
+{
+"name": "CSharp_GetSourcePlayPosition__SWIG_1",
+"ret": "int",
+"params": [
+"uint",
+"out int"
+]
+},
+{
+"name": "CSharp_GetSourceStreamBuffering",
+"ret": "int",
+"params": [
+"uint",
+"out int",
+"out int"
+]
+},
+{
+"name": "CSharp_StopAll__SWIG_0",
+"ret": "void",
+"params": [
+"ulong"
+]
+},
+{
+"name": "CSharp_StopAll__SWIG_1",
+"ret": "void",
+"params": []
+},
+{
+"name": "CSharp_StopPlayingID__SWIG_0",
+"ret": "void",
+"params": [
+"uint",
+"int",
+"int"
+]
+},
+{
+"name": "CSharp_StopPlayingID__SWIG_1",
+"ret": "void",
+"params": [
+"uint",
+"int"
+]
+},
+{
+"name": "CSharp_StopPlayingID__SWIG_2",
+"ret": "void",
+"params": [
+"uint"
+]
+},
+{
+"name": "CSharp_SetRandomSeed",
+"ret": "void",
+"params": [
+"uint"
+]
+},
+{
+"name": "CSharp_MuteBackgroundMusic",
+"ret": "void",
+"params": [
+"bool"
+]
+},
+{
+"name": "CSharp_GetBackgroundMusicMute",
+"ret": "bool",
+"params": []
+},
+{
+"name": "CSharp_SendPluginCustomGameData",
+"ret": "int",
+"params": [
+"uint",
+"ulong",
+"int",
+"uint",
+"uint",
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_UnregisterAllGameObj",
+"ret": "int",
+"params": []
+},
+{
+"name": "CSharp_SetMultiplePositions__SWIG_0",
+"ret": "int",
+"params": [
+"ulong",
+"IntPtr",
+"ushort",
+"int"
+]
+},
+{
+"name": "CSharp_SetMultiplePositions__SWIG_1",
+"ret": "int",
+"params": [
+"ulong",
+"IntPtr",
+"ushort"
+]
+},
+{
+"name": "CSharp_SetMultiplePositions__SWIG_2",
+"ret": "int",
+"params": [
+"ulong",
+"IntPtr",
+"ushort",
+"int"
+]
+},
+{
+"name": "CSharp_SetMultiplePositions__SWIG_3",
+"ret": "int",
+"params": [
+"ulong",
+"IntPtr",
+"ushort"
+]
+},
+{
+"name": "CSharp_SetScalingFactor",
+"ret": "int",
+"params": [
+"ulong",
+"float"
+]
+},
+{
+"name": "CSharp_ClearBanks",
+"ret": "int",
+"params": []
+},
+{
+"name": "CSharp_SetBankLoadIOSettings",
+"ret": "int",
+"params": [
+"float",
+"char"
+]
+},
+{
+"name": "CSharp_LoadBank__SWIG_0",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"int",
+"out uint"
+]
+},
+{
+"name": "CSharp_LoadBank__SWIG_1",
+"ret": "int",
+"params": [
+"uint",
+"int"
+]
+},
+{
+"name": "CSharp_LoadBank__SWIG_2",
+"ret": "int",
+"params": [
+"IntPtr",
+"uint",
+"out uint"
+]
+},
+{
+"name": "CSharp_LoadBank__SWIG_3",
+"ret": "int",
+"params": [
+"IntPtr",
+"uint",
+"int",
+"out uint"
+]
+},
+{
+"name": "CSharp_LoadBank__SWIG_4",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"IntPtr",
+"IntPtr",
+"int",
+"out uint"
+]
+},
+{
+"name": "CSharp_LoadBank__SWIG_5",
+"ret": "int",
+"params": [
+"uint",
+"IntPtr",
+"IntPtr",
+"int"
+]
+},
+{
+"name": "CSharp_LoadBank__SWIG_6",
+"ret": "int",
+"params": [
+"IntPtr",
+"uint",
+"IntPtr",
+"IntPtr",
+"out uint"
+]
+},
+{
+"name": "CSharp_LoadBank__SWIG_7",
+"ret": "int",
+"params": [
+"IntPtr",
+"uint",
+"IntPtr",
+"IntPtr",
+"int",
+"out uint"
+]
+},
+{
+"name": "CSharp_UnloadBank__SWIG_0",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"IntPtr",
+"out int"
+]
+},
+{
+"name": "CSharp_UnloadBank__SWIG_1",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_UnloadBank__SWIG_4",
+"ret": "int",
+"params": [
+"uint",
+"IntPtr",
+"out int"
+]
+},
+{
+"name": "CSharp_UnloadBank__SWIG_5",
+"ret": "int",
+"params": [
+"uint",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_UnloadBank__SWIG_6",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"IntPtr",
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_UnloadBank__SWIG_8",
+"ret": "int",
+"params": [
+"uint",
+"IntPtr",
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_CancelBankCallbackCookie",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_PrepareBank__SWIG_0",
+"ret": "int",
+"params": [
+"int",
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"int"
+]
+},
+{
+"name": "CSharp_PrepareBank__SWIG_1",
+"ret": "int",
+"params": [
+"int",
+"[MarshalAs(UnmanagedType.LPWStr)] string"
+]
+},
+{
+"name": "CSharp_PrepareBank__SWIG_4",
+"ret": "int",
+"params": [
+"int",
+"uint",
+"int"
+]
+},
+{
+"name": "CSharp_PrepareBank__SWIG_5",
+"ret": "int",
+"params": [
+"int",
+"uint"
+]
+},
+{
+"name": "CSharp_PrepareBank__SWIG_6",
+"ret": "int",
+"params": [
+"int",
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"IntPtr",
+"IntPtr",
+"int"
+]
+},
+{
+"name": "CSharp_PrepareBank__SWIG_7",
+"ret": "int",
+"params": [
+"int",
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_PrepareBank__SWIG_10",
+"ret": "int",
+"params": [
+"int",
+"uint",
+"IntPtr",
+"IntPtr",
+"int"
+]
+},
+{
+"name": "CSharp_PrepareBank__SWIG_11",
+"ret": "int",
+"params": [
+"int",
+"uint",
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_ClearPreparedEvents",
+"ret": "int",
+"params": []
+},
+{
+"name": "CSharp_PrepareEvent__SWIG_0",
+"ret": "int",
+"params": [
+"int",
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_PrepareEvent__SWIG_1",
+"ret": "int",
+"params": [
+"int",
+"[In][MarshalAs(UnmanagedType.LPArray)] uint[]",
+"uint"
+]
+},
+{
+"name": "CSharp_PrepareEvent__SWIG_2",
+"ret": "int",
+"params": [
+"int",
+"IntPtr",
+"uint",
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_PrepareEvent__SWIG_3",
+"ret": "int",
+"params": [
+"int",
+"[In][MarshalAs(UnmanagedType.LPArray)] uint[]",
+"uint",
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_SetMedia",
+"ret": "int",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_UnsetMedia",
+"ret": "int",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_PrepareGameSyncs__SWIG_0",
+"ret": "int",
+"params": [
+"int",
+"int",
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_PrepareGameSyncs__SWIG_1",
+"ret": "int",
+"params": [
+"int",
+"int",
+"uint",
+"[In][MarshalAs(UnmanagedType.LPArray)] uint[]",
+"uint"
+]
+},
+{
+"name": "CSharp_PrepareGameSyncs__SWIG_2",
+"ret": "int",
+"params": [
+"int",
+"int",
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"IntPtr",
+"uint",
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_PrepareGameSyncs__SWIG_3",
+"ret": "int",
+"params": [
+"int",
+"int",
+"uint",
+"[In][MarshalAs(UnmanagedType.LPArray)] uint[]",
+"uint",
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AddListener",
+"ret": "int",
+"params": [
+"ulong",
+"ulong"
+]
+},
+{
+"name": "CSharp_RemoveListener",
+"ret": "int",
+"params": [
+"ulong",
+"ulong"
+]
+},
+{
+"name": "CSharp_AddDefaultListener",
+"ret": "int",
+"params": [
+"ulong"
+]
+},
+{
+"name": "CSharp_RemoveDefaultListener",
+"ret": "int",
+"params": [
+"ulong"
+]
+},
+{
+"name": "CSharp_ResetListenersToDefault",
+"ret": "int",
+"params": [
+"ulong"
+]
+},
+{
+"name": "CSharp_SetListenerSpatialization__SWIG_0",
+"ret": "int",
+"params": [
+"ulong",
+"bool",
+"IntPtr",
+"[In][MarshalAs(UnmanagedType.LPArray)] float[]"
+]
+},
+{
+"name": "CSharp_SetListenerSpatialization__SWIG_1",
+"ret": "int",
+"params": [
+"ulong",
+"bool",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_SetRTPCValue__SWIG_0",
+"ret": "int",
+"params": [
+"uint",
+"float",
+"ulong",
+"int",
+"int",
+"bool"
+]
+},
+{
+"name": "CSharp_SetRTPCValue__SWIG_1",
+"ret": "int",
+"params": [
+"uint",
+"float",
+"ulong",
+"int",
+"int"
+]
+},
+{
+"name": "CSharp_SetRTPCValue__SWIG_2",
+"ret": "int",
+"params": [
+"uint",
+"float",
+"ulong",
+"int"
+]
+},
+{
+"name": "CSharp_SetRTPCValue__SWIG_3",
+"ret": "int",
+"params": [
+"uint",
+"float",
+"ulong"
+]
+},
+{
+"name": "CSharp_SetRTPCValue__SWIG_4",
+"ret": "int",
+"params": [
+"uint",
+"float"
+]
+},
+{
+"name": "CSharp_SetRTPCValue__SWIG_5",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"float",
+"ulong",
+"int",
+"int",
+"bool"
+]
+},
+{
+"name": "CSharp_SetRTPCValue__SWIG_6",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"float",
+"ulong",
+"int",
+"int"
+]
+},
+{
+"name": "CSharp_SetRTPCValue__SWIG_7",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"float",
+"ulong",
+"int"
+]
+},
+{
+"name": "CSharp_SetRTPCValue__SWIG_8",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"float",
+"ulong"
+]
+},
+{
+"name": "CSharp_SetRTPCValue__SWIG_9",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"float"
+]
+},
+{
+"name": "CSharp_SetRTPCValueByPlayingID__SWIG_0",
+"ret": "int",
+"params": [
+"uint",
+"float",
+"uint",
+"int",
+"int",
+"bool"
+]
+},
+{
+"name": "CSharp_SetRTPCValueByPlayingID__SWIG_1",
+"ret": "int",
+"params": [
+"uint",
+"float",
+"uint",
+"int",
+"int"
+]
+},
+{
+"name": "CSharp_SetRTPCValueByPlayingID__SWIG_2",
+"ret": "int",
+"params": [
+"uint",
+"float",
+"uint",
+"int"
+]
+},
+{
+"name": "CSharp_SetRTPCValueByPlayingID__SWIG_3",
+"ret": "int",
+"params": [
+"uint",
+"float",
+"uint"
+]
+},
+{
+"name": "CSharp_SetRTPCValueByPlayingID__SWIG_4",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"float",
+"uint",
+"int",
+"int",
+"bool"
+]
+},
+{
+"name": "CSharp_SetRTPCValueByPlayingID__SWIG_5",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"float",
+"uint",
+"int",
+"int"
+]
+},
+{
+"name": "CSharp_SetRTPCValueByPlayingID__SWIG_6",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"float",
+"uint",
+"int"
+]
+},
+{
+"name": "CSharp_SetRTPCValueByPlayingID__SWIG_7",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"float",
+"uint"
+]
+},
+{
+"name": "CSharp_ResetRTPCValue__SWIG_0",
+"ret": "int",
+"params": [
+"uint",
+"ulong",
+"int",
+"int",
+"bool"
+]
+},
+{
+"name": "CSharp_ResetRTPCValue__SWIG_1",
+"ret": "int",
+"params": [
+"uint",
+"ulong",
+"int",
+"int"
+]
+},
+{
+"name": "CSharp_ResetRTPCValue__SWIG_2",
+"ret": "int",
+"params": [
+"uint",
+"ulong",
+"int"
+]
+},
+{
+"name": "CSharp_ResetRTPCValue__SWIG_3",
+"ret": "int",
+"params": [
+"uint",
+"ulong"
+]
+},
+{
+"name": "CSharp_ResetRTPCValue__SWIG_4",
+"ret": "int",
+"params": [
+"uint"
+]
+},
+{
+"name": "CSharp_ResetRTPCValue__SWIG_5",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"ulong",
+"int",
+"int",
+"bool"
+]
+},
+{
+"name": "CSharp_ResetRTPCValue__SWIG_6",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"ulong",
+"int",
+"int"
+]
+},
+{
+"name": "CSharp_ResetRTPCValue__SWIG_7",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"ulong",
+"int"
+]
+},
+{
+"name": "CSharp_ResetRTPCValue__SWIG_8",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"ulong"
+]
+},
+{
+"name": "CSharp_ResetRTPCValue__SWIG_9",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string"
+]
+},
+{
+"name": "CSharp_SetSwitch__SWIG_0",
+"ret": "int",
+"params": [
+"uint",
+"uint",
+"ulong"
+]
+},
+{
+"name": "CSharp_SetSwitch__SWIG_1",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"ulong"
+]
+},
+{
+"name": "CSharp_PostTrigger__SWIG_0",
+"ret": "int",
+"params": [
+"uint",
+"ulong"
+]
+},
+{
+"name": "CSharp_PostTrigger__SWIG_1",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"ulong"
+]
+},
+{
+"name": "CSharp_SetState__SWIG_0",
+"ret": "int",
+"params": [
+"uint",
+"uint"
+]
+},
+{
+"name": "CSharp_SetState__SWIG_1",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"[MarshalAs(UnmanagedType.LPWStr)] string"
+]
+},
+{
+"name": "CSharp_SetGameObjectAuxSendValues",
+"ret": "int",
+"params": [
+"ulong",
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_SetGameObjectOutputBusVolume",
+"ret": "int",
+"params": [
+"ulong",
+"ulong",
+"float"
+]
+},
+{
+"name": "CSharp_SetActorMixerEffect",
+"ret": "int",
+"params": [
+"uint",
+"uint",
+"uint"
+]
+},
+{
+"name": "CSharp_SetBusEffect__SWIG_0",
+"ret": "int",
+"params": [
+"uint",
+"uint",
+"uint"
+]
+},
+{
+"name": "CSharp_SetBusEffect__SWIG_1",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"uint",
+"uint"
+]
+},
+{
+"name": "CSharp_SetMixer__SWIG_0",
+"ret": "int",
+"params": [
+"uint",
+"uint"
+]
+},
+{
+"name": "CSharp_SetMixer__SWIG_1",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"uint"
+]
+},
+{
+"name": "CSharp_SetBusConfig__SWIG_0",
+"ret": "int",
+"params": [
+"uint",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_SetBusConfig__SWIG_1",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_SetObjectObstructionAndOcclusion",
+"ret": "int",
+"params": [
+"ulong",
+"ulong",
+"float",
+"float"
+]
+},
+{
+"name": "CSharp_SetMultipleObstructionAndOcclusion",
+"ret": "int",
+"params": [
+"ulong",
+"ulong",
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_StartOutputCapture",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string"
+]
+},
+{
+"name": "CSharp_StopOutputCapture",
+"ret": "int",
+"params": []
+},
+{
+"name": "CSharp_AddOutputCaptureMarker",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPStr)] string"
+]
+},
+{
+"name": "CSharp_StartProfilerCapture",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string"
+]
+},
+{
+"name": "CSharp_StopProfilerCapture",
+"ret": "int",
+"params": []
+},
+{
+"name": "CSharp_RemoveOutput",
+"ret": "int",
+"params": [
+"ulong"
+]
+},
+{
+"name": "CSharp_GetOutputID__SWIG_0",
+"ret": "ulong",
+"params": [
+"uint",
+"uint"
+]
+},
+{
+"name": "CSharp_GetOutputID__SWIG_1",
+"ret": "ulong",
+"params": [
+"[MarshalAs(UnmanagedType.LPStr)] string",
+"uint"
+]
+},
+{
+"name": "CSharp_SetBusDevice__SWIG_0",
+"ret": "int",
+"params": [
+"uint",
+"uint"
+]
+},
+{
+"name": "CSharp_SetBusDevice__SWIG_1",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPStr)] string",
+"[MarshalAs(UnmanagedType.LPStr)] string"
+]
+},
+{
+"name": "CSharp_SetOutputVolume",
+"ret": "int",
+"params": [
+"ulong",
+"float"
+]
+},
+{
+"name": "CSharp_Suspend__SWIG_0",
+"ret": "int",
+"params": [
+"bool"
+]
+},
+{
+"name": "CSharp_Suspend__SWIG_1",
+"ret": "int",
+"params": []
+},
+{
+"name": "CSharp_WakeupFromSuspend",
+"ret": "int",
+"params": []
+},
+{
+"name": "CSharp_GetBufferTick",
+"ret": "uint",
+"params": []
+},
+{
+"name": "CSharp_AkSegmentInfo_iCurrentPosition_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"int"
+]
+},
+{
+"name": "CSharp_AkSegmentInfo_iCurrentPosition_get",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSegmentInfo_iPreEntryDuration_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"int"
+]
+},
+{
+"name": "CSharp_AkSegmentInfo_iPreEntryDuration_get",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSegmentInfo_iActiveDuration_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"int"
+]
+},
+{
+"name": "CSharp_AkSegmentInfo_iActiveDuration_get",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSegmentInfo_iPostExitDuration_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"int"
+]
+},
+{
+"name": "CSharp_AkSegmentInfo_iPostExitDuration_get",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSegmentInfo_iRemainingLookAheadTime_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"int"
+]
+},
+{
+"name": "CSharp_AkSegmentInfo_iRemainingLookAheadTime_get",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSegmentInfo_fBeatDuration_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkSegmentInfo_fBeatDuration_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSegmentInfo_fBarDuration_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkSegmentInfo_fBarDuration_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSegmentInfo_fGridDuration_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkSegmentInfo_fGridDuration_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSegmentInfo_fGridOffset_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkSegmentInfo_fGridOffset_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkSegmentInfo",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkSegmentInfo",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AK_INVALID_MIDI_CHANNEL_get",
+"ret": "byte",
+"params": []
+},
+{
+"name": "CSharp_AK_INVALID_MIDI_NOTE_get",
+"ret": "byte",
+"params": []
+},
+{
+"name": "CSharp_AkMIDIEvent_byChan_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"byte"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_byChan_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_tGen_byParam1_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"byte"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_tGen_byParam1_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_tGen_byParam2_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"byte"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_tGen_byParam2_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkMIDIEvent_tGen",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkMIDIEvent_tGen",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_tNoteOnOff_byNote_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"byte"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_tNoteOnOff_byNote_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_tNoteOnOff_byVelocity_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"byte"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_tNoteOnOff_byVelocity_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkMIDIEvent_tNoteOnOff",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkMIDIEvent_tNoteOnOff",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_tCc_byCc_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"byte"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_tCc_byCc_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_tCc_byValue_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"byte"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_tCc_byValue_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkMIDIEvent_tCc",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkMIDIEvent_tCc",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_tPitchBend_byValueLsb_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"byte"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_tPitchBend_byValueLsb_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_tPitchBend_byValueMsb_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"byte"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_tPitchBend_byValueMsb_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkMIDIEvent_tPitchBend",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkMIDIEvent_tPitchBend",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_tNoteAftertouch_byNote_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"byte"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_tNoteAftertouch_byNote_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_tNoteAftertouch_byValue_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"byte"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_tNoteAftertouch_byValue_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkMIDIEvent_tNoteAftertouch",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkMIDIEvent_tNoteAftertouch",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_tChanAftertouch_byValue_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"byte"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_tChanAftertouch_byValue_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkMIDIEvent_tChanAftertouch",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkMIDIEvent_tChanAftertouch",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_tProgramChange_byProgramNum_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"byte"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_tProgramChange_byProgramNum_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkMIDIEvent_tProgramChange",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkMIDIEvent_tProgramChange",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_Gen_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_Gen_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_Cc_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_Cc_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_NoteOnOff_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_NoteOnOff_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_PitchBend_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_PitchBend_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_NoteAftertouch_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_NoteAftertouch_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_ChanAftertouch_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_ChanAftertouch_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_ProgramChange_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_ProgramChange_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_byType_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"int"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_byType_get",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_byOnOffNote_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"byte"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_byOnOffNote_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_byVelocity_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"byte"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_byVelocity_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_byCc_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"int"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_byCc_get",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_byCcValue_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"byte"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_byCcValue_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_byValueLsb_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"byte"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_byValueLsb_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_byValueMsb_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"byte"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_byValueMsb_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_byAftertouchNote_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"byte"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_byAftertouchNote_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_byNoteAftertouchValue_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"byte"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_byNoteAftertouchValue_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_byChanAftertouchValue_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"byte"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_byChanAftertouchValue_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_byProgramNum_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"byte"
+]
+},
+{
+"name": "CSharp_AkMIDIEvent_byProgramNum_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkMIDIEvent",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkMIDIEvent",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIPost_uOffset_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkMIDIPost_uOffset_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIPost_PostOnEvent",
+"ret": "int",
+"params": [
+"IntPtr",
+"uint",
+"ulong",
+"uint"
+]
+},
+{
+"name": "CSharp_AkMIDIPost_Clone",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIPost_GetSizeOf",
+"ret": "int",
+"params": []
+},
+{
+"name": "CSharp_new_AkMIDIPost",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkMIDIPost",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkMemSettings",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_AkMemSettings_uMaxNumPools_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkMemSettings_uMaxNumPools_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMemSettings_uDebugFlags_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkMemSettings_uDebugFlags_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_delete_AkMemSettings",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMusicSettings_fStreamingLookAheadRatio_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkMusicSettings_fStreamingLookAheadRatio_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkMusicSettings",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkMusicSettings",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_GetPlayingSegmentInfo__SWIG_0",
+"ret": "int",
+"params": [
+"uint",
+"IntPtr",
+"bool"
+]
+},
+{
+"name": "CSharp_GetPlayingSegmentInfo__SWIG_1",
+"ret": "int",
+"params": [
+"uint",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSerializedCallbackHeader_pPackage_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSerializedCallbackHeader_pNext_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSerializedCallbackHeader_eType_get",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSerializedCallbackHeader_GetData",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkSerializedCallbackHeader",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkSerializedCallbackHeader",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkCallbackInfo_pCookie_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkCallbackInfo_gameObjID_get",
+"ret": "ulong",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkCallbackInfo",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkCallbackInfo",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkEventCallbackInfo_playingID_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkEventCallbackInfo_eventID_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkEventCallbackInfo",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkEventCallbackInfo",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEventCallbackInfo_byChan_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEventCallbackInfo_byParam1_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEventCallbackInfo_byParam2_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEventCallbackInfo_byType_get",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEventCallbackInfo_byOnOffNote_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEventCallbackInfo_byVelocity_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEventCallbackInfo_byCc_get",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEventCallbackInfo_byCcValue_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEventCallbackInfo_byValueLsb_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEventCallbackInfo_byValueMsb_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEventCallbackInfo_byAftertouchNote_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEventCallbackInfo_byNoteAftertouchValue_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEventCallbackInfo_byChanAftertouchValue_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEventCallbackInfo_byProgramNum_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkMIDIEventCallbackInfo",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkMIDIEventCallbackInfo",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMarkerCallbackInfo_uIdentifier_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMarkerCallbackInfo_uPosition_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMarkerCallbackInfo_strLabel_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkMarkerCallbackInfo",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkMarkerCallbackInfo",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkDurationCallbackInfo_fDuration_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkDurationCallbackInfo_fEstimatedDuration_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkDurationCallbackInfo_audioNodeID_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkDurationCallbackInfo_mediaID_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkDurationCallbackInfo_bStreaming_get",
+"ret": "bool",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkDurationCallbackInfo",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkDurationCallbackInfo",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkDynamicSequenceItemCallbackInfo_playingID_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkDynamicSequenceItemCallbackInfo_audioNodeID_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkDynamicSequenceItemCallbackInfo_pCustomInfo_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkDynamicSequenceItemCallbackInfo",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkDynamicSequenceItemCallbackInfo",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMusicSyncCallbackInfo_playingID_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMusicSyncCallbackInfo_segmentInfo_iCurrentPosition_get",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMusicSyncCallbackInfo_segmentInfo_iPreEntryDuration_get",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMusicSyncCallbackInfo_segmentInfo_iActiveDuration_get",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMusicSyncCallbackInfo_segmentInfo_iPostExitDuration_get",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMusicSyncCallbackInfo_segmentInfo_iRemainingLookAheadTime_get",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMusicSyncCallbackInfo_segmentInfo_fBeatDuration_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMusicSyncCallbackInfo_segmentInfo_fBarDuration_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMusicSyncCallbackInfo_segmentInfo_fGridDuration_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMusicSyncCallbackInfo_segmentInfo_fGridOffset_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMusicSyncCallbackInfo_musicSyncType_get",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMusicSyncCallbackInfo_userCueName_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkMusicSyncCallbackInfo",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkMusicSyncCallbackInfo",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMusicPlaylistCallbackInfo_playlistID_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMusicPlaylistCallbackInfo_uNumPlaylistItems_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMusicPlaylistCallbackInfo_uPlaylistSelection_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMusicPlaylistCallbackInfo_uPlaylistItemDone_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkMusicPlaylistCallbackInfo",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkMusicPlaylistCallbackInfo",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkBankCallbackInfo_bankID_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkBankCallbackInfo_inMemoryBankPtr_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkBankCallbackInfo_loadResult_get",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkBankCallbackInfo_memPoolId_get",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkBankCallbackInfo",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkBankCallbackInfo",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMonitoringCallbackInfo_errorCode_get",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMonitoringCallbackInfo_errorLevel_get",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMonitoringCallbackInfo_playingID_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMonitoringCallbackInfo_gameObjID_get",
+"ret": "ulong",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMonitoringCallbackInfo_message_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkMonitoringCallbackInfo",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkMonitoringCallbackInfo",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkAudioInterruptionCallbackInfo_bEnterInterruption_get",
+"ret": "bool",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkAudioInterruptionCallbackInfo",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkAudioInterruptionCallbackInfo",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkAudioSourceChangeCallbackInfo_bOtherAudioPlaying_get",
+"ret": "bool",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkAudioSourceChangeCallbackInfo",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkAudioSourceChangeCallbackInfo",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkCallbackSerializer_Init",
+"ret": "int",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkCallbackSerializer_Term",
+"ret": "void",
+"params": []
+},
+{
+"name": "CSharp_AkCallbackSerializer_Lock",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_AkCallbackSerializer_SetLocalOutput",
+"ret": "void",
+"params": [
+"uint"
+]
+},
+{
+"name": "CSharp_AkCallbackSerializer_Unlock",
+"ret": "void",
+"params": []
+},
+{
+"name": "CSharp_AkCallbackSerializer_AudioSourceChangeCallbackFunc",
+"ret": "int",
+"params": [
+"bool",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkCallbackSerializer",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkCallbackSerializer",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_PostCode__SWIG_0",
+"ret": "int",
+"params": [
+"int",
+"int",
+"uint",
+"ulong",
+"uint",
+"bool"
+]
+},
+{
+"name": "CSharp_PostCode__SWIG_1",
+"ret": "int",
+"params": [
+"int",
+"int",
+"uint",
+"ulong",
+"uint"
+]
+},
+{
+"name": "CSharp_PostCode__SWIG_2",
+"ret": "int",
+"params": [
+"int",
+"int",
+"uint",
+"ulong"
+]
+},
+{
+"name": "CSharp_PostCode__SWIG_3",
+"ret": "int",
+"params": [
+"int",
+"int",
+"uint"
+]
+},
+{
+"name": "CSharp_PostCode__SWIG_4",
+"ret": "int",
+"params": [
+"int",
+"int"
+]
+},
+{
+"name": "CSharp_PostString__SWIG_0",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"int",
+"uint",
+"ulong",
+"uint",
+"bool"
+]
+},
+{
+"name": "CSharp_PostString__SWIG_1",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"int",
+"uint",
+"ulong",
+"uint"
+]
+},
+{
+"name": "CSharp_PostString__SWIG_2",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"int",
+"uint",
+"ulong"
+]
+},
+{
+"name": "CSharp_PostString__SWIG_3",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"int",
+"uint"
+]
+},
+{
+"name": "CSharp_PostString__SWIG_4",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"int"
+]
+},
+{
+"name": "CSharp_GetTimeStamp",
+"ret": "int",
+"params": []
+},
+{
+"name": "CSharp_GetNumNonZeroBits",
+"ret": "uint",
+"params": [
+"uint"
+]
+},
+{
+"name": "CSharp_ResolveDialogueEvent__SWIG_0",
+"ret": "uint",
+"params": [
+"uint",
+"[In][MarshalAs(UnmanagedType.LPArray)] uint[]",
+"uint",
+"uint"
+]
+},
+{
+"name": "CSharp_ResolveDialogueEvent__SWIG_1",
+"ret": "uint",
+"params": [
+"uint",
+"[In][MarshalAs(UnmanagedType.LPArray)] uint[]",
+"uint"
+]
+},
+{
+"name": "CSharp_GetDialogueEventCustomPropertyValue__SWIG_0",
+"ret": "int",
+"params": [
+"uint",
+"uint",
+"out int"
+]
+},
+{
+"name": "CSharp_GetDialogueEventCustomPropertyValue__SWIG_1",
+"ret": "int",
+"params": [
+"uint",
+"uint",
+"out float"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_fCenterPct_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_fCenterPct_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_pannerType_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"int"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_pannerType_get",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_posSourceType_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"int"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_posSourceType_get",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_bUpdateEachFrame_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"bool"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_bUpdateEachFrame_get",
+"ret": "bool",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_e3DSpatializationMode_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"int"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_e3DSpatializationMode_get",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_bUseAttenuation_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"bool"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_bUseAttenuation_get",
+"ret": "bool",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_bUseConeAttenuation_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"bool"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_bUseConeAttenuation_get",
+"ret": "bool",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_fInnerAngle_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_fInnerAngle_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_fOuterAngle_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_fOuterAngle_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_fConeMaxAttenuation_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_fConeMaxAttenuation_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_LPFCone_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_LPFCone_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_HPFCone_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_HPFCone_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_fMaxDistance_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_fMaxDistance_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_fVolDryAtMaxDist_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_fVolDryAtMaxDist_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_fVolAuxGameDefAtMaxDist_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_fVolAuxGameDefAtMaxDist_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_fVolAuxUserDefAtMaxDist_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_fVolAuxUserDefAtMaxDist_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_LPFValueAtMaxDist_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_LPFValueAtMaxDist_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_HPFValueAtMaxDist_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkPositioningInfo_HPFValueAtMaxDist_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkPositioningInfo",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkPositioningInfo",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkObjectInfo_objID_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkObjectInfo_objID_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkObjectInfo_parentID_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkObjectInfo_parentID_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkObjectInfo_iDepth_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"int"
+]
+},
+{
+"name": "CSharp_AkObjectInfo_iDepth_get",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkObjectInfo",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkObjectInfo",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_GetPosition",
+"ret": "int",
+"params": [
+"ulong",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_GetListenerPosition",
+"ret": "int",
+"params": [
+"ulong",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_GetRTPCValue__SWIG_0",
+"ret": "int",
+"params": [
+"uint",
+"ulong",
+"uint",
+"out float",
+"ref int"
+]
+},
+{
+"name": "CSharp_GetRTPCValue__SWIG_1",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"ulong",
+"uint",
+"out float",
+"ref int"
+]
+},
+{
+"name": "CSharp_GetSwitch__SWIG_0",
+"ret": "int",
+"params": [
+"uint",
+"ulong",
+"out uint"
+]
+},
+{
+"name": "CSharp_GetSwitch__SWIG_1",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"ulong",
+"out uint"
+]
+},
+{
+"name": "CSharp_GetState__SWIG_0",
+"ret": "int",
+"params": [
+"uint",
+"out uint"
+]
+},
+{
+"name": "CSharp_GetState__SWIG_1",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"out uint"
+]
+},
+{
+"name": "CSharp_GetGameObjectAuxSendValues",
+"ret": "int",
+"params": [
+"ulong",
+"IntPtr",
+"ref uint"
+]
+},
+{
+"name": "CSharp_GetGameObjectDryLevelValue",
+"ret": "int",
+"params": [
+"ulong",
+"ulong",
+"out float"
+]
+},
+{
+"name": "CSharp_GetObjectObstructionAndOcclusion",
+"ret": "int",
+"params": [
+"ulong",
+"ulong",
+"out float",
+"out float"
+]
+},
+{
+"name": "CSharp_QueryAudioObjectIDs__SWIG_0",
+"ret": "int",
+"params": [
+"uint",
+"ref uint",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_QueryAudioObjectIDs__SWIG_1",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"ref uint",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_GetPositioningInfo",
+"ret": "int",
+"params": [
+"uint",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_GetIsGameObjectActive",
+"ret": "bool",
+"params": [
+"ulong"
+]
+},
+{
+"name": "CSharp_GetMaxRadius",
+"ret": "float",
+"params": [
+"ulong"
+]
+},
+{
+"name": "CSharp_GetEventIDFromPlayingID",
+"ret": "uint",
+"params": [
+"uint"
+]
+},
+{
+"name": "CSharp_GetGameObjectFromPlayingID",
+"ret": "ulong",
+"params": [
+"uint"
+]
+},
+{
+"name": "CSharp_GetPlayingIDsFromGameObject",
+"ret": "int",
+"params": [
+"ulong",
+"ref uint",
+"[Out][MarshalAs(UnmanagedType.LPArray)] uint[]"
+]
+},
+{
+"name": "CSharp_GetCustomPropertyValue__SWIG_0",
+"ret": "int",
+"params": [
+"uint",
+"uint",
+"out int"
+]
+},
+{
+"name": "CSharp_GetCustomPropertyValue__SWIG_1",
+"ret": "int",
+"params": [
+"uint",
+"uint",
+"out float"
+]
+},
+{
+"name": "CSharp_AK_SPEAKER_SETUP_FIX_LEFT_TO_CENTER",
+"ret": "void",
+"params": [
+"ref uint"
+]
+},
+{
+"name": "CSharp_AK_SPEAKER_SETUP_FIX_REAR_TO_SIDE",
+"ret": "void",
+"params": [
+"ref uint"
+]
+},
+{
+"name": "CSharp_AK_SPEAKER_SETUP_CONVERT_TO_SUPPORTED",
+"ret": "void",
+"params": [
+"ref uint"
+]
+},
+{
+"name": "CSharp_ChannelMaskToNumChannels",
+"ret": "byte",
+"params": [
+"uint"
+]
+},
+{
+"name": "CSharp_ChannelMaskFromNumChannels",
+"ret": "uint",
+"params": [
+"uint"
+]
+},
+{
+"name": "CSharp_ChannelBitToIndex",
+"ret": "byte",
+"params": [
+"uint",
+"uint"
+]
+},
+{
+"name": "CSharp_HasSurroundChannels",
+"ret": "bool",
+"params": [
+"uint"
+]
+},
+{
+"name": "CSharp_HasStrictlyOnePairOfSurroundChannels",
+"ret": "bool",
+"params": [
+"uint"
+]
+},
+{
+"name": "CSharp_HasSideAndRearChannels",
+"ret": "bool",
+"params": [
+"uint"
+]
+},
+{
+"name": "CSharp_HasHeightChannels",
+"ret": "bool",
+"params": [
+"uint"
+]
+},
+{
+"name": "CSharp_BackToSideChannels",
+"ret": "uint",
+"params": [
+"uint"
+]
+},
+{
+"name": "CSharp_StdChannelIndexToDisplayIndex",
+"ret": "uint",
+"params": [
+"int",
+"uint",
+"uint"
+]
+},
+{
+"name": "CSharp_AkChannelConfig_uNumChannels_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkChannelConfig_uNumChannels_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkChannelConfig_eConfigType_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkChannelConfig_eConfigType_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkChannelConfig_uChannelMask_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkChannelConfig_uChannelMask_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkChannelConfig__SWIG_0",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_new_AkChannelConfig__SWIG_1",
+"ret": "IntPtr",
+"params": [
+"uint",
+"uint"
+]
+},
+{
+"name": "CSharp_AkChannelConfig_Clear",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkChannelConfig_SetStandard",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkChannelConfig_SetStandardOrAnonymous",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint",
+"uint"
+]
+},
+{
+"name": "CSharp_AkChannelConfig_SetAnonymous",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkChannelConfig_SetAmbisonic",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkChannelConfig_IsValid",
+"ret": "bool",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkChannelConfig_Serialize",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkChannelConfig_Deserialize",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkChannelConfig_RemoveLFE",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkChannelConfig_RemoveCenter",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkChannelConfig_IsChannelConfigSupported",
+"ret": "bool",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_delete_AkChannelConfig",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkImageSourceParams__SWIG_0",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_new_AkImageSourceParams__SWIG_1",
+"ret": "IntPtr",
+"params": [
+"IntPtr",
+"float",
+"float"
+]
+},
+{
+"name": "CSharp_AkImageSourceParams_sourcePosition_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkImageSourceParams_sourcePosition_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkImageSourceParams_fDistanceScalingFactor_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkImageSourceParams_fDistanceScalingFactor_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkImageSourceParams_fLevel_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkImageSourceParams_fLevel_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_delete_AkImageSourceParams",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_kDefaultMaxPathLength_get",
+"ret": "float",
+"params": []
+},
+{
+"name": "CSharp_g_SpatialAudioPoolId_set",
+"ret": "void",
+"params": [
+"int"
+]
+},
+{
+"name": "CSharp_g_SpatialAudioPoolId_get",
+"ret": "int",
+"params": []
+},
+{
+"name": "CSharp__ArrayPoolSpatialAudio_Get",
+"ret": "int",
+"params": []
+},
+{
+"name": "CSharp_new__ArrayPoolSpatialAudio",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete__ArrayPoolSpatialAudio",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkSpatialAudioInitSettings",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_AkSpatialAudioInitSettings_uPoolID_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"int"
+]
+},
+{
+"name": "CSharp_AkSpatialAudioInitSettings_uPoolID_get",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSpatialAudioInitSettings_uPoolSize_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkSpatialAudioInitSettings_uPoolSize_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSpatialAudioInitSettings_uMaxSoundPropagationDepth_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkSpatialAudioInitSettings_uMaxSoundPropagationDepth_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSpatialAudioInitSettings_uDiffractionFlags_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkSpatialAudioInitSettings_uDiffractionFlags_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSpatialAudioInitSettings_fDiffractionShadowAttenFactor_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkSpatialAudioInitSettings_fDiffractionShadowAttenFactor_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSpatialAudioInitSettings_fDiffractionShadowDegrees_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkSpatialAudioInitSettings_fDiffractionShadowDegrees_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_delete_AkSpatialAudioInitSettings",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkImageSourceSettings__SWIG_0",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_new_AkImageSourceSettings__SWIG_1",
+"ret": "IntPtr",
+"params": [
+"IntPtr",
+"float",
+"float"
+]
+},
+{
+"name": "CSharp_delete_AkImageSourceSettings",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkImageSourceSettings_SetOneTexture",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkImageSourceSettings_SetName",
+"ret": "void",
+"params": [
+"IntPtr",
+"[MarshalAs(UnmanagedType.LPStr)] string"
+]
+},
+{
+"name": "CSharp_AkImageSourceSettings_params__set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkImageSourceSettings_params__get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkEmitterSettings",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_AkEmitterSettings_reflectAuxBusID_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkEmitterSettings_reflectAuxBusID_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkEmitterSettings_reflectionMaxPathLength_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkEmitterSettings_reflectionMaxPathLength_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkEmitterSettings_reflectionsAuxBusGain_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkEmitterSettings_reflectionsAuxBusGain_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkEmitterSettings_reflectionsOrder_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkEmitterSettings_reflectionsOrder_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkEmitterSettings_reflectorFilterMask_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkEmitterSettings_reflectorFilterMask_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkEmitterSettings_roomReverbAuxBusGain_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkEmitterSettings_roomReverbAuxBusGain_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkEmitterSettings_useImageSources_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"byte"
+]
+},
+{
+"name": "CSharp_AkEmitterSettings_useImageSources_get",
+"ret": "byte",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_delete_AkEmitterSettings",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkTriangle",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_AkTriangle_point0_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkTriangle_point0_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkTriangle_point1_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkTriangle_point1_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkTriangle_point2_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkTriangle_point2_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkTriangle_textureID_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkTriangle_textureID_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkTriangle_reflectorChannelMask_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkTriangle_reflectorChannelMask_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkTriangle_strName_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"[MarshalAs(UnmanagedType.LPStr)] string"
+]
+},
+{
+"name": "CSharp_AkTriangle_strName_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_delete_AkTriangle",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSoundPathInfo_imageSource_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSoundPathInfo_imageSource_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSoundPathInfo_numReflections_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkSoundPathInfo_numReflections_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSoundPathInfo_occlusionPoint_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSoundPathInfo_occlusionPoint_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSoundPathInfo_isOccluded_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"bool"
+]
+},
+{
+"name": "CSharp_AkSoundPathInfo_isOccluded_get",
+"ret": "bool",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkSoundPathInfo",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkSoundPathInfo",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPropagationPathInfo_nodePoint_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPropagationPathInfo_nodePoint_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPropagationPathInfo_numNodes_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkPropagationPathInfo_numNodes_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPropagationPathInfo_length_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkPropagationPathInfo_length_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPropagationPathInfo_gain_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkPropagationPathInfo_gain_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPropagationPathInfo_dryDiffractionAngle_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkPropagationPathInfo_dryDiffractionAngle_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPropagationPathInfo_wetDiffractionAngle_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkPropagationPathInfo_wetDiffractionAngle_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkPropagationPathInfo",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkPropagationPathInfo",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkRoomParams",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_AkRoomParams_Up_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkRoomParams_Up_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkRoomParams_Front_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkRoomParams_Front_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkRoomParams_ReverbAuxBus_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkRoomParams_ReverbAuxBus_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkRoomParams_ReverbLevel_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkRoomParams_ReverbLevel_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkRoomParams_WallOcclusion_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkRoomParams_WallOcclusion_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkRoomParams_Priority_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"int"
+]
+},
+{
+"name": "CSharp_AkRoomParams_Priority_get",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkRoomParams_RoomGameObj_AuxSendLevelToSelf_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkRoomParams_RoomGameObj_AuxSendLevelToSelf_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkRoomParams_RoomGameObj_KeepRegistered_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"bool"
+]
+},
+{
+"name": "CSharp_AkRoomParams_RoomGameObj_KeepRegistered_get",
+"ret": "bool",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_delete_AkRoomParams",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_GetPoolID",
+"ret": "int",
+"params": []
+},
+{
+"name": "CSharp_RegisterEmitter",
+"ret": "int",
+"params": [
+"ulong",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_UnregisterEmitter",
+"ret": "int",
+"params": [
+"ulong"
+]
+},
+{
+"name": "CSharp_SetEmitterAuxSendValues",
+"ret": "int",
+"params": [
+"ulong",
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_SetImageSource__SWIG_0",
+"ret": "int",
+"params": [
+"uint",
+"IntPtr",
+"uint",
+"ulong",
+"ulong"
+]
+},
+{
+"name": "CSharp_SetImageSource__SWIG_1",
+"ret": "int",
+"params": [
+"uint",
+"IntPtr",
+"uint",
+"ulong"
+]
+},
+{
+"name": "CSharp_RemoveImageSource__SWIG_0",
+"ret": "int",
+"params": [
+"uint",
+"uint",
+"ulong"
+]
+},
+{
+"name": "CSharp_RemoveImageSource__SWIG_1",
+"ret": "int",
+"params": [
+"uint",
+"uint"
+]
+},
+{
+"name": "CSharp_SetGeometry",
+"ret": "int",
+"params": [
+"ulong",
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_RemoveGeometry",
+"ret": "int",
+"params": [
+"ulong"
+]
+},
+{
+"name": "CSharp_RemoveRoom",
+"ret": "int",
+"params": [
+"ulong"
+]
+},
+{
+"name": "CSharp_RemovePortal",
+"ret": "int",
+"params": [
+"ulong"
+]
+},
+{
+"name": "CSharp_SetGameObjectInRoom",
+"ret": "int",
+"params": [
+"ulong",
+"ulong"
+]
+},
+{
+"name": "CSharp_SetEmitterObstruction",
+"ret": "int",
+"params": [
+"ulong",
+"float"
+]
+},
+{
+"name": "CSharp_SetPortalObstruction",
+"ret": "int",
+"params": [
+"ulong",
+"float"
+]
+},
+{
+"name": "CSharp_AkPlatformInitSettings_threadLEngine_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlatformInitSettings_threadLEngine_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlatformInitSettings_threadBankManager_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlatformInitSettings_threadBankManager_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlatformInitSettings_threadMonitor_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlatformInitSettings_threadMonitor_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlatformInitSettings_uLEngineDefaultPoolSize_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkPlatformInitSettings_uLEngineDefaultPoolSize_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlatformInitSettings_fLEngineDefaultPoolRatioThreshold_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkPlatformInitSettings_fLEngineDefaultPoolRatioThreshold_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlatformInitSettings_uNumRefillsInVoice_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"ushort"
+]
+},
+{
+"name": "CSharp_AkPlatformInitSettings_uNumRefillsInVoice_get",
+"ret": "ushort",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlatformInitSettings_uSampleRate_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkPlatformInitSettings_uSampleRate_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlatformInitSettings_eAudioAPI_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"int"
+]
+},
+{
+"name": "CSharp_AkPlatformInitSettings_eAudioAPI_get",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPlatformInitSettings_bGlobalFocus_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"bool"
+]
+},
+{
+"name": "CSharp_AkPlatformInitSettings_bGlobalFocus_get",
+"ret": "bool",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkPlatformInitSettings",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkPlatformInitSettings",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkStreamMgrSettings_uMemorySize_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkStreamMgrSettings_uMemorySize_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkStreamMgrSettings",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkStreamMgrSettings",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkDeviceSettings_pIOMemory_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkDeviceSettings_pIOMemory_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkDeviceSettings_uIOMemorySize_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkDeviceSettings_uIOMemorySize_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkDeviceSettings_uIOMemoryAlignment_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkDeviceSettings_uIOMemoryAlignment_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkDeviceSettings_ePoolAttributes_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"int"
+]
+},
+{
+"name": "CSharp_AkDeviceSettings_ePoolAttributes_get",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkDeviceSettings_uGranularity_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkDeviceSettings_uGranularity_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkDeviceSettings_uSchedulerTypeFlags_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkDeviceSettings_uSchedulerTypeFlags_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkDeviceSettings_threadProperties_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkDeviceSettings_threadProperties_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkDeviceSettings_fTargetAutoStmBufferLength_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"float"
+]
+},
+{
+"name": "CSharp_AkDeviceSettings_fTargetAutoStmBufferLength_get",
+"ret": "float",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkDeviceSettings_uMaxConcurrentIO_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkDeviceSettings_uMaxConcurrentIO_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkDeviceSettings_bUseStreamCache_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"bool"
+]
+},
+{
+"name": "CSharp_AkDeviceSettings_bUseStreamCache_get",
+"ret": "bool",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkDeviceSettings_uMaxCachePinnedBytes_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkDeviceSettings_uMaxCachePinnedBytes_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkDeviceSettings",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkDeviceSettings",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkThreadProperties_nPriority_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"int"
+]
+},
+{
+"name": "CSharp_AkThreadProperties_nPriority_get",
+"ret": "int",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkThreadProperties_dwAffinityMask_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkThreadProperties_dwAffinityMask_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkThreadProperties_uStackSize_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkThreadProperties_uStackSize_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkThreadProperties",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkThreadProperties",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_SetErrorLogger__SWIG_0",
+"ret": "void",
+"params": [
+"AkLogger.ErrorLoggerInteropDelegate"
+]
+},
+{
+"name": "CSharp_SetErrorLogger__SWIG_1",
+"ret": "void",
+"params": []
+},
+{
+"name": "CSharp_SetAudioInputCallbacks",
+"ret": "void",
+"params": [
+"AkAudioInputManager.AudioSamplesInteropDelegate",
+"AkAudioInputManager.AudioFormatInteropDelegate"
+]
+},
+{
+"name": "CSharp_AkTriangleProxy_Clear",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkTriangleProxy_DeleteName",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkTriangleProxy_GetSizeOf",
+"ret": "int",
+"params": []
+},
+{
+"name": "CSharp_new_AkTriangleProxy",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkTriangleProxy",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSoundPathInfoProxy_GetSizeOf",
+"ret": "int",
+"params": []
+},
+{
+"name": "CSharp_AkSoundPathInfoProxy_GetReflectionPoint",
+"ret": "IntPtr",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkSoundPathInfoProxy_GetTriangle",
+"ret": "IntPtr",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_new_AkSoundPathInfoProxy",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkSoundPathInfoProxy",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPropagationPathInfoProxy_GetSizeOf",
+"ret": "int",
+"params": []
+},
+{
+"name": "CSharp_AkPropagationPathInfoProxy_GetNodePoint",
+"ret": "IntPtr",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_new_AkPropagationPathInfoProxy",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkPropagationPathInfoProxy",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSoundPropagationPathParams_listenerPos_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSoundPropagationPathParams_listenerPos_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSoundPropagationPathParams_emitterPos_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSoundPropagationPathParams_emitterPos_get",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSoundPropagationPathParams_numValidPaths_set",
+"ret": "void",
+"params": [
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_AkSoundPropagationPathParams_numValidPaths_get",
+"ret": "uint",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_new_AkSoundPropagationPathParams",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_delete_AkSoundPropagationPathParams",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_Init",
+"ret": "int",
+"params": [
+"IntPtr",
+"IntPtr",
+"IntPtr",
+"IntPtr",
+"IntPtr",
+"IntPtr",
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_Term",
+"ret": "void",
+"params": []
+},
+{
+"name": "CSharp_RegisterGameObjInternal",
+"ret": "int",
+"params": [
+"ulong"
+]
+},
+{
+"name": "CSharp_UnregisterGameObjInternal",
+"ret": "int",
+"params": [
+"ulong"
+]
+},
+{
+"name": "CSharp_RegisterGameObjInternal_WithName",
+"ret": "int",
+"params": [
+"ulong",
+"[MarshalAs(UnmanagedType.LPWStr)] string"
+]
+},
+{
+"name": "CSharp_SetBasePath",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string"
+]
+},
+{
+"name": "CSharp_SetCurrentLanguage",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string"
+]
+},
+{
+"name": "CSharp_LoadFilePackage",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"out uint",
+"int"
+]
+},
+{
+"name": "CSharp_AddBasePath",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string"
+]
+},
+{
+"name": "CSharp_SetGameName",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string"
+]
+},
+{
+"name": "CSharp_SetDecodedBankPath",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string"
+]
+},
+{
+"name": "CSharp_LoadAndDecodeBank",
+"ret": "int",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"bool",
+"out uint"
+]
+},
+{
+"name": "CSharp_LoadAndDecodeBankFromMemory",
+"ret": "int",
+"params": [
+"IntPtr",
+"uint",
+"bool",
+"[MarshalAs(UnmanagedType.LPWStr)] string",
+"bool",
+"out uint"
+]
+},
+{
+"name": "CSharp_GetCurrentLanguage",
+"ret": "IntPtr",
+"params": []
+},
+{
+"name": "CSharp_UnloadFilePackage",
+"ret": "int",
+"params": [
+"uint"
+]
+},
+{
+"name": "CSharp_UnloadAllFilePackages",
+"ret": "int",
+"params": []
+},
+{
+"name": "CSharp_SetObjectPosition",
+"ret": "int",
+"params": [
+"ulong",
+"float",
+"float",
+"float",
+"float",
+"float",
+"float",
+"float",
+"float",
+"float"
+]
+},
+{
+"name": "CSharp_GetSourceMultiplePlayPositions",
+"ret": "int",
+"params": [
+"uint",
+"[Out][MarshalAs(UnmanagedType.LPArray)] uint[]",
+"[Out][MarshalAs(UnmanagedType.LPArray)] uint[]",
+"[Out][MarshalAs(UnmanagedType.LPArray)] int[]",
+"ref uint",
+"bool"
+]
+},
+{
+"name": "CSharp_SetListeners",
+"ret": "int",
+"params": [
+"ulong",
+"ulong[]",
+"uint"
+]
+},
+{
+"name": "CSharp_SetDefaultListeners",
+"ret": "int",
+"params": [
+"ulong[]",
+"uint"
+]
+},
+{
+"name": "CSharp_AddOutput",
+"ret": "int",
+"params": [
+"IntPtr",
+"out ulong",
+"ulong[]",
+"uint"
+]
+},
+{
+"name": "CSharp_GetDefaultStreamSettings",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_GetDefaultDeviceSettings",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_GetDefaultMusicSettings",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_GetDefaultInitSettings",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_GetDefaultPlatformInitSettings",
+"ret": "void",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_GetMajorMinorVersion",
+"ret": "uint",
+"params": []
+},
+{
+"name": "CSharp_GetSubminorBuildVersion",
+"ret": "uint",
+"params": []
+},
+{
+"name": "CSharp_GetDeviceIDFromName",
+"ret": "uint",
+"params": [
+"[MarshalAs(UnmanagedType.LPWStr)] string"
+]
+},
+{
+"name": "CSharp_GetWindowsDeviceName",
+"ret": "IntPtr",
+"params": [
+"int",
+"out uint"
+]
+},
+{
+"name": "CSharp_QueryIndirectPaths",
+"ret": "int",
+"params": [
+"ulong",
+"IntPtr",
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_QuerySoundPropagationPaths",
+"ret": "int",
+"params": [
+"ulong",
+"IntPtr",
+"IntPtr",
+"uint"
+]
+},
+{
+"name": "CSharp_SetRoomPortal",
+"ret": "int",
+"params": [
+"ulong",
+"IntPtr",
+"IntPtr",
+"bool",
+"ulong",
+"ulong"
+]
+},
+{
+"name": "CSharp_SetRoom",
+"ret": "int",
+"params": [
+"ulong",
+"IntPtr",
+"[MarshalAs(UnmanagedType.LPStr)] string"
+]
+},
+{
+"name": "CSharp_RegisterSpatialAudioListener",
+"ret": "int",
+"params": [
+"ulong"
+]
+},
+{
+"name": "CSharp_UnregisterSpatialAudioListener",
+"ret": "int",
+"params": [
+"ulong"
+]
+},
+{
+"name": "CSharp_AkPlaylist_SWIGUpcast",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIPost_SWIGUpcast",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkEventCallbackInfo_SWIGUpcast",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMIDIEventCallbackInfo_SWIGUpcast",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMarkerCallbackInfo_SWIGUpcast",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkDurationCallbackInfo_SWIGUpcast",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkDynamicSequenceItemCallbackInfo_SWIGUpcast",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMusicSyncCallbackInfo_SWIGUpcast",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkMusicPlaylistCallbackInfo_SWIGUpcast",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkTriangleProxy_SWIGUpcast",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkSoundPathInfoProxy_SWIGUpcast",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+},
+{
+"name": "CSharp_AkPropagationPathInfoProxy_SWIGUpcast",
+"ret": "IntPtr",
+"params": [
+"IntPtr"
+]
+}
+]

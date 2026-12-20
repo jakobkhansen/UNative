@@ -21,6 +21,11 @@ object TestGames {
 
     fun load(dir: File): Game = Game.parse(File(dir, "game.json").readText(), standardRecipe)
 
+    /** The engine lines from core/engines, as the app loads them from its assets. */
+    fun loadEngines() {
+        EngineProfile.load(File(repo, "core/engines").listFiles { f -> f.name.endsWith(".json") }!!.map { it.readText() })
+    }
+
     fun useSilksong() {
         Games.initForTest(listOf(load(File(repo, "games/silksong"))))
     }

@@ -32,10 +32,12 @@ android {
 
         // AGP builds every shared library a CMake project defines, and the
         // shader compiler's dependencies define some of their own. Name the
-        // ones the APK carries.
+        // ones the APK carries: the app's own, and every game's
+        // ("nativeLibraries" in its game.json, built from games/<name>/native/).
         externalNativeBuild {
             cmake {
-                targets += listOf("monojni", "directpresent", "shadertool", "unsteamstub", "fmodbridge")
+                targets += listOf("monojni", "directpresent", "shadertool", "unsteamstub", "fmodbridge") +
+                    gameNativeLibraries()
             }
         }
     }
@@ -459,7 +461,7 @@ val coreRoot: File = rootProject.file("../../core")
 // game.json fails the build on the PC, not a port on somebody's phone.
 val knownSteps = setOf(
     "acquire", "engine", "engine-patch:gamepad-keys", "unity-package:inputsystem", "safe-io", "patches", "mods",
-    "il-patches", "il2cpp", "native", "fmod-bridge", "steam-stub", "player-image", "content-retarget",
+    "il-patches", "il2cpp", "native", "fmod-bridge", "steam-stub", "native-libs", "player-image", "content-retarget",
 )
 
 fun readGame(dir: File): Map<*, *> {
@@ -478,8 +480,33 @@ fun readGame(dir: File): Map<*, *> {
     }
     val core = ((json["patches"] as? Map<*, *>)?.get("core") as? List<*>).orEmpty()
     core.forEach { if (!File(coreRoot, "patches/$it").isDirectory) fail("no core patch module \"$it\"") }
+    nativeLibrariesOf(dir).forEach {
+        if (!File(dir, "native/$it/CMakeLists.txt").isFile) fail("nativeLibraries: no native/$it/CMakeLists.txt")
+    }
     return json
 }
+
+/**
+ * The CMake targets a game's game.json declares in "nativeLibraries", each
+ * built from games/<name>/native/<target>/ (which src/main/cpp/CMakeLists.txt
+ * adds wholesale) and carried in the APK as lib<target>.so.
+ */
+fun nativeLibrariesOf(dir: File): List<String> {
+    val json = groovy.json.JsonSlurper().parse(File(dir, "game.json")) as Map<*, *>
+    val libs = json["nativeLibraries"] as? List<*> ?: return emptyList()
+    return libs.map { lib ->
+        val name = (lib as? Map<*, *>)?.get("name") as? String
+        if (name == null || !Regex("[A-Za-z0-9_]+").matches(name) || (lib["installAs"] as? String)?.endsWith(".so") != true) {
+            throw GradleException("${dir.path}/game.json: nativeLibraries entries are {\"name\": <target>, \"installAs\": \"lib<name>.so\"}")
+        }
+        name
+    }
+}
+
+/** Every game's native library targets. A function, so the android block above can ask before the vals below exist. */
+fun gameNativeLibraries(): List<String> =
+    rootProject.file("../../games").listFiles { f -> File(f, "game.json").isFile }.orEmpty()
+        .sortedBy { it.name }.flatMap { nativeLibrariesOf(it) }
 
 val gameDirs: List<File> = gamesRoot.listFiles { f -> File(f, "game.json").isFile }.orEmpty().sortedBy { it.name }
 
@@ -515,6 +542,12 @@ val stageCore by tasks.registering(Sync::class) {
         into("patches")
     }
     from(File(coreRoot, "recipes")) { into("recipes") }
+    // The Unity engine lines (EngineProfile) and anything a line names, such
+    // as its own libil2cpp build script.
+    from(File(coreRoot, "engines")) {
+        exclude("**/*.md")
+        into("engines")
+    }
     into(layout.projectDirectory.dir("src/main/assets/core"))
 }
 tasks.named("preBuild") { dependsOn(stageCore) }

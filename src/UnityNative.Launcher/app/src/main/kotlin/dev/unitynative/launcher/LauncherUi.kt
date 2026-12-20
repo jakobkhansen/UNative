@@ -48,7 +48,9 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -333,6 +335,17 @@ fun ButtonHints(hints: List<Pair<String, String>>, modifier: Modifier = Modifier
             }
         }
     }
+}
+
+/**
+ * Material's "Download" glyph (arrow into a tray): the badge on a game that
+ * is still to be ported. Not in material-icons-core, and icons-extended is
+ * ~10 MB of dex for one icon, so its path is drawn here.
+ */
+val DownloadIcon: ImageVector by lazy {
+    ImageVector.Builder("Download", 24.dp, 24.dp, 24f, 24f)
+        .addPath(addPathNodes("M5,20h14v-2H5V20zM19,9h-4V3H9v6H5l7,7L19,9z"), fill = SolidColor(Color.Black))
+        .build()
 }
 
 /** A gamepad button's letter in a circle, as the hints and the buttons they belong to show it. */

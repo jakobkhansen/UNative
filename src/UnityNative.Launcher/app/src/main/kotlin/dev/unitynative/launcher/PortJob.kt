@@ -281,6 +281,8 @@ class PortJob(
                         busy("installing the engine", -1f, "")
                         withContext(Dispatchers.IO) { moveStaged(context) }
                     }
+                    // The line's fixes to its own libraries, on the copies just installed.
+                    withContext(Dispatchers.IO) { EnginePatches.apply(engineVersion, engineDir) }
                     // Most of Unity's module is for other players and other CPUs.
                     // Every build, because a module fetched by an older version of
                     // this app arrived whole; a pruned one costs a directory listing.
@@ -377,6 +379,9 @@ class PortJob(
                 Recipe.STEAM_STUB -> {
                     withContext(Dispatchers.IO) { SteamStub.install(context, engineDir) }
                 }
+                Recipe.NATIVE_LIBS -> {
+                    withContext(Dispatchers.IO) { NativeLibraries.install(context, Games.current, engineDir) }
+                }
                 Recipe.PLAYER_IMAGE -> {
                     // Both of these are skipped when the image already matches
                     // what they would produce, which is every build where the
@@ -391,6 +396,7 @@ class PortJob(
                         withContext(Dispatchers.IO) {
                             PlayerImage.install(out, pkgDir, File(PlayerImage.contentRootFor(context)), depot)
                             PlayerImage.markCurrent(out, depot)
+                            PlayerImage.dropExtractedManaged(context, unity)
                         }
                     }
                     // Always: the link is in internal storage, so it can go missing

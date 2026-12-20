@@ -17,7 +17,6 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 
-import com.unity3d.player.IUnityPlayerLifecycleEvents;
 import com.unity3d.player.UnityPlayer;
 
 // Hosts the Unity player in an Activity.
@@ -43,13 +42,22 @@ import com.unity3d.player.UnityPlayer;
 //                  goes to onTrimMemory(MemoryUsage); permissionResponse exists.
 //   Unity 2022.3   UnityPlayer IS the FrameLayout and is constructed directly.
 //                  Memory pressure goes to lowMemory(); no permissionResponse.
+//   Unity 2017.4   As 2022.3, but constructed with the Context alone: there is
+//                  no IUnityPlayerLifecycleEvents yet (it came in 2019.3), and
+//                  the lifecycle methods are the older names -- start, stop,
+//                  pause, resume, quit -- with no newIntent at all.
 //
-// So the field is typed UnityPlayer, which both have, and calls go straight to
-// it only for the methods both declare on UnityPlayer with the same signature
-// (destroy, onStart, onStop, onPause, onResume, newIntent, configurationChanged,
-// windowFocusChanged, injectEvent(InputEvent)). Everything else is looked up
-// by reflection, once, in onCreate. A direct call to a method or class that
-// only one engine has would link fine here and die at runtime on the other.
+// So the field is typed UnityPlayer, which all of them have, and calls go
+// straight to it only for the methods 6000.0 and 2022.3 both declare on
+// UnityPlayer with the same signature (destroy, onStart, onStop, onPause,
+// onResume, newIntent, configurationChanged, windowFocusChanged,
+// injectEvent(InputEvent)), and only on those engines: a 2017.4 player gets
+// its older names, by reflection (Engine.legacy). Everything else is looked up
+// by reflection, once, in onCreate. A direct call to a method that only one
+// engine has links fine here and dies at runtime on the other -- harmlessly,
+// as long as it is never reached. A CLASS one engine lacks is not harmless:
+// this class may not implement or name IUnityPlayerLifecycleEvents, or it
+// cannot even be loaded on 2017.4. The engine is handed a proxy for it instead.
 //
 // Two details are not free choices:
 //
@@ -62,7 +70,7 @@ import com.unity3d.player.UnityPlayer;
 //     downloads (see UnityNativeApp and UnityDex). They are on the compile
 //     classpath here and nowhere in the shipped dex, which is exactly the
 //     distinction that matters.
-public class PlayerActivity extends Activity implements IUnityPlayerLifecycleEvents
+public class PlayerActivity extends Activity
 {
     private static final String TAG = "UnityNativePlayer";
     private static final String INPUT_TAG = "UnityNativeInput";
@@ -110,14 +118,23 @@ public class PlayerActivity extends Activity implements IUnityPlayerLifecycleEve
     {
         // Unity 6's player; absent from 2022.3, which constructs UnityPlayer itself.
         static final String PLAYER_6000 = "com.unity3d.player.UnityPlayerForActivityOrService";
+        // From Unity 2019.3; absent from 2017.4.
+        static final String LIFECYCLE_EVENTS = "com.unity3d.player.IUnityPlayerLifecycleEvents";
 
         final Class<?> player;
-        final Constructor<?> constructor;    // (Context, IUnityPlayerLifecycleEvents), both
+        final Constructor<?> constructor;    // (Context, IUnityPlayerLifecycleEvents), or 2017.4's (Context)
+        final Class<?> lifecycleEvents;      // null on 2017.4
         final Method frameLayout;            // 6000.0: getFrameLayout(); 2022.3 is its own view
-        final Method lowMemory;              // 2022.3: lowMemory()
+        final Method lowMemory;              // 2022.3, 2017.4: lowMemory()
         final Class<?> memoryUsage;          // 6000.0: UnityPlayerForActivityOrService$MemoryUsage
         final Method trimMemory;             // 6000.0: onTrimMemory(MemoryUsage)
         final Method permissionResponse;     // 6000.0: permissionResponse(Activity, int, String[], int[])
+
+        // 2017.4's lifecycle, by its own names. legacy is true when the player
+        // has no onStart: then these are what onStart/onStop/onPause/onResume
+        // and onDestroy call, and newIntent is not called at all.
+        final boolean legacy;
+        final Method start, stop, pause, resume, quit;
 
         private Engine(ClassLoader loader) throws ReflectiveOperationException
         {
@@ -125,7 +142,13 @@ public class PlayerActivity extends Activity implements IUnityPlayerLifecycleEve
             try { type = Class.forName(PLAYER_6000, false, loader); }
             catch (ClassNotFoundException e) { type = UnityPlayer.class; }
             player = type;
-            constructor = type.getConstructor(Context.class, IUnityPlayerLifecycleEvents.class);
+            Class<?> events;
+            try { events = Class.forName(LIFECYCLE_EVENTS, false, loader); }
+            catch (ClassNotFoundException e) { events = null; }
+            lifecycleEvents = events;
+            constructor = events != null
+                ? type.getConstructor(Context.class, events)
+                : type.getConstructor(Context.class);
             frameLayout = View.class.isAssignableFrom(type) ? null : type.getMethod("getFrameLayout");
             lowMemory = method(type, "lowMemory");
             permissionResponse = method(type, "permissionResponse",
@@ -135,6 +158,12 @@ public class PlayerActivity extends Activity implements IUnityPlayerLifecycleEve
             catch (ClassNotFoundException e) { usage = null; }
             memoryUsage = usage;
             trimMemory = usage == null ? null : method(type, "onTrimMemory", usage);
+            legacy = method(type, "onStart") == null;
+            start = legacy ? method(type, "start") : null;
+            stop = legacy ? method(type, "stop") : null;
+            pause = legacy ? method(type, "pause") : null;
+            resume = legacy ? method(type, "resume") : null;
+            quit = legacy ? method(type, "quit") : null;
         }
 
         static Engine bind(ClassLoader loader)
@@ -142,7 +171,7 @@ public class PlayerActivity extends Activity implements IUnityPlayerLifecycleEve
             try { return new Engine(loader); }
             catch (ReflectiveOperationException e)
             {
-                throw new IllegalStateException("the player classes have neither engine's API", e);
+                throw new IllegalStateException("the player classes have no engine API this shell knows", e);
             }
         }
 
@@ -152,9 +181,30 @@ public class PlayerActivity extends Activity implements IUnityPlayerLifecycleEve
             catch (NoSuchMethodException e) { return null; }
         }
 
-        <T extends Context & IUnityPlayerLifecycleEvents> UnityPlayer create(T host)
+        UnityPlayer create(final PlayerActivity host)
         {
-            return (UnityPlayer) invoke(constructor, null, host, host);
+            if (lifecycleEvents == null) return (UnityPlayer) invoke(constructor, null, host);
+            // The engine's callback interface, answered by the activity's
+            // methods of the same names (see the class comment for why the
+            // activity does not implement it itself).
+            Object events = java.lang.reflect.Proxy.newProxyInstance(
+                lifecycleEvents.getClassLoader(), new Class<?>[] { lifecycleEvents },
+                new java.lang.reflect.InvocationHandler()
+                {
+                    @Override public Object invoke(Object proxy, Method m, Object[] args)
+                    {
+                        switch (m.getName())
+                        {
+                            case "onUnityPlayerUnloaded": host.onUnityPlayerUnloaded(); return null;
+                            case "onUnityPlayerQuitted": host.onUnityPlayerQuitted(); return null;
+                            case "hashCode": return System.identityHashCode(proxy);
+                            case "equals": return proxy == args[0];
+                            case "toString": return "PlayerActivity lifecycle events";
+                            default: return null;
+                        }
+                    }
+                });
+            return (UnityPlayer) invoke(constructor, null, host, events);
         }
 
         // Cast through Object: compiled against Unity 6, UnityPlayer is not a
@@ -204,7 +254,7 @@ public class PlayerActivity extends Activity implements IUnityPlayerLifecycleEve
         // Before super: the player tears down the native side, and the
         // Activity is still fully alive for that.
         if (secondaryDisplay != null) secondaryDisplay.onDestroy();
-        if (mUnityPlayer != null) mUnityPlayer.destroy();
+        if (mUnityPlayer != null) { if (engine.legacy) call(engine.quit); else mUnityPlayer.destroy(); }
         super.onDestroy();
     }
 
@@ -212,14 +262,14 @@ public class PlayerActivity extends Activity implements IUnityPlayerLifecycleEve
     {
         super.onStart();
         if (secondaryDisplay != null) secondaryDisplay.onStart();
-        if (mUnityPlayer != null) mUnityPlayer.onStart();
+        if (mUnityPlayer != null) { if (engine.legacy) call(engine.start); else mUnityPlayer.onStart(); }
     }
 
     @Override protected void onStop()
     {
         if (secondaryDisplay != null) secondaryDisplay.onStop();
         super.onStop();
-        if (mUnityPlayer != null) mUnityPlayer.onStop();
+        if (mUnityPlayer != null) { if (engine.legacy) call(engine.stop); else mUnityPlayer.onStop(); }
     }
 
     // Called by the dual-screen patch through JNI, from Unity's thread.
@@ -236,13 +286,13 @@ public class PlayerActivity extends Activity implements IUnityPlayerLifecycleEve
     @Override protected void onResume()
     {
         super.onResume();
-        if (mUnityPlayer != null) mUnityPlayer.onResume();
+        if (mUnityPlayer != null) { if (engine.legacy) call(engine.resume); else mUnityPlayer.onResume(); }
     }
 
     @Override protected void onPause()
     {
         super.onPause();
-        if (mUnityPlayer != null) mUnityPlayer.onPause();
+        if (mUnityPlayer != null) { if (engine.legacy) call(engine.pause); else mUnityPlayer.onPause(); }
     }
 
     // Memory pressure, mapped the way each engine's own activity maps it.
@@ -274,7 +324,8 @@ public class PlayerActivity extends Activity implements IUnityPlayerLifecycleEve
         // The player reads the launch intent back off the activity, so this
         // has to be the current one before it is told about the change.
         setIntent(intent);
-        if (mUnityPlayer != null) mUnityPlayer.newIntent(intent);
+        // 2017.4 has no newIntent: its player reads the intent off the activity.
+        if (mUnityPlayer != null && !engine.legacy) mUnityPlayer.newIntent(intent);
     }
 
     @Override public void onConfigurationChanged(Configuration newConfig)
@@ -390,14 +441,14 @@ public class PlayerActivity extends Activity implements IUnityPlayerLifecycleEve
 
     // IUnityPlayerLifecycleEvents. The engine calls these when it unloads or
     // quits itself, which is not the same as the Activity being destroyed.
-    @Override public void onUnityPlayerUnloaded()
+    public void onUnityPlayerUnloaded()
     {
         // Unloaded but not finished: the process stays, so drop to the
         // background rather than leaving a blank window in front of the user.
         moveTaskToBack(true);
     }
 
-    @Override public void onUnityPlayerQuitted()
+    public void onUnityPlayerQuitted()
     {
         // The engine has finished shutting down. Nothing to add: the process
         // is on its way out and the Activity teardown is already running.

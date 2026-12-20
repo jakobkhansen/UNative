@@ -197,6 +197,7 @@ class BuildInstallationTest {
     }
 
     @Test fun unityPiecesFromAnotherEngineAreNotPresent() {
+        TestGames.loadEngines()
         val unity = temp.newFolder("unity")
         for (path in listOf(
             "editor/Editor/Data/il2cpp/build/deploy/il2cpp.dll",
