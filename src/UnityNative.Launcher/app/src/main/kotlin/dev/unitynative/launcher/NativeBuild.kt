@@ -170,14 +170,30 @@ object NativeBuild {
 
             val out = output(root)
             if (!result.ok || out.length() <= 0) {
-                // compile.log stays on the device; the shared log is what comes
-                // back in a bug report, and one summary line was not enough to
-                // diagnose issue #69 from.
-                result.output.trim().lines().takeLast(15).forEach { LauncherLog.log("compile: $it") }
+                // The compilers' own diagnostics are in err.log, not in the
+                // script's output: the first errors and every unit that
+                // failed go into launcher.log, and the last of err.log into
+                // the port log, so the report says which unit and why
+                // without the device having to be asked for its files.
+                val errLog = File(root, "err.log")
+                runCatching {
+                    val lines = errLog.readLines()
+                    val failedUnits = lines.filter { it.startsWith("### unit failed") }
+                    val errors = lines.filter { it.contains("error:") }
+                    if (failedUnits.isNotEmpty()) {
+                        LauncherLog.log("compile: ${failedUnits.size} unit(s) failed:\n" +
+                            failedUnits.take(20).joinToString("\n") { "    | $it" })
+                    }
+                    if (errors.isNotEmpty()) {
+                        LauncherLog.log("compile: ${errors.size} error line(s) in err.log, first ones:\n" +
+                            errors.take(10).joinToString("\n") { "    | ${it.take(400)}" })
+                    }
+                    lines.takeLast(400).forEach { LauncherLog.detail("err.log", it) }
+                }.onFailure { LauncherLog.log("compile: could not read $errLog", it) }
                 val why = result.output.lineSequence()
                     .firstOrNull { it.contains("error:") }
                     ?: result.output.trim().lines().lastOrNull()
-                    ?: "exit ${result.code}"
+                    ?: Diagnostics.exitStatus(result.code)
                 throw IOException("the compile failed after ${seconds}s: ${why.trim().take(300)}")
             }
             LauncherLog.log("libil2cpp.so: ${out.length()} bytes in ${seconds}s")

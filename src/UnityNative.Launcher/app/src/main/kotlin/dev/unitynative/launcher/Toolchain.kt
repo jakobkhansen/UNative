@@ -140,6 +140,7 @@ object Toolchain {
         val process = try {
             pb.start()
         } catch (t: java.io.IOException) {
+            LauncherLog.log("run: could not start ${argv.joinToString(" ").take(MAX_ARGV_LOGGED)}", t)
             // The message Android gives for a blocked exec ("Permission
             // denied") says nothing about why, and the why is never the file
             // mode. Say it here, once, rather than leaving it to be
@@ -152,6 +153,9 @@ object Toolchain {
         }
 
         val collected = StringBuilder()
+        val label = toolLabel(argv)
+        val started = System.currentTimeMillis()
+        LauncherLog.log("run: $label: ${argv.joinToString(" ").take(MAX_ARGV_LOGGED)}${cwd?.let { " (in $it)" } ?: ""}")
         // Cancelling has to reach the process, and interrupting the thread
         // will not: a read on a pipe does not respond to it. Closing the
         // process's output from underneath the reader does -- readLine then
@@ -164,10 +168,11 @@ object Toolchain {
                 while (true) {
                     val line = r.readLine() ?: break
                     if (collected.length < MAX_CAPTURED) collected.append(line).append('\n')
+                    LauncherLog.detail(label, line)
                     onLine(line)
                 }
             }
-            Result(process.waitFor(), collected.toString())
+            Result(process.waitFor(), collected.toString()).also { logOutcome(label, it, started) }
         } finally {
             onCancel?.dispose()
             if (process.isAlive) {
@@ -178,6 +183,40 @@ object Toolchain {
     }
 
     private const val MAX_CAPTURED = 1 shl 20
+
+    /** How much of a command line goes into the log. */
+    private const val MAX_ARGV_LOGGED = 600
+
+    /** Output lines repeated into launcher.log when a program fails. */
+    private const val FAILURE_TAIL = 25
+
+    /** A short name for a program run: the program, or the script a shell was given. */
+    fun toolLabel(argv: List<String>): String {
+        val prog = argv.firstOrNull()?.substringAfterLast('/') ?: "?"
+        val script = argv.drop(1).firstOrNull { !it.startsWith("-") }?.substringAfterLast('/')
+        return if (prog in setOf("sh", "bash", "toybox", "env") && script != null) "$prog $script" else prog
+    }
+
+    /**
+     * Every program's outcome on record: how it ended, how long it took, and
+     * on failure the last lines it printed -- in launcher.log, so the reason
+     * a step failed is in the log a user sends even when the caller's own
+     * message keeps only a line of it. The full output is in the port log.
+     */
+    fun logOutcome(label: String, result: Result, started: Long, died: Boolean = false) {
+        val took = Diagnostics.seconds(started)
+        if (result.ok) {
+            LauncherLog.log("run: $label: exit 0 after $took")
+            return
+        }
+        val lost = if (result.outOfMemory) ", taken by the system for memory" else ""
+        val status = if (died) "no exit status, the process died" else Diagnostics.exitStatus(result.code)
+        val tail = result.output.trimEnd().lines().takeLast(FAILURE_TAIL)
+        LauncherLog.log(
+            "run: $label FAILED: $status after $took$lost; " +
+                "last ${tail.size} lines of its output:\n" + tail.joinToString("\n") { "    | $it" },
+        )
+    }
 
     // ── proving the toolchain ──────────────────────────────────────────────
 

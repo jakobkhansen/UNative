@@ -61,6 +61,13 @@ class UnityNativeApp : Application() {
         // failed. (Issue #24.)
         LauncherLog.log("process ${processTag()} started")
 
+        // How the previous processes of this app ended, as the platform
+        // recorded it: the reason a build process or the game vanished
+        // without a word is only ever known after the fact, and this is the
+        // first point after it. Off the main thread, which a game start is
+        // waiting on.
+        Thread({ Diagnostics.logExitReasons(this) }, "exit-reasons").start()
+
         // Before the engine's own handler, which cannot be installed until
         // GameActivity exists -- see installCrashHandler.
         installCrashHandler()

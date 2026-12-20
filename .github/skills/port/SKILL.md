@@ -205,11 +205,41 @@ page in the app. The build runs in the background with a notification and
 resumes from the first step that needs redoing (an IL patch change re-runs
 the IL2CPP conversion and an incremental native compile). Only the game whose
 inputs changed needs rebuilding: each game's build signature covers the
-tools, its own engine line, the shared C# modules it uses and its own folder. Watch `launcher.log` ("recipe: <step>",
-"build: ... failed: <why>") in the app's external files dir, the per-game
-build logs, then play and read `game.log` and logcat. Take screenshots with
+tools, its own engine line, the shared C# modules it uses and its own folder.
+Then play and read `game.log` and logcat. Take screenshots with
 `adb exec-out screencap -p` and look at them. Fix, batch, repeat. A rebuild
 resumes from the first step that needs redoing.
+
+#### Where a port's logs are
+
+All under `/sdcard/Android/data/<pkg>/files/` (internal copies via
+`adb shell run-as <pkg>`). Pull them before guessing.
+
+- `games/<id>/port.log` (previous run: `port.log.prev`): the whole port in
+  one untrimmed file. It has every launcher line of the run and every line every
+  external tool printed (il2cpp, csc, bundle-surgery, clang's build script, the
+  `err.log` tail on a compile failure), prefixed `<tool>|`.
+- `launcher.log`: the shared, trimmed log of every process. A port writes:
+  - `port: plan: ...`: where the game comes from, and the recipe.
+  - `step <name>: start/running/done/FAILED`: a heartbeat every minute with
+    memory, swap, storage and each app process's RSS.
+  - `progress: ...` on every stage change.
+  - `run: <tool>: <argv>`, then `run: <tool>: exit 0 after Ns` or
+    `run: <tool> FAILED: exit N (killed by SIGKILL (9)) ...` with the last 25
+    lines of the tool's output.
+  - `exit: <process> pid N: <reason> ...`: the platform's record of why one of
+    our processes ended (low memory killer, signal, native crash, ANR), with
+    PSS/RSS. It is logged at every process start and when a builder dies.
+  - Full stack traces for every logged exception.
+- `games/<id>/build/`: `convert.log` (il2cpp),
+  `compile.log` and `err.log` (on-device clang; `### unit failed: <unit>:
+  ...` names each translation unit that failed and how).
+- `games/<id>/game.log`, `errors.log`, internal `game-boot.log`: the game.
+
+The logs must never contain personal data. Identifiers (Steam account name and
+ids, GOG user id, tokens) are registered with `LauncherLog.redact` where they are
+loaded and scrubbed from every line. Anything new that loads one must register
+it, and you must never log one on purpose.
 
 ### 6. Debug by measuring
 

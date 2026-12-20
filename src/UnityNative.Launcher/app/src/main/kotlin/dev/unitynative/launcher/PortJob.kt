@@ -104,11 +104,49 @@ class PortJob(
     private fun setStep(number: Int, title: String) {
         stepNumber = number
         stepTitle = title
+        if (title != loggedTitle) {
+            loggedTitle = title
+            loggedSub = ""
+            LauncherLog.log("progress: step $number of ${plan.stepCount}: $title")
+        }
         report(Progress(stepNumber, plan.stepCount, stepTitle, "", -1f, ""))
     }
 
     private fun busy(sub: String, fraction: Float, note: String) {
+        lastFraction = fraction
+        lastNote = note
+        // Into the log as well as onto the screen: which stage of a step was
+        // running is the first question about a port that stopped, and a
+        // stage that has nothing else to say still says it started. Changes of
+        // stage always; free-text notes without a fraction (status messages)
+        // at most once a second, so a chatty one cannot flood the log.
+        if (sub.isNotEmpty() && sub != loggedSub) {
+            loggedSub = sub
+            LauncherLog.log("progress: $stepTitle / $sub${if (note.isNotEmpty()) " ($note)" else ""}")
+        } else if (fraction < 0f && note.isNotEmpty() && note != loggedNote) {
+            val now = System.currentTimeMillis()
+            if (now - loggedNoteAt >= 1_000L) {
+                loggedNote = note
+                loggedNoteAt = now
+                LauncherLog.log("progress: $stepTitle${if (sub.isNotEmpty()) " / $sub" else ""}: $note")
+            }
+        }
         report(Progress(stepNumber, plan.stepCount, stepTitle, sub, fraction, note))
+    }
+
+    private var loggedTitle = ""
+    private var loggedSub = ""
+    private var loggedNote = ""
+    private var loggedNoteAt = 0L
+    private var lastFraction = -1f
+    private var lastNote = ""
+
+    /** Where the run is, for the heartbeat. */
+    private fun where(): String = buildString {
+        append(stepTitle)
+        if (loggedSub.isNotEmpty()) append(" / ").append(loggedSub)
+        if (lastFraction >= 0f) append(" ").append((lastFraction * 100).toInt()).append('%')
+        if (lastNote.isNotEmpty()) append(" (").append(lastNote.take(120)).append(')')
     }
 
     /**
@@ -129,6 +167,11 @@ class PortJob(
 
         setStep(if (stepCount == 3) 1 else toolsStep, "Starting")
         LauncherLog.log("depot: ${plan.start}, data: ${PlayerImage.depotData(plan.start)}")
+        LauncherLog.log(
+            "port: plan: source ${plan.source.name.lowercase()}, steam download ${plan.download != null}, " +
+                "gog ${plan.gog}, unpack ${plan.unpackFrom != null}, copy ${plan.pendingCopy != null || plan.copyTo != null}, " +
+                "${plan.stepCount} steps; recipe ${Recipe.of(Games.current).joinToString(" → ")}",
+        )
         var depot: File = plan.start
         try {
             // Before anything is touched. An install that reads its folder
@@ -163,11 +206,11 @@ class PortJob(
             var building = false
             var ilPatches = Recipe.IlPatches(Games.current.id, emptyList(), false)
             for (step in Recipe.of(Games.current)) {
-                LauncherLog.log("recipe: $step")
                 if (step !in Recipe.TOOLS && step != Recipe.ACQUIRE && !building) {
                     building = true
                     setStep(buildStep, "Building ${Games.current.shortName}")
                 }
+                Diagnostics.step(context, step, ::where) {
                 when (step) {
                 Recipe.ACQUIRE -> {
                     // ── Step 1: the game ──────────────────────────────────────
@@ -413,6 +456,8 @@ class PortJob(
                         .collect { busy(it.step, it.fraction, it.detail) }
 
                 }
+                }
+                Unit
                 }
             }
 

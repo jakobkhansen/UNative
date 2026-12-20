@@ -233,6 +233,12 @@ class BuildService : Service() {
 
         Games.pin(wanted.id)
         game = wanted
+        // Everything this run logs, and every line every tool it runs prints,
+        // in one file that is not trimmed until the next port. See LauncherLog.
+        LauncherLog.beginPortLog(this, wanted, "app ${appVersion()}, source ${source.name.lowercase()}")
+        // Why the last porter, builders or game ended, if the platform knows
+        // and nobody has said yet: an interrupted port is resumed from here.
+        Diagnostics.logExitReasons(this)
         finished = false
         startedAt = System.currentTimeMillis()
         written = null
@@ -270,6 +276,11 @@ class BuildService : Service() {
             }
         }
     }
+
+    private fun appVersion(): String = runCatching {
+        val info = packageManager.getPackageInfo(packageName, 0)
+        "${info.versionName} (${info.longVersionCode})"
+    }.getOrDefault("?")
 
     private fun initial(g: Game) = BuildStatus.Status(
         gameId = g.id,
@@ -369,7 +380,16 @@ class BuildService : Service() {
             latest = status
             BuildStatus.write(this, status)
         }
-        LauncherLog.log("build: ${g?.id ?: "?"} ${state.key}${if (message.isNotEmpty()) ": $message" else ""}")
+        LauncherLog.log(
+            "build: ${g?.id ?: "?"} ${state.key}${if (message.isNotEmpty()) ": $message" else ""}" +
+                " after ${Diagnostics.seconds(startedAt)}",
+        )
+        if (state == BuildStatus.State.FAILED) {
+            LauncherLog.log("build: at failure: ${Diagnostics.snapshot(this)}")
+            Diagnostics.logExitReasons(this)
+        }
+        g?.let { LauncherLog.log("build: the full log of this port is ${LauncherLog.portLogFile(this, it)}") }
+        LauncherLog.endPortLog()
         stopForeground(STOP_FOREGROUND_REMOVE)
         if (g != null) resultNotification(g, state, message)?.let {
             getSystemService(NotificationManager::class.java)?.notify(NOTIFY_RESULT, it)

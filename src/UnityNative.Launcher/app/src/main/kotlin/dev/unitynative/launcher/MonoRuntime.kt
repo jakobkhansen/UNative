@@ -293,6 +293,12 @@ object MonoRuntime {
         }
 
         val collected = StringBuilder()
+        val label = assembly.nameWithoutExtension +
+            (args.firstOrNull { !it.startsWith("-") && !it.startsWith("@") && !it.contains('/') }?.let { " $it" } ?: "")
+        LauncherLog.log(
+            "run: $label: ${(listOf(assembly.absolutePath) + args).joinToString(" ").take(600)}" +
+                (cwd?.let { " (in $it)" } ?: ""),
+        )
         var died = false
         var lowMemory = false
         var exitCode: Int? = null
@@ -354,6 +360,7 @@ object MonoRuntime {
                         val line = carry.substring(0, nl)
                         carry.delete(0, nl + 1)
                         if (collected.length < MAX_CAPTURED) collected.append(line).append('\n')
+                        LauncherLog.detail(label, line)
                         onLine(line)
                         nl = carry.indexOf("\n")
                     }
@@ -403,6 +410,7 @@ object MonoRuntime {
             }
             if (carry.isNotEmpty()) {
                 if (collected.length < MAX_CAPTURED) collected.append(carry)
+                LauncherLog.detail(label, carry.toString())
                 onLine(carry.toString())
             }
             ended = true
@@ -445,6 +453,9 @@ object MonoRuntime {
             LauncherLog.log("mono: ${death.note}")
             onLine("monojni: ${death.note}")
             if (collected.length < MAX_CAPTURED) collected.append(death.note).append('\n')
+            // The platform's own record, in full, and anything else of ours
+            // that went at the same time.
+            Diagnostics.logExitReasons(context)
         }
         // Only for runs big enough to be worth a line. The compilers finish in
         // seconds and take a few hundred megabytes; the conversion is the one
@@ -454,6 +465,7 @@ object MonoRuntime {
         }
 
         Toolchain.Result(exitCode ?: MonoService.FAILED, collected.toString(), lowMemory)
+            .also { Toolchain.logOutcome(label, it, startedWall, died = died || exitCode == null) }
     }
 
     /** As much output as is kept; the rest is streamed to [onLine] and dropped. */

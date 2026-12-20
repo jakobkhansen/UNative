@@ -243,6 +243,8 @@ class SteamCloudStore(
     private fun accountId(): Long {
         val id = session.steamClient.steamID?.accountID ?: 0L
         if (id == 0L) throw RuntimeException("Steam did not report an account id for this sign-in")
+        LauncherLog.redact(id.toString(), "<steam account id>")
+        LauncherLog.redact((SteamCloudLayout.STEAM_ID64_BASE + id).toString(), "<steam id64>")
         return id
     }
 }
@@ -254,7 +256,7 @@ class SteamCloudStore(
 internal object SteamCloudLayout {
 
     /** An individual account's 64-bit SteamID is this plus its 32-bit account id. */
-    private const val STEAM_ID64_BASE = 76561197960265728L
+    const val STEAM_ID64_BASE = 76561197960265728L
 
     /**
      * The cloud-path prefix (everything up to and including the last '/') of

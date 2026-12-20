@@ -59,12 +59,20 @@ class TokenStore(
     fun read(): Credentials? {
         val account = readString(KEY_ACCOUNT) ?: return null
         val token = readString(KEY_TOKEN) ?: return null
+        hide(account, token)
         return Credentials(account, token)
     }
 
     fun write(creds: Credentials) {
+        hide(creds.accountName, creds.refreshToken)
         writeString(KEY_ACCOUNT, creds.accountName)
         writeString(KEY_TOKEN, creds.refreshToken)
+    }
+
+    /** Never in the log, whatever ends up quoting them. See LauncherLog.redact. */
+    private fun hide(account: String, token: String) {
+        LauncherLog.redact(account, "<steam account>")
+        LauncherLog.redact(token, "<token>")
     }
 
     fun clear() {

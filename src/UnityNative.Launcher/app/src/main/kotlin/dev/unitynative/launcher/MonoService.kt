@@ -181,7 +181,7 @@ open class MonoService : Service() {
                 // is about to stop reading it, so anything worth saying has to
                 // be appended now.
                 runCatching {
-                    File(outPath).appendText("monojni: ${t.javaClass.simpleName}: ${t.message}\n")
+                    File(outPath).appendText("monojni: ${t.stackTraceToString().take(4000)}\n")
                 }
                 runCatching { File(resultPath).writeText(FAILED.toString()) }
             } finally {

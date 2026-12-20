@@ -206,6 +206,9 @@ object GogAuth {
         val access = json.optString("access_token")
         val user = json.optString("user_id")
         if (access.isEmpty() || user.isEmpty()) throw SignInNeeded("GOG's sign-in answer was incomplete")
+        LauncherLog.redact(user, "<gog user>")
+        LauncherLog.redact(access, "<token>")
+        json.optString("refresh_token").takeIf { it.isNotEmpty() }?.let { LauncherLog.redact(it, "<token>") }
         return Credentials(access, user)
     }
 

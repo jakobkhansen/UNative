@@ -120,7 +120,7 @@ class LogActivity : Activity() {
      * lose the header, and a report whose first question is "which phone?" is
      * a round trip nobody needs.
      */
-    private fun report(): String {
+    private fun report(fullPortLog: Boolean = false): String {
         val history = LauncherLog.history(this)
         val body = if (history.isNotBlank()) history else LauncherLog.snapshot().joinToString("\n")
         return buildString {
@@ -128,6 +128,21 @@ class LogActivity : Activity() {
             append(LauncherLog.deviceSummary()).append('\n')
             append('\n')
             append(if (body.isBlank()) "(no log yet)" else body)
+
+            // The last port's own log: everything it did and every line its
+            // tools printed. Whole when saving to a file, which has no size
+            // limit; its end otherwise, which is where a failure explains
+            // itself.
+            LauncherLog.latestPortLog(this@LogActivity)?.let { f ->
+                val text = runCatching { f.readText() }.getOrNull()
+                if (!text.isNullOrBlank()) {
+                    val shown = if (fullPortLog) text else tail(text, PORT_LOG_TAIL)
+                    append("\n\n===== ").append(f.parentFile?.name).append('/').append(f.name)
+                    if (shown.length < text.length) append(" (last ${shown.length / 1024} KB; Save includes all of it)")
+                    append(" =====\n")
+                    append(shown)
+                }
+            }
 
             // The game's own log, appended after the launcher's rather than
             // interleaved with it. The two come from different processes, and
@@ -303,7 +318,7 @@ class LogActivity : Activity() {
                 try {
                     // Read again if Save was pressed before the load finished,
                     // rather than silently writing an empty file.
-                    val body = full.ifBlank { report() }
+                    val body = report(fullPortLog = true)
                     contentResolver.openOutputStream(uri)?.use { it.write(body.toByteArray()) }
                         ?: return@withContext "the picker returned nothing to write to"
                     null
@@ -332,5 +347,8 @@ class LogActivity : Activity() {
         const val MAX_SENDABLE = 128 * 1024
 
         const val REQ_SAVE = 41
+
+        /** How much of the port log goes into what is shown, shared and copied. */
+        const val PORT_LOG_TAIL = 48 * 1024
     }
 }

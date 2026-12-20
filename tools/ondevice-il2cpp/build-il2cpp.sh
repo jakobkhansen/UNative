@@ -191,8 +191,25 @@ cat > obj/.cc <<'WORKER'
 f="$1"
 rel="${f#$CC_TREE/}"
 out=$(printf 'obj/%s%s.o' "$CC_PREFIX" "$(echo "$rel" | tr -c 'A-Za-z0-9._-' '_')")
-exec $CLANG -x "$CC_LANG" -std="$CC_STD" $CC_PCH $CXXFLAGS $DEF $INC $TGT \
+# The old object goes first. clang writes its output only on success, so a
+# compile that failed, or was killed for memory, used to leave the PREVIOUS
+# conversion's object in place -- and the check after the pool only asks
+# whether an object exists. The manifest then recorded the new source's hash
+# against the old object, which was reused on every later build: duplicate
+# and missing symbols at link time that no rebuild cleared (issue #80).
+rm -f "$out"
+$CLANG -x "$CC_LANG" -std="$CC_STD" $CC_PCH $CXXFLAGS $DEF $INC $TGT \
      -c "$f" -o "$out" 2>>err.log
+st=$?
+if [ "$st" -ne 0 ]; then
+    rm -f "$out"
+    if [ "$st" -gt 128 ]; then
+        echo "### unit failed: $rel: clang killed by signal $((st - 128)) (9 = the low memory killer)" >>err.log
+    else
+        echo "### unit failed: $rel: clang exit $st" >>err.log
+    fi
+fi
+exit "$st"
 WORKER
 chmod +x obj/.cc
 export CLANG CXXFLAGS DEF INC TGT
@@ -352,8 +369,10 @@ compile_all() {
         done < obj/.todo
         if [ "$failed" -gt 0 ]; then
             echo "### FAILED: $failed of $built translation units produced no object" >&2
-            # A compiler that never started, or was killed, says nothing with
-            # "error:" in it, and the summary line alone names no cause.
+            # Which ones and how: the worker records every unit that failed
+            # with its exit status or signal. A compiler that never started,
+            # or was killed, says nothing with "error:" in it.
+            grep -m 10 '^### unit failed' err.log >&2
             grep -m 5 'error:' err.log >&2 || tail -5 err.log >&2
             exit 1
         fi
@@ -546,6 +565,14 @@ if [ "$link_status" -ne 0 ]; then
     echo "### LINK FAILED (exit $link_status)" >&2
     tail -20 err.log >&2
     rm -f "$ROOT/libil2cpp.so"
+    # Duplicate symbols mean objects from two different conversions in obj/:
+    # an object a failed compile left behind before the worker deleted them
+    # first (issue #80). Nothing incremental can repair that, so once, and
+    # only once, start again from an empty obj/.
+    if [ -z "${UN_CLEAN_RETRY:-}" ] && grep -q 'duplicate symbol' err.log; then
+        echo "### stale objects from an earlier conversion; rebuilding everything once"
+        UN_CLEAN_RETRY=1 FULL=1 exec /system/bin/sh "$0" "$@"
+    fi
     exit 1
 fi
 if [ ! -f "$ROOT/libil2cpp.so" ]; then

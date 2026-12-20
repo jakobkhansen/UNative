@@ -245,6 +245,10 @@ class SteamSession : Closeable {
             if (r != EResult.OK)
                 throw LogOnRejected(r)
             LauncherLog.log("Logged on")
+            client.steamID?.let { id ->
+                LauncherLog.redact(id.accountID.toString(), "<steam account id>")
+                LauncherLog.redact(id.convertToUInt64().toString(), "<steam id64>")
+            }
         } finally {
             onLoggedOn.close()
         }
