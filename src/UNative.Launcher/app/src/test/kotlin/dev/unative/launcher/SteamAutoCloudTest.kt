@@ -59,6 +59,29 @@ class SteamAutoCloudTest {
         assertEquals("%GameInstall%", p.steam!!.fallbackRoot)
     }
 
+    /**
+     * Cult of the Lamb names its folder and files for GOG, which has no Steam
+     * rules to work them out from; Steam must still come out exactly as the
+     * rules alone make it.
+     */
+    @Test
+    fun cultOfTheLambsGogHintsLeaveItsSteamProfileAlone() {
+        val rules = listOf(rule("GameInstall", "saves", "*.json"), rule("GameInstall", "saves", "*.mp"))
+        val overrides = listOf(
+            SteamAutoCloud.Override("GameInstall", "Windows", "WinAppDataLocalLow",
+                listOf("saves" to "Massive Monster/Cult Of The Lamb/saves")),
+        )
+        val game = TestGames.load(java.io.File(TestGames.repo, "games/cultofthelamb"))
+        val hinted = SaveProfile.require(game)
+        val withHints = SteamAutoCloud.profile(rules, overrides, hinted).getOrThrow()
+        val rulesOnly = SteamAutoCloud.profile(rules, overrides, hints("""{"adopt": ["saves", "backup"]}""")).getOrThrow()
+        assertEquals(rulesOnly.copy(gog = null), withHints.copy(gog = null))
+        // And for GOG, where the hints are the whole profile.
+        assertEquals("saves", hinted.dir)
+        assertEquals("saves", hinted.gog!!.location)
+        assertEquals(listOf("*.json", "*.mp"), hinted.files)
+    }
+
     /** A folder named after the account on the desktop, and the folder the Android game falls back to. */
     @Test
     fun anAccountFolderNeedsTheGamesAndroidFolder() {

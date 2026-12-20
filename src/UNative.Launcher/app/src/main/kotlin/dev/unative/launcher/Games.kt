@@ -55,7 +55,17 @@ data class Game(
     val raw: JSONObject,
 ) {
     data class Steam(val appId: Int, val depotId: Int, val os: String, val branch: String)
-    data class Gog(val productId: String, val installerPrefix: String)
+    /**
+     * A game sold on GOG. [os] set: its files are downloaded from GOG's
+     * content system for that platform ("windows", "macos", "linux"), as
+     * Galaxy does (GogDepotFetcher). [installerPrefix] set: its Linux offline
+     * installer is downloaded or picked and unpacked (GogInstaller), the game
+     * being the installer's files under that prefix. [os] wins when both are.
+     */
+    data class Gog(val productId: String, val installerPrefix: String?, val os: String?) {
+        val usesDepots: Boolean get() = os != null
+        val usesInstaller: Boolean get() = os == null && installerPrefix != null
+    }
 
     fun has(feature: String): Boolean = feature in features
 
@@ -85,7 +95,13 @@ data class Game(
                 Steam(it.getInt("appId"), it.getInt("depotId"), it.getString("os"), it.optString("branch", "public"))
             }
             val gog = stores?.optJSONObject("gog")?.let {
-                Gog(it.getString("productId"), it.getString("installerPrefix"))
+                val prefix = it.optString("installerPrefix").takeIf { p -> p.isNotEmpty() }
+                val os = it.optString("os").takeIf { p -> p.isNotEmpty() }
+                if (prefix == null && os == null) {
+                    throw IOException("$id: stores.gog needs \"os\" (download from GOG) or \"installerPrefix\" (its Linux installer)")
+                }
+                if (os != null && os !in GOG_OSES) throw IOException("$id: stores.gog.os must be one of $GOG_OSES")
+                Gog(it.getString("productId"), prefix, os)
             }
             val patches = o.optJSONObject("patches")
             val recipe = when (val r = o.opt("recipe")) {
@@ -118,6 +134,8 @@ data class Game(
         }
 
         private val ID = Regex("[a-z0-9][a-z0-9-]*")
+
+        private val GOG_OSES = setOf("windows", "macos", "linux")
 
         private fun JSONArray.strings(): List<String> = (0 until length()).map { getString(it) }
     }

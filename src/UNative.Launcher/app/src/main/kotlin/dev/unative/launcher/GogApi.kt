@@ -94,7 +94,8 @@ object GogApi {
         return parsed.isHttps && (parsed.host == "gog.com" || parsed.host.endsWith(".gog.com"))
     }
 
-    private suspend fun getJson(context: Context, url: String): JSONObject = withContext(Dispatchers.IO) {
+    /** An authenticated GET of a gog.com API that answers JSON. */
+    internal suspend fun getJson(context: Context, url: String): JSONObject = withContext(Dispatchers.IO) {
         if (!isTrustedGogUrl(url)) throw IOException("refusing to send the GOG sign-in to $url")
         var credentials = GogAuth.credentials(context)
         repeat(2) { attempt ->

@@ -165,8 +165,8 @@ conversion and native compilation work remain cached. Older completion markers
 are not trusted and need one cached rebuild.
 
 The launcher has filesystem-backed JVM regressions for these checkpoints, for the copy, for
-unpacking and downloading GOG's installer, and for GOG's cloud-save protocol.
-Run `:app:testReleaseUnitTest --tests dev.unative.launcher.BuildInstallationTest --tests dev.unative.launcher.DepotCopyTest --tests dev.unative.launcher.GogInstallerTest --tests dev.unative.launcher.GogFetcherTest --tests dev.unative.launcher.GogCloudStoreTest`
+unpacking and downloading GOG's installer, for GOG's content-system downloads, and for GOG's cloud-save protocol.
+Run `:app:testReleaseUnitTest --tests dev.unative.launcher.BuildInstallationTest --tests dev.unative.launcher.DepotCopyTest --tests dev.unative.launcher.GogInstallerTest --tests dev.unative.launcher.GogFetcherTest --tests dev.unative.launcher.GogDepotFetcherTest --tests dev.unative.launcher.GogCloudStoreTest`
 with the player module's Gradle, the same one used by `dev.sh`; the Android
 Studio-generated wrapper is not supported.
 

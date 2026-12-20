@@ -156,6 +156,7 @@ object DepotLocation {
      */
     fun usable(dir: File, game: Game = Games.current): Boolean =
         !DepotFetcher.isInterrupted(dir) && !DepotCopy.isUnfinished(dir) && !GogInstaller.isUnfinished(dir) &&
+            !GogDepotFetcher.isUnfinished(dir) &&
             PlayerImage.depotData(dir, game) != null && PlayerImage.foreignBuild(dir, game) == null
 
     /** Whether [dir] is in one of the app's own depot directories, and so already the app's. */

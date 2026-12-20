@@ -74,7 +74,7 @@ toolchain and the .NET runtime are shared.
 | `dataDir` | The Unity data folder, relative to the depot root: `<Game>_Data`, or `<Game>.app/Contents/Resources/Data` for a macOS build. See [The depot](#the-depot). |
 | `unity.engineForGame` | Optional. Maps the Unity version the game was made with to the engine to build it with, when Unity does not publish the game's own (a private branch build, for example). |
 | `stores.steam` | Optional. The app, the depot to download and its `os` (`linux`, `windows` or `macos`): the platform the port is built from. `otherDepots` (optional) names the other platforms' depots, for the message to someone holding the wrong one. `dlc: true` checks DLC ownership before every launch; see [DLC](#dlc). |
-| `stores.gog` | Optional. The product and the path of the game inside its offline installer. |
+| `stores.gog` | Optional. The `productId`, and how GOG sells it: `os` (`windows`, `macos` or `linux`) downloads that platform's build from GOG's content system, file by file, as Galaxy does; use the same platform as `stores.steam.os`. `installerPrefix` instead unpacks the Linux offline installer (downloaded, or picked on the device), taking the files under that prefix. Check what GOG offers with `https://content-system.gog.com/products/<productId>/os/<osx\|windows\|linux>/builds?generation=2` (public). GOG's build is not always byte-identical to Steam's (it carries the Galaxy SDK instead of Steamworks, and may be another game version), so port it once from GOG before relying on it. |
 | `cloud` | Optional. Hints for cloud saves, which otherwise follow Steam's own Auto-Cloud rules; see [Saves and cloud](#saves-and-cloud). `false` turns cloud saves off. |
 | `patches.assembly` | The assembly the patches compile into. |
 | `patches.core` | The shared modules from `core/patches/` compiled in with the game's own. |
@@ -172,7 +172,7 @@ assemble the player. A game adds steps around that where it needs them.
 
 | Step | |
 | --- | --- |
-| `acquire` | The game's files: a Steam download, a GOG installer, or a folder copy. |
+| `acquire` | The game's files: a Steam download, a GOG download or installer, or a folder copy. |
 | `engine` | Unity's Android player and IL2CPP, the player's dex, the native toolchain, the .NET runtime. |
 | `engine-patch:gamepad-keys` | The installed `libunity.so` with L1/R1/L2/R2/Select no longer also pressing Shift/Alt/Pause (`GamepadKeys`). After `engine`. |
 | `unity-package:inputsystem` | Unity's Input System, compiled for Android from source (a desktop build has its Android backend compiled out). |

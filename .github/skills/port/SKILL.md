@@ -124,6 +124,12 @@ Make sure you know at least:
   and the platform/`File.Exists` checks that guard them).
 - **Platform SDKs** (Steam, GOG, consoles): how they initialise, and what the
   game does when they are absent.
+- **Stores**: where the user can get the platform build you port from. Steam:
+  the app's depots. GOG: `content-system.gog.com/products/<id>/os/<os>/builds?generation=2`
+  lists the builds Galaxy can download (public), so `stores.gog.os` can be set
+  to the same platform; only Linux-installer games need `installerPrefix`.
+  GOG's build may differ from Steam's (Galaxy SDK, game version): the depot
+  manifests hold per-chunk MD5s, so compare them against your PC depot.
 - **Input** library and how it detects controllers; **saves**: where, which
   files, how they are written.
 - **IL2CPP hazards**: Reflection.Emit, runtime code generation, reflection-

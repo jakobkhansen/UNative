@@ -216,6 +216,12 @@ class PortJob(
                     // ── Step 1: the game ──────────────────────────────────────
                     if (download != null && !DepotFetcher.isPresent(depot)) {
                         setStep(1, "Downloading game files from Steam")
+                        // GOG's build is not Steam's, and the download's resume
+                        // keeps any file of the right size: start clean.
+                        if (GogDepotFetcher.isFromGog(depot)) {
+                            LauncherLog.log("depot: replacing the GOG download in $depot")
+                            withContext(Dispatchers.IO) { BuildReset.removeGameFiles(context) }
+                        }
                         DepotFetcher.download(download, depot, staging).collect { event ->
                             when (event) {
                                 is DepotFetcher.Event.Progress ->
@@ -240,7 +246,13 @@ class PortJob(
                         depot = copyTo
                     }
                     var unpacking = unpackFrom
-                    if (gog) {
+                    if (gog && Games.current.gogOrThrow.usesDepots) {
+                        setStep(1, "Downloading the game from GOG")
+                        // First, for the same reasons as the copy above.
+                        withContext(Dispatchers.IO) { BuildReset.clearGameDerived(out) }
+                        GogDepotFetcher.download(context, depot)
+                            .collect { busy(it.step, it.fraction, it.detail) }
+                    } else if (gog) {
                         setStep(1, "Downloading the game from GOG")
                         GogFetcher.download(context)
                             .collect { busy(it.step, it.fraction, it.detail) }
@@ -552,7 +564,12 @@ class PortJob(
                 else -> if (haveSource(context)) null else TokenStore(context).read()
             }
             val unpackFrom = if (download == null && !gog) GogInstaller.source(context) else null
-            val unpackTo = if (unpackFrom != null || gog) GogInstaller.target(context) else null
+            val gogDepots = gog && Games.current.gogOrThrow.usesDepots
+            val unpackTo = when {
+                gogDepots -> GogDepotFetcher.target(context)
+                unpackFrom != null || gog -> GogInstaller.target(context)
+                else -> null
+            }
             val pendingCopy = if (unpackFrom == null && !gog) DepotCopy.pending(context) else null
             val start = when {
                 download != null -> DepotLocation.downloadTarget(context)

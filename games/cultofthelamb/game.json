@@ -10,10 +10,11 @@
 
   "stores": {
     "steam": { "appId": 1313140, "depotId": 1313142, "os": "macos", "branch": "public", "dlc": true,
-               "otherDepots": { "windows": 1313141 } }
+               "otherDepots": { "windows": 1313141 } },
+    "gog": { "productId": "2034949552", "os": "macos" }
   },
 
-  "cloud": { "adopt": ["saves", "backup"] },
+  "cloud": { "dir": "saves", "files": ["*.json", "*.mp"], "adopt": ["saves", "backup"], "gog": { "location": "saves" } },
 
   "player": {
     "graphicsApis": [21],

@@ -11,7 +11,8 @@
 
   "stores": {
     "steam": { "appId": 311690, "depotId": 311691, "os": "windows", "branch": "public",
-               "otherDepots": { "linux": 311693, "macos": 311692 } }
+               "otherDepots": { "linux": 311693, "macos": 311692 } },
+    "gog": { "productId": "1456912569", "os": "windows" }
   },
 
   "player": {

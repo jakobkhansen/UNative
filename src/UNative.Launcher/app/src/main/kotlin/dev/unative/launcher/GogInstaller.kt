@@ -51,7 +51,9 @@ object GogInstaller {
     val PRODUCT_ID: String get() = Games.current.gogOrThrow.productId
 
     /** Where the game is inside the installer's ZIP. */
-    internal val GAME_PREFIX: String get() = Games.current.gogOrThrow.installerPrefix
+    internal val GAME_PREFIX: String
+        get() = Games.current.gogOrThrow.installerPrefix
+            ?: throw IOException("${Games.current.name} is not installed from GOG's Linux installer")
 
     /** MojoSetup's description of the installer: name, version, build, language, product id. */
     private const val GAME_INFO = "data/noarch/gameinfo"
