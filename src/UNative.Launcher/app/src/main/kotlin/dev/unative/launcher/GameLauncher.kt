@@ -9,7 +9,8 @@
 //      opened instead, where the build's progress is (BuildStatus);
 //   1. the installed build is checked, and a rebuild offered if it is stale;
 //   2. a changed mods folder is offered as a rebuild, or played without;
-//   3. the signed-in Steam account's DLC is refreshed, when the game uses it;
+//   3. the signed-in Steam account's DLC is refreshed, when the game uses it,
+//      and its achievements fetched if it has never had them;
 //   4. with cloud sync on, newer cloud saves are pulled first (a conflict asks,
 //      and cancelling it cancels the launch);
 //   5. the game's files are checked and relinked, the player classes repaired
@@ -37,6 +38,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
 class GameLauncher(
@@ -387,19 +389,29 @@ class GameLauncher(
             .show()
     }
 
-    /** Refresh DLC, pull with cloud sync on, then launch. See the header. */
+    /** Refresh DLC, fetch achievements the first time, pull with cloud sync on, then launch. See the header. */
     private fun continueLaunch() {
         val c = account
         val game = Games.current
         val dlcFor = (c as? CloudAccount.Steam)?.credentials?.takeIf { DlcOwnership.isUsedBy(game) }
+        // The game starts from the schema (Achievements.prepareGame); without
+        // one it cannot tell an achievement's name from a mistyped one.
+        val firstAchievements = c is CloudAccount.Steam && game.steam != null &&
+            !runCatching { Achievements.hasSchema(activity, game) }.getOrDefault(true)
         val pull = c != null && settings.syncsCloud && c.syncs(game)
-        if (dlcFor == null && !pull) {
+        if (dlcFor == null && !firstAchievements && !pull) {
             launchGame()
             return
         }
         val started = runCloudJob(if (pull) Busy.PULL else Busy.PREPARE) {
             if (dlcFor != null) {
                 withContext(Dispatchers.IO) { DlcOwnership.refresh(activity, game, dlcFor) }
+            }
+            if (firstAchievements) {
+                // Short: the player is waiting, and offline the game copes without.
+                withTimeoutOrNull(FIRST_ACHIEVEMENTS_MS) {
+                    AchievementSync.sync(activity, game, "before the first launch", force = true)
+                }
             }
             if (c == null || !pull) {
                 launchGame()
@@ -487,13 +499,16 @@ class GameLauncher(
             SaveDir.prepare(activity)
             // Only ever the signed-in Steam account's DLC. See DlcOwnership.
             DlcOwnership.prepare(activity, Games.current, (account as? CloudAccount.Steam)?.credentials)
-            // The unlocks the game records belong to the account it plays as. See Achievements.prepare.
+            // The unlocks the game records belong to the account it plays as,
+            // and it starts from what Steam and this device have. See Achievements.prepareGame.
             runCatching {
-                Achievements.prepare(
-                    Achievements.dir(activity, Games.current),
-                    (account as? CloudAccount.Steam)?.credentials?.accountName,
-                )
+                Achievements.prepareGame(activity, Games.current, (account as? CloudAccount.Steam)?.credentials?.accountName)
             }.onFailure { LauncherLog.log("achievements: could not prepare", it) }
+            // The APK's Steam stand-in, which an app update may have changed. See SteamStub.
+            if (Recipe.STEAM_STUB in Games.current.recipe) {
+                runCatching { SteamStub.install(activity, File(Games.internalDir(activity), "pkg/lib/arm64")) }
+                    .onFailure { LauncherLog.log("could not refresh the Steam stub", it) }
+            }
             returningFromGame = true
             activity.startActivity(intent)
         } catch (t: Throwable) {
@@ -625,5 +640,8 @@ class GameLauncher(
 
         // dev.unative.shell.NativeGameActivity hosts a native game's libgame.so (Recomp).
         private const val NATIVE_ACTIVITY_CLASS = "dev.unative.shell.NativeGameActivity"
+
+        /** How long a first launch waits for the game's achievements from Steam. */
+        private const val FIRST_ACHIEVEMENTS_MS = 15_000L
     }
 }

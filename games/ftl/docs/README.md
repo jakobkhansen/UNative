@@ -12,7 +12,10 @@ about a third of one core.
 `FTL.amd64` is an x86-64 ELF built with GCC 4.8 that keeps its full symbol
 table and DWARF. Its own engine, SIL, talks to the system through a small set
 of APIs the runtime answers: libc/pthread/libm, X11 and GLX with OpenGL loaded
-through `glXGetProcAddress`, ALSA, and Steamworks (which it copes without).
+through `glXGetProcAddress`, ALSA, and Steamworks (`SteamClient019`,
+`SteamUser020`, `STEAMUSERSTATS_INTERFACE_VERSION011`, `SteamUtils009`, answered
+by `core/x86-recomp/linux/hle_steam.cpp` from `core/steam`, so its achievements
+reach the player's Steam account).
 The macOS build is x86-64 only, so it offers no shortcut. SIL is GPL: the
 runtime answers SIL's system calls from their public documentation and
 nothing is taken from its source.

@@ -178,6 +178,8 @@ object Recomp {
         val src = File(root, "src")
         val runtime = stageDir(context.assets, "$ASSETS/runtime", File(src, "runtime"))
         val dualscreen = stageDir(context.assets, "$ASSETS/dualscreen", File(src, "dualscreen"))
+        // Beside runtime/: the runtime includes it as ../../steam (see build-recomp.sh).
+        val steam = stageDir(context.assets, "$ASSETS/steam", File(src, "steam"))
         val port = stageDir(context.assets, "${game.assetDir}/recomp", File(src, "game"))
         val script = stageFile(context.assets, "$ASSETS/build-recomp.sh", File(root, "build-recomp.sh"))
 
@@ -214,6 +216,7 @@ object Recomp {
                         "RUNTIME" to runtime.absolutePath,
                         "PLATFORM" to platform(game),
                         "DUALSCREEN" to dualscreen.absolutePath,
+                        "STEAM" to steam.absolutePath,
                         "GAMESRC" to port.absolutePath,
                     ),
                 ) { line ->

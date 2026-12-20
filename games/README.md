@@ -195,7 +195,7 @@ assemble the player. A game adds steps around that where it needs them.
 | `il2cpp` | IL to C++. |
 | `native` | C++ to `libil2cpp.so`. |
 | `fmod-bridge` | Stages the depot's FMOD Mach-O (`fmod.macho`) for `libfmodbridge.so`, and compiles `libfmodstudio.so`, forwarding exactly the exports the game's assemblies import, on the device. After `il2cpp`. |
-| `steam-stub` | Installs the APK's offline Steam API stub as the game's `libsteam_api.so`. After `engine`. |
+| `steam-stub` | Installs the APK's offline Steam API stub as the game's `libsteam_api.so` (again before every launch, so an app update reaches it). Its achievements and stats are `core/steam`'s. After `engine`. |
 | `native-libs` | Installs the game's own native libraries (`nativeLibraries`) into it under the names its code loads. After `engine`. |
 | `player-image` | The player image and its installation. |
 | `content-retarget` | Addressables content (or `player.bundles`) retargeted to Android, in place. |

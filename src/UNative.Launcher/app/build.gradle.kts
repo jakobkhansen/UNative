@@ -415,6 +415,8 @@ val stageBundleSurgery by tasks.registering(Copy::class) {
 }
 tasks.named("preBuild") { dependsOn(stageBundleSurgery) }
 
+
+
 // The FMOD export stub, compiled on the device by the fmod-bridge step into
 // libfmodstudio.so (see src/main/cpp/fmodstudio/export_table.c). Only these two
 // generic sources ship; the export list they include, fmod_exports.inc, is
@@ -620,6 +622,11 @@ val stageRecomp by tasks.registering(Sync::class) {
     from(File(coreRoot, "dualscreen")) {
         include("*.h", "*.cpp")
         into("dualscreen")
+    }
+    // A game's Steam achievements, the same core the APK's Steam stub links (core/steam).
+    from(File(coreRoot, "steam")) {
+        include("*.h", "*.cpp", "*.inc")
+        into("steam")
     }
     from(rootProject.file("../../tools/x86-recomp/ondevice/build-recomp.sh"))
     into(layout.projectDirectory.dir("src/main/assets/ondevice/recomp"))

@@ -12,11 +12,17 @@
 //   steam.json   what Steam last said the account has: unlocks (with times),
 //                resets, stat values. Names the account it is for.
 //   local.json   what the game has unlocked on this device, written by the
-//                game's own Steam API stand-in (any runtime) as it plays,
-//                whole and atomically (a temporary name, then a rename), and
-//                never by the launcher while the game may be running. The
-//                launcher stamps it with the account before a launch
-//                ([prepare]); a writer keeps that "account" as it finds it.
+//                game's own Steam API stand-in (core/steam, in any runtime)
+//                as it plays: every achievement unlocked, with its time, and
+//                every stat's value -- whole and atomically (a temporary name,
+//                then a rename), and never by the launcher while the game may
+//                be running. The launcher stamps it with the account before a
+//                launch ([prepare]); the writer keeps that "account".
+//   game.txt     what that stand-in starts from, written before every launch
+//                ([writeGameFile]): the app, the callback packing of the
+//                game's ABI, the account, and the schema with what Steam and
+//                this device already have -- so a game sees its earlier
+//                unlocks and does not earn them again.
 //   global.json  the share of all players who have each achievement.
 //   icons/       every icon, so the screens work offline.
 //
@@ -95,6 +101,7 @@ object Achievements {
     private fun globalFile(dir: File) = File(dir, "global.json")
 
     fun readSchema(dir: File): Schema? = read(schemaFile(dir), ::schemaFromJson)
+    fun hasSchema(context: Context, game: Game): Boolean = schemaFile(dir(context, game)).isFile
     fun writeSchema(dir: File, schema: Schema) = write(schemaFile(dir), schemaToJson(schema))
 
     fun readSteam(dir: File): SteamState? = read(steamFile(dir), ::steamFromJson)
@@ -114,6 +121,25 @@ object Achievements {
     /** Steam's state, only if it is [account]'s. */
     fun steamFor(dir: File, account: String?): SteamState? =
         readSteam(dir)?.takeIf { account != null && it.account == account }
+
+    /**
+     * Before a launch of [game], signed in as [account] (null: signed out):
+     * the unlocks it records go to that account ([prepare]), and it starts
+     * from what Steam and this device have ([writeGameFile]). No network.
+     */
+    fun prepareGame(context: Context, game: Game, account: String?) {
+        val appId = game.steam?.appId ?: return
+        val dir = dir(context, game)
+        prepare(dir, account)
+        writeGameFile(dir, appId, callbackPack(game), account)
+    }
+
+    /**
+     * How the game's Steamworks headers pack callback structs: 8 bytes on
+     * Windows, 4 on Linux and macOS (VALVE_CALLBACK_PACK_LARGE / _SMALL). The
+     * port runs the build of [game]'s Steam depot, so that platform's.
+     */
+    fun callbackPack(game: Game): Int = if (game.steam?.os == "windows") 8 else 4
 
     /**
      * Before a launch: local.json belongs to the account the game is about to
@@ -144,6 +170,71 @@ object Achievements {
         val hash = MessageDigest.getInstance("SHA-256").digest(account.toByteArray())
             .take(8).joinToString("") { "%02x".format(it) }
         return File(dir, "local-$hash.json")
+    }
+
+    /** Writes game.txt for [appId] from what is on disk. See [gameFile]. */
+    fun writeGameFile(dir: File, appId: Int, pack: Int, account: String?) {
+        val local = readLocal(dir)?.takeIf { it.account == null || it.account == account }
+        val text = gameFile(appId, pack, account, readSchema(dir), steamFor(dir, account), local)
+        dir.mkdirs()
+        val part = File(dir, "game.txt.part")
+        part.writeText(text)
+        move(part, File(dir, "game.txt"))
+    }
+
+    /**
+     * game.txt, as core/steam/steam_core.cpp reads it: a header, then one
+     * record per line with its fields split by tabs (none may hold a tab or a
+     * line break):
+     *
+     *   unative-steam 1
+     *   app <id> | pack <4|8> | account <name> | schema <0|1>
+     *   a <name> <unlocked 0|1> <unix time> <hidden 0|1> <name text> <description> [<stat> <min> <max>]
+     *   s <name> <i|f|a> <value>
+     *
+     * Unlocked is Steam's unlocks and this device's (less those Steam has
+     * reset since); a stat is the higher of Steam's value and this device's.
+     * Texts are English, the language the stand-in tells the game it is in.
+     * Without a schema yet the game is taken at its word, and only this
+     * device's own unlocks and stats are listed.
+     */
+    internal fun gameFile(
+        appId: Int,
+        pack: Int,
+        account: String?,
+        schema: Schema?,
+        steam: SteamState?,
+        local: LocalState?,
+    ): String = buildString {
+        fun field(s: String) = s.replace('\t', ' ').replace('\n', ' ').replace('\r', ' ')
+        fun num(v: Double) = if (v == Math.floor(v) && Math.abs(v) < 1e15) v.toLong().toString() else v.toString()
+        fun line(vararg fields: String) = append(fields.joinToString("\t") { field(it) }).append('\n')
+        line("unative-steam", "1")
+        line("app", appId.toString())
+        line("pack", pack.toString())
+        line("account", account.orEmpty())
+        line("schema", if (schema != null) "1" else "0")
+        if (schema == null) {
+            for ((name, time) in local?.unlocked.orEmpty()) line("a", name, "1", time.toString(), "0", "", "")
+            for ((name, value) in local?.stats.orEmpty()) line("s", name, if (value == Math.floor(value)) "i" else "f", num(value))
+            return@buildString
+        }
+        val mine = local?.unlocked.orEmpty().filter { (name, time) -> steam?.resets?.get(name)?.let { time <= it } != true }
+        for (d in schema.achievements) {
+            val time = steam?.unlocked?.get(d.name) ?: mine[d.name]
+            val p = d.progress
+            line(
+                "a", d.name, if (time != null) "1" else "0", (time ?: 0L).toString(), if (d.hidden) "1" else "0",
+                text(d.displayName, "english"), text(d.description, "english"),
+                p?.stat.orEmpty(), p?.let { num(it.min) }.orEmpty(), p?.let { num(it.max) }.orEmpty(),
+            )
+        }
+        for (s in schema.stats) {
+            val here = local?.stats?.entries?.firstOrNull { it.key.equals(s.name, ignoreCase = true) }?.value
+            val value = listOfNotNull(steam?.stats?.get(s.name), here).maxOrNull() ?: s.default
+            val type = when (s.type) { StatType.INT -> "i"; StatType.FLOAT -> "f"; StatType.AVGRATE -> "a" }
+            line("s", s.name, type, num(value))
+        }
     }
 
     private fun <T> read(file: File, parse: (JSONObject) -> T): T? = try {
@@ -274,14 +365,18 @@ object Achievements {
         }
     }
 
-    /** Int and float stats whose value on this device Steam has not got, nor refused. */
+    /**
+     * Int and float stats this device has raised past Steam's value, and that
+     * Steam has not refused. Only ever upward: the game started from the
+     * higher of the two (game.txt), so a lower value here is an older one.
+     */
     fun pendingStats(schema: Schema, steam: SteamState, local: LocalState?): Map<StatDef, Double> {
         if (local == null || (local.account != null && local.account != steam.account)) return emptyMap()
         val out = LinkedHashMap<StatDef, Double>()
         for ((name, value) in local.stats) {
             val def = schema.stat(name) ?: continue
             if (def.type == StatType.AVGRATE) continue
-            if (steam.stats[def.name] == value || steam.rejected[def.name] == value) continue
+            if (value <= (steam.stats[def.name] ?: def.default) || steam.rejected[def.name] == value) continue
             out[def] = value
         }
         return out

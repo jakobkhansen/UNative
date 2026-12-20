@@ -12,6 +12,8 @@
 #   PLATFORM    the system the program was written for: the runtime's layer
 #               for it, $RUNTIME/$PLATFORM (linux)
 #   DUALSCREEN  core/dualscreen
+#   STEAM       core/steam: a game's Steam achievements, beside RUNTIME so the
+#               runtime includes it by a relative path (no -I, no flag change)
 #   GAMESRC     the game's own recomp/ folder, which may hold no sources
 #
 # Phases are announced on ### lines with their translation-unit counts, which
@@ -29,7 +31,7 @@ ROOT="${ROOT:?ROOT is not set}"
 cd "$ROOT" || exit 1
 GAMESRC="${GAMESRC:-}"
 PLATFORM="${PLATFORM:-linux}"
-for _p in "$USR" "$SYSROOT" "$GEN" "$RUNTIME" "$RUNTIME/$PLATFORM" "$DUALSCREEN"; do
+for _p in "$USR" "$SYSROOT" "$GEN" "$RUNTIME" "$RUNTIME/$PLATFORM" "$DUALSCREEN" "$STEAM"; do
     [ -e "$_p" ] || { echo "missing: $_p" >&2; exit 1; }
 done
 
@@ -56,7 +58,7 @@ TGT="--target=aarch64-linux-android33 --sysroot=$SYSROOT -stdlib=libc++ --unwind
 OPT="${OPT:--O2}"
 CXXFLAGS="-std=c++17 $OPT -fPIC -fno-strict-aliasing -fexceptions -funwind-tables -w"
 INC="-I$RUNTIME/include -I$RUNTIME/src -I$DUALSCREEN -I$GEN"
-export CLANG TGT CXXFLAGS INC GEN RUNTIME PLATFORM DUALSCREEN
+export CLANG TGT CXXFLAGS INC GEN RUNTIME PLATFORM DUALSCREEN STEAM
 
 rm -f err.log; : > err.log
 mkdir -p obj
@@ -69,9 +71,9 @@ if [ "$(cat obj/.flags 2>/dev/null)" != "$FLAGS" ]; then
 fi
 
 # The newest header each kind of unit can include; an object older than it is rebuilt.
-newest() { _h=$(find -L "$@" -name '*.h' 2>/dev/null); [ -n "$_h" ] && ls -t $_h | head -1; }
+newest() { _h=$(find -L "$@" \( -name '*.h' -o -name '*.inc' \) 2>/dev/null); [ -n "$_h" ] && ls -t $_h | head -1; }
 NEWEST_GEN=$(newest "$GEN" "$RUNTIME/include")
-NEWEST_ALL=$(newest "$GEN" "$RUNTIME" "$DUALSCREEN" $GAMESRC)
+NEWEST_ALL=$(newest "$GEN" "$RUNTIME" "$DUALSCREEN" "$STEAM" $GAMESRC)
 export NEWEST_GEN NEWEST_ALL
 
 # Object names, by where the source is: g for the lifted program, r..._ for the rest.
@@ -83,6 +85,7 @@ objname() {
         "$RUNTIME/$PLATFORM"/*) _p=rl_ ;;
         "$RUNTIME"/android/*) _p=ra_ ;;
         "$DUALSCREEN"/*) _p=rd_ ;;
+        "$STEAM"/*) _p=rst_ ;;
         *) _p=rp_ ;;
     esac
     printf 'obj/%s%s.o' "$_p" "$(basename "$1" .cpp)"
@@ -143,7 +146,7 @@ echo "### clang: $($CLANG --version 2>/dev/null | head -1)"
 
 # Every unit, largest first so the long ones start first and the pool drains evenly.
 {
-    find -L "$GEN" "$RUNTIME/src" "$RUNTIME/$PLATFORM" "$RUNTIME/android" "$DUALSCREEN" -maxdepth 1 -name '*.cpp'
+    find -L "$GEN" "$RUNTIME/src" "$RUNTIME/$PLATFORM" "$RUNTIME/android" "$DUALSCREEN" "$STEAM" -maxdepth 1 -name '*.cpp'
     [ -n "$GAMESRC" ] && [ -d "$GAMESRC" ] && find -L "$GAMESRC" -maxdepth 1 -name '*.cpp'
 } 2>/dev/null > obj/.list.all
 if xargs stat -c '%s %n' < obj/.list.all 2>/dev/null | sort -rn | cut -d' ' -f2- > obj/.list && [ -s obj/.list ]; then

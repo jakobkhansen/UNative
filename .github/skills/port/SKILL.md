@@ -44,8 +44,10 @@ A port is a recipe plus the fixes that game needs, kept in `games/<id>/`.
    those files: tell the user, and look for a DRM-free build the stores sell
    (GOG, another platform's depot). What is fine is a runtime shim that
    answers a platform API the way the platform itself would on a device
-   without it: Steamworks with no Steam client running (`SteamAPI_Init`
-   fails, exactly as on a PC without Steam), an offline Steam API stub, DLC
+   without it: Steamworks answered offline (`core/steam`: achievements are
+   recorded on the device and sent to the user's own account by the
+   launcher; with no launcher preparation `SteamAPI_Init` fails, exactly as
+   on a PC without Steam), DLC
    unlocked only by the signed-in account's own licences. The user's
    purchase is what the port runs; we never decide that they own a game.
 3. **A new port should only add a diff in `games/<id>/`.** Do not change

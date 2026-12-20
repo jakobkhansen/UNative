@@ -1162,6 +1162,16 @@ public class GameActivity extends PlayerActivity
             getWindow().setAttributes(lp);
         }
         goFullscreen();
+        achievements = AchievementPopup.start(this, getFilesDir());
+    }
+
+    // Null for a game with no Steam achievements. See AchievementPopup.
+    private AchievementPopup achievements;
+
+    @Override protected void onDestroy()
+    {
+        if (achievements != null) achievements.stop();
+        super.onDestroy();
     }
 
     // The system restores the bars on every focus change -- returning from the

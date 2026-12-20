@@ -41,16 +41,22 @@ target_link_libraries(directpresent android log dl)
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../../../../../tools/unity/shadertool ${CMAKE_BINARY_DIR}/shadertool)
 target_link_options(shadertool PRIVATE "-Wl,-z,max-page-size=16384")
 
-# The offline Steam API stand-in (see steamstub.c). Deliberately NOT named
+# The offline Steam API stand-in (see steamstub.c), with the shared Steam
+# achievements core (core/steam: steam_core and its flat C exports) linked in.
+# Deliberately NOT named
 # libsteam_api.so: everything here lands in the APK's lib directory, which is
 # on every game's library path, and only a game whose recipe has the
 # steam-stub step should find a Steam library. That step copies this file into
 # games/<id>/pkg/lib/arm64/libsteam_api.so -- the name Steamworks.NET's
-# DllImport("steam_api") resolves to.
-add_library(unsteamstub SHARED steamstub.c)
-set_target_properties(unsteamstub PROPERTIES C_VISIBILITY_PRESET hidden)
-target_link_options(unsteamstub PRIVATE "-Wl,-z,max-page-size=16384")
-target_link_libraries(unsteamstub dl)
+# DllImport("steam_api") resolves to. The core is written without the C++
+# library, so the stub still depends on nothing but libc, libdl and liblog.
+set(STEAM_CORE ${CMAKE_CURRENT_SOURCE_DIR}/../../../../../../core/steam)
+add_library(unsteamstub SHARED steamstub.c ${STEAM_CORE}/steam_core.cpp ${STEAM_CORE}/steam_flat.cpp)
+target_include_directories(unsteamstub PRIVATE ${STEAM_CORE})
+set_target_properties(unsteamstub PROPERTIES C_VISIBILITY_PRESET hidden CXX_VISIBILITY_PRESET hidden)
+target_compile_options(unsteamstub PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions -fno-rtti>)
+target_link_options(unsteamstub PRIVATE "-Wl,-z,max-page-size=16384" "-nostdlib++")
+target_link_libraries(unsteamstub dl log)
 
 # libfmodbridge -- loads the arm64 slice of a macOS depot's own FMOD
 # (fmodstudio Mach-O, from $UNATIVE_GAME_FILES/fmod/fmodstudio) into the

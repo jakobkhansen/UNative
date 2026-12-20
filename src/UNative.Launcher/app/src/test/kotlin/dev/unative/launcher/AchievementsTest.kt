@@ -100,13 +100,32 @@ class AchievementsTest {
     }
 
     @Test
-    fun pendingStatsSkipAvgratesValuesSteamHasAndValuesItRefused() {
+    fun pendingStatsOnlyRiseAndSkipAvgratesAndValuesSteamRefused() {
         val steam = Achievements.steamState(schema, "alice", mapOf(2 to 7), emptyMap(), rejected = mapOf("DIST" to 9.0))
         val local = Achievements.LocalState("alice", emptyMap(), mapOf("KILLS" to 7.0, "DIST" to 9.0, "RATE" to 3.0))
         assertTrue(Achievements.pendingStats(schema, steam, local).isEmpty())
+        assertTrue(Achievements.pendingStats(schema, steam, local.copy(stats = mapOf("KILLS" to 5.0))).isEmpty())
 
         val moved = local.copy(stats = mapOf("kills" to 12.0, "DIST" to 10.0))
         assertEquals(mapOf("KILLS" to 12.0, "DIST" to 10.0), Achievements.pendingStats(schema, steam, moved).mapKeys { it.key.name })
+    }
+
+    @Test
+    fun gameFileStartsTheGameFromSteamAndThisDevice() {
+        val steam = Achievements.steamState(schema, "alice", mapOf(1 to 0, 2 to 7), mapOf(1 to listOf(100, 0)))
+        val local = Achievements.LocalState("alice", mapOf("FIRST" to 50L, "SECRET" to 300L), mapOf("KILLS" to 9.0))
+        val lines = Achievements.gameFile(1313140, 4, "alice", schema, steam, local).lines()
+
+        assertEquals(listOf("unative-steam\t1", "app\t1313140", "pack\t4", "account\talice", "schema\t1"), lines.take(5))
+        // FIRST was reset on Steam (time 100, bit clear) after this device's unlock at 50.
+        assertEquals("a\tFIRST\t0\t0\t0\tFirst\tDo it\t\t\t", lines[5])
+        assertEquals("a\tSECRET\t1\t300\t1\tSecret\t\tKILLS\t0\t100", lines[6])
+        assertTrue("s\tKILLS\ti\t9" in lines)
+        assertTrue("s\tRATE\ta\t0" in lines)
+
+        val unknown = Achievements.gameFile(1, 8, null, null, null, Achievements.LocalState(null, mapOf("A\tB" to 7L), emptyMap()))
+        assertTrue("schema\t0" in unknown.lines())
+        assertTrue("a\tA B\t1\t7\t0\t\t" in unknown.lines())
     }
 
     @Test

@@ -17,7 +17,9 @@ src/                 the CPU core, the same for every system:
   hle_gl.cpp         desktop OpenGL on GLES
   rt_host.h          what a host provides: the EGL display and window, frames, audio
 linux/               a Linux program's system, answered by name: libc/libm/pthread,
-                     printf, the C++ ABI, X11, GLX, ALSA, Steamworks, dl*; and
+                     printf, the C++ ABI, X11, GLX, ALSA, dl*; Steamworks
+                     (hle_steam.cpp: the C++ interface objects, answered from
+                     core/steam, which it includes as ../../steam); and
                      replace.txt, the program functions it replaces
 android/             the host in NativeGameActivity (JNI, Surface, input, AAudio)
 test/                the host for an adb shell: offscreen, frame dumps, scripted input
@@ -68,7 +70,7 @@ The shell host runs a lifted program from `adb shell`, offscreen, with no APK:
 
 ```sh
 x86-recomp lift Game.amd64 --out gen --replace core/x86-recomp/linux/replace.txt [--replace games/<name>/recomp/replace.txt] [--fields ...]
-# compile gen/*.cpp + core/x86-recomp/src/*.cpp + core/x86-recomp/linux/*.cpp + core/x86-recomp/test/*.cpp (+ core/dualscreen, the game's recomp/*.cpp)
+# compile gen/*.cpp + core/x86-recomp/src/*.cpp + core/x86-recomp/linux/*.cpp + core/x86-recomp/test/*.cpp + core/steam/*.cpp (+ core/dualscreen, the game's recomp/*.cpp)
 # with the NDK's clang for aarch64-linux-android33, -std=c++17 -O2 -fno-strict-aliasing; link -lEGL -lGLESv3 -llog -landroid
 adb push recomp-run Game.amd64 <data> /data/local/tmp/game/
 adb shell 'cd /data/local/tmp/game && RECOMP_STDERR=1 RECOMP_DUMP_EVERY=60 ./recomp-run Game.amd64'

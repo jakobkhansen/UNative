@@ -9,8 +9,10 @@
 // the Lamb's com.steamworks.net.dll) imports "steam_api", which IL2CPP loads
 // as libsteam_api.so.
 //
-// The game sees the API initialised, the game owned, no achievements, no
-// cloud, and only the DLC listed in owned-dlc.txt.
+// The game sees the API initialised, the game owned, no cloud, and only the
+// DLC listed in owned-dlc.txt. Achievements, stats and callbacks are
+// core/steam (steam_core, through its flat exports in steam_flat.cpp),
+// linked into the same library.
 #include <dlfcn.h>
 #include <limits.h>
 #include <pthread.h>
@@ -132,25 +134,11 @@ EXPORT bool SteamAPI_RestartAppIfNecessary(uint32_t app) { (void)app; return fal
 EXPORT bool SteamAPI_Init(void) { return true; }
 EXPORT bool SteamAPI_IsSteamRunning(void) { return true; }
 EXPORT void SteamAPI_Shutdown(void) {}
-EXPORT void SteamAPI_RunCallbacks(void) {}
 EXPORT void SteamAPI_ReleaseCurrentThreadMemory(void) {}
 EXPORT const char* SteamAPI_GetSteamInstallPath(void) { return ""; }
 EXPORT int32_t SteamAPI_GetHSteamPipe(void) { return 1; }
 EXPORT int32_t SteamAPI_GetHSteamUser(void) { return 1; }
 
-EXPORT void SteamAPI_ManualDispatch_Init(void) {}
-EXPORT void SteamAPI_ManualDispatch_RunFrame(int32_t pipe) { (void)pipe; }
-EXPORT bool SteamAPI_ManualDispatch_GetNextCallback(int32_t pipe, void* message) { (void)pipe; (void)message; return false; }
-EXPORT void SteamAPI_ManualDispatch_FreeLastCallback(int32_t pipe) { (void)pipe; }
-EXPORT bool SteamAPI_ManualDispatch_GetAPICallResult(int32_t pipe, uint64_t call, void* result, int32_t size, int32_t expected, bool* failed)
-{
-    (void)pipe; (void)call; (void)result; (void)size; (void)expected;
-    if (failed) *failed = true;
-    return false;
-}
-
-EXPORT void SteamAPI_RegisterCallback(void* callback, int32_t id) { (void)callback; (void)id; }
-EXPORT void SteamAPI_UnregisterCallback(void* callback) { (void)callback; }
 EXPORT void SteamAPI_RegisterCallResult(void* callback, uint64_t call) { (void)callback; (void)call; }
 EXPORT void SteamAPI_UnregisterCallResult(void* callback, uint64_t call) { (void)callback; (void)call; }
 EXPORT void SteamAPI_SetTryCatchCallbacks(bool enabled) { (void)enabled; }
@@ -164,6 +152,7 @@ EXPORT void SteamAPI_WriteMiniDump(uint32_t code, void* info, uint32_t build) { 
 
 EXPORT void* SteamInternal_ContextInit(void* context) { (void)context; return NULL; }
 EXPORT void* SteamInternal_CreateInterface(const char* version) { (void)version; return INTERFACE; }
+EXPORT void* SteamClient(void) { return INTERFACE; }
 EXPORT void* SteamInternal_FindOrCreateUserInterface(int32_t user, const char* version) { (void)user; (void)version; return INTERFACE; }
 EXPORT void* SteamInternal_FindOrCreateGameServerInterface(int32_t user, const char* version) { (void)user; (void)version; return INTERFACE; }
 EXPORT bool SteamInternal_GameServer_Init(uint32_t ip, uint16_t port, uint16_t gamePort, uint16_t queryPort, int32_t mode, const char* version)
@@ -250,17 +239,6 @@ EXPORT bool SteamAPI_ISteamApps_BIsSubscribedApp(void* self, uint32_t app) { (vo
 // DLC is taken to ship inside the game's depot: owning it is having it installed.
 EXPORT bool SteamAPI_ISteamApps_BIsDlcInstalled(void* self, uint32_t app) { (void)self; return owns_dlc(app); }
 EXPORT const char* SteamAPI_ISteamApps_GetCurrentGameLanguage(void* self) { (void)self; return "english"; }
-
-EXPORT bool SteamAPI_ISteamUserStats_RequestCurrentStats(void* self) { (void)self; return true; }
-EXPORT bool SteamAPI_ISteamUserStats_GetAchievement(void* self, const char* name, bool* achieved)
-{
-    (void)self; (void)name;
-    if (achieved) *achieved = false;
-    return true;
-}
-EXPORT bool SteamAPI_ISteamUserStats_SetAchievement(void* self, const char* name) { (void)self; (void)name; return true; }
-EXPORT bool SteamAPI_ISteamUserStats_ClearAchievement(void* self, const char* name) { (void)self; (void)name; return true; }
-EXPORT bool SteamAPI_ISteamUserStats_StoreStats(void* self) { (void)self; return true; }
 
 EXPORT bool SteamAPI_ISteamInput_Init(void* self, bool explicitRunFrame) { (void)self; (void)explicitRunFrame; return true; }
 EXPORT bool SteamAPI_ISteamInput_Shutdown(void* self) { (void)self; return true; }

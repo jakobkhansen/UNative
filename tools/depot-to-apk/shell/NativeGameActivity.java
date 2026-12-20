@@ -83,6 +83,17 @@ public class NativeGameActivity extends Activity implements SurfaceHolder.Callba
             finish();
             return;
         }
+        // What GameActivity gives a Unity game, for the libraries both kinds
+        // share: core/steam reads $UNATIVE_GAME_FILES/achievements.
+        try
+        {
+            android.system.Os.setenv(GameActivity.ENV_GAME, gameId, true);
+            android.system.Os.setenv(GameActivity.ENV_GAME_FILES, internal.getAbsolutePath(), true);
+        }
+        catch (android.system.ErrnoException e)
+        {
+            android.util.Log.w(TAG, "could not set the game's environment", e);
+        }
         System.load(lib.getAbsolutePath());
         current = this;
 
@@ -113,7 +124,11 @@ public class NativeGameActivity extends Activity implements SurfaceHolder.Callba
         // The launcher's dual-screen switch, for games that have the feature: on unless it says off.
         Map<String, String> settings = readProperties(new File(external, "game-settings.txt"));
         if (settings == null || !"false".equals(settings.get("dualscreen_enabled"))) panel = new DualScreenPanel(this);
+        achievements = AchievementPopup.start(this, internal);
     }
+
+    // Null for a game with no Steam achievements. See AchievementPopup.
+    private AchievementPopup achievements;
 
     private static Map<String, String> readLaunch(File f)
     {
@@ -257,6 +272,7 @@ public class NativeGameActivity extends Activity implements SurfaceHolder.Callba
 
     @Override protected void onDestroy()
     {
+        if (achievements != null) achievements.stop();
         if (current == this) current = null;
         super.onDestroy();
     }
