@@ -1,7 +1,8 @@
-# tools/x86-recomp -- lifting an x86-64 Linux program to C++
+# tools/x86-recomp -- lifting an x86 program to C++
 
 Static recompilation of a native game's program for the device: every
-function of the x86-64 ELF becomes a C++ function over the registers in
+function of an x86-64 Linux program (ELF), or of a Windows program (PE32 or
+PE32+) and the DLLs it ships, becomes a C++ function over the registers in
 `Ctx` (`core/x86-recomp/include/recomp.h`), compiled with the runtime in
 `core/x86-recomp` into the game's `libgame.so`. Its output is derived from
 the game: it is never committed and never leaves the device.
@@ -13,8 +14,8 @@ the game: it is never committed and never leaves the device.
 
 ```
 make recomp                                    # dotnet build -c Release; Gradle stages it into the APK
-x86-recomp lift <elf> --out <dir> [--chunk N] [--replace F]... [--fields F]... [--trace F]
-x86-recomp info <elf>                          # functions, imports, needed libraries, problems
+x86-recomp lift <program> [--module <dll>]... --out <dir> [--chunk N] [--replace F]... [--fields F]... [--trace F]
+x86-recomp info <program> [--module <dll>]...  # functions, imports, needed libraries or modules, problems
 x86-recomp layout <elf> <Class>...             # a class's members and offsets, from DWARF
 ```
 
@@ -52,12 +53,61 @@ game never silently does nothing:
   to measure what the program asked an import for and got. A diagnostic,
   never for a shipped build.
 
+## A Windows program
+
+The program is lifted together with the DLLs it ships (`--module`, its own
+copy of the C runtime among them when it has one): a call through one
+module's import slot to another's export is a direct call, and what is left
+are the imports the runtime answers (`kernel32.dll!CreateFileW`, ...).
+
+- **Addresses.** They are compiled into the lifted code, so each module's is
+  decided here: the program at its preferred base, a DLL at its own when that
+  is free, else after the modules placed so far, in name order -- the same
+  files always land in the same places. The runtime maps each module from its
+  file at that base, relocating it as the Windows loader would.
+- **Functions.** A PE has no symbols and, in 32 bits, no unwind tables. Code
+  is followed from what is certainly code -- entry points, TLS callbacks,
+  direct call targets, switch cases -- and from every pointer into a code
+  section: relocated values in data (vtables, callbacks, handlers), relocated
+  immediates, exports, pointers held in a code section. Those may be data
+  (Microsoft's own DLLs keep strings, vtables and tables in `.text`), so one
+  is believed only when the code at its target checks out: nothing a
+  compiler does not emit (port I/O, segment loads, BCD arithmetic...), no
+  relocated address inside an instruction other than as its operand, nothing
+  the code reads as data, nothing out of step with known code. A function is
+  what its code reaches; a branch to another function's start is a tail call.
+  Names: `module!export`, `module!entry`, else `sub_<va>`.
+- **Switches.** MSVC's jump tables, bounded by the check before the jump --
+  `cmp`/`ja`, a `jbe` to the jump, a constant in a register (`mov`, or
+  `push N; pop r`), an `and` mask, the stack slot the index was loaded from;
+  through a byte table; counted down (`neg`); a bound found for one jump
+  through a table serves the others.
+- **Calls that never return**: imports and lifted exports by name
+  (`ExitProcess`, the C runtime's `exit`, `abort`, `_CxxThrowException`...),
+  the rest found from the code.
+- **Imports the runtime answers** each have an address in a range after the
+  modules (the import's `plt`), which the runtime writes into every import
+  slot, so a pointer to an import is called like one to a function. The stub
+  pops the return address; a callee-cleans (stdcall) answer pops its own
+  arguments.
+- `table.cpp` also lists the modules (file relative to the program's folder,
+  base, preferred base, size, entry, build id), the word size and the imports'
+  range. `--fields` takes `fn` lines only (there is no debug information).
+
+`report.txt` adds the modules and two measures: relocations in code that
+nothing reached (dead code, typically: libraries linked whole) and
+relocations inside instructions other than at an operand, which must be 0 --
+anything else is data decoded as code.
+
 ## What it covers
 
-The integer, SSE/SSE2 and x87 instructions a GCC-built game uses, with x86
-semantics where they differ from C's (flags, shifts, conversions, division,
-NaN comparisons), atomics, string instructions. An instruction it has no
-semantics for is reported and stops the program if it is ever reached.
-Not yet: AVX, C++ exceptions thrown by the program, self-modifying code;
-other formats (PE, Mach-O) and CPUs are other front ends over the same
-runtime.
+The integer, SSE/SSE2, MMX and x87 instructions GCC- and MSVC-built games
+use, 32- and 64-bit, with x86 semantics where they differ from C's (flags,
+shifts, conversions, division, NaN comparisons, the direction flag), atomics,
+string instructions. x87 runs on host doubles, its compares through the
+status word (`fcom`/`fnstsw`), its transcendentals through libm; `cpuid`
+reports the features the lifter translates and no more. An instruction it
+has no semantics for is reported and stops the program if it is ever
+reached. Not yet: AVX, exceptions raised by the program (C++ or SEH),
+self-modifying code; Mach-O and other CPUs are other front ends over the
+same runtime.

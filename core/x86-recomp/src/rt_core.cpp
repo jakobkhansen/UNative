@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 extern char** environ;
@@ -395,6 +396,27 @@ void rt_stos(Ctx* c, int size, int rep) {
     if (rep) c->rcx = 0;
 }
 
+void rt_movs_down(Ctx* c, int size, int rep) {
+    uint64_t n = rep ? c->rcx : 1;
+    for (uint64_t i = 0; i < n; i++) {
+        uint8_t v[8];
+        memcpy(v, PTR(c->rsi), size);
+        memcpy(PTR(c->rdi), v, size);
+        c->rsi -= size;
+        c->rdi -= size;
+    }
+    if (rep) c->rcx = 0;
+}
+
+void rt_stos_down(Ctx* c, int size, int rep) {
+    uint64_t n = rep ? c->rcx : 1;
+    for (uint64_t i = 0; i < n; i++) {
+        memcpy(PTR(c->rdi), &c->rax, size);
+        c->rdi -= size;
+    }
+    if (rep) c->rcx = 0;
+}
+
 int rt_repe_cmpsb(Ctx* c, uint8_t* a, uint8_t* b) {
     if (c->rcx == 0) return 0;
     do {
@@ -413,6 +435,40 @@ int rt_repne_scasb(Ctx* c, uint8_t* a, uint8_t* b) {
         c->rcx--;
     } while (*a != *b && c->rcx != 0);
     return 1;
+}
+
+/* ── processor identification ─────────────────────────────────────────────── */
+
+void rt_cpuid(Ctx* c) {
+    uint32_t leaf = (uint32_t)c->rax, a = 0, b = 0, cc = 0, d = 0;
+    switch (leaf) {
+    case 0:              // highest leaf, "GenuineIntel"
+        a = 1; b = 0x756e6547; d = 0x49656e69; cc = 0x6c65746e;
+        break;
+    case 1:              // family 6; FPU TSC CX8 CMOV MMX FXSR SSE SSE2
+        a = 0x000006f6;
+        d = (1u << 0) | (1u << 4) | (1u << 8) | (1u << 15) | (1u << 23) | (1u << 24) | (1u << 25) | (1u << 26);
+        break;
+    case 0x80000000u:    // extended leaves: the brand string's only
+        a = 0x80000004u;
+        break;
+    case 0x80000002u: case 0x80000003u: case 0x80000004u: {
+        static const char brand[48] = "x86 recompiled";
+        uint32_t w[4];
+        memcpy(w, brand + 16 * (leaf - 0x80000002u), 16);
+        a = w[0]; b = w[1]; cc = w[2]; d = w[3];
+        break;
+    }
+    }
+    c->rax = a; c->rbx = b; c->rcx = cc; c->rdx = d;
+}
+
+void rt_rdtsc(Ctx* c) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    uint64_t t = (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
+    c->rax = (uint32_t)t;
+    c->rdx = (uint32_t)(t >> 32);
 }
 
 /* ── x87 ─────────────────────────────────────────────────────────────────── */

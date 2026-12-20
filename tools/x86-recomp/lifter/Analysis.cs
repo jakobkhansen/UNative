@@ -17,6 +17,10 @@ sealed class JumpTable
     /// <summary>The register the table is indexed with (full 64-bit register).</summary>
     public Register Index;
     public List<ulong> Targets = new();
+    /// <summary>Indexed with 0, -1, -2...: the entries run down from [Table].</summary>
+    public bool Negative;
+
+    public ulong Slot(int k, int w) => Negative ? Table - (ulong)(k * w) : Table + (ulong)(k * w);
 }
 
 sealed class Function
@@ -27,6 +31,13 @@ sealed class Function
     public List<Instruction> Insns = new();
     public HashSet<ulong> Labels = new();
     public Dictionary<ulong, JumpTable> Tables = new();
+    /// <summary>
+    /// The addresses of its instructions, when it was found by following its
+    /// code rather than given as a range (a PE has no symbol table to give
+    /// one): what is inside it is what it reaches, not what lies between its
+    /// first and last byte.
+    /// </summary>
+    public HashSet<ulong>? Body;
     /// <summary>Landing pads (from the LSDA), which are also labels.</summary>
     public SortedSet<ulong> LandingPads = new();
     public ulong Lsda;
@@ -43,6 +54,9 @@ sealed class Function
     public string? Replacement;
     /// <summary>Log entry (arguments) and every return (results): a diagnostic, from --trace.</summary>
     public bool Traced;
+
+    /// <summary>Whether a branch to [va] stays inside this function.</summary>
+    public bool Contains(ulong va) => Body != null ? Body.Contains(va) : va >= Start && va < End;
 }
 
 sealed class Import
@@ -50,15 +64,96 @@ sealed class Import
     public required string Name;
     public ulong Plt;   // the PLT stub's address: what the program calls and takes the address of
     public ulong Got;
+    /// <summary>A PE's IAT slot: what the program calls through.</summary>
+    public ulong Slot;
+    /// <summary>The import's C identifier (plt_[Sym]), unique in the program.</summary>
+    public string Sym = "";
 }
 
-sealed class Program_
+/// <summary>
+/// What the emitter and the output need from an analysed program, whatever
+/// its format: its functions, its imports and how it calls them, its word size.
+/// </summary>
+abstract class LiftUnit
 {
-    public readonly ElfFile Elf;
     public readonly SortedDictionary<ulong, Function> Functions = new();
     public readonly Dictionary<ulong, Import> ImportsByPlt = new();
+    /// <summary>Imports called through a memory slot (a PE's IAT): `call [slot]`.</summary>
+    public readonly Dictionary<ulong, Import> ImportsBySlot = new();
     public readonly List<Import> Imports = new();
     public readonly List<string> Problems = new();
+    /// <summary>32 or 64: the width of the stack slots, return addresses and pointers.</summary>
+    public int Bits = 64;
+
+    public abstract void Decode(Function f);
+
+    /// <summary>Gives every import a C identifier of its own: names that differ only in punctuation stay apart.</summary>
+    protected void NameImports()
+    {
+        var used = new HashSet<string>();
+        foreach (var imp in Imports)
+        {
+            string s = Emitter.Sym(imp.Name), u = s;
+            for (int n = 2; !used.Add(u); n++) u = $"{s}_{n}";
+            imp.Sym = u;
+        }
+    }
+
+    public Function? Containing(ulong va)
+    {
+        // Few enough functions that a linear fallback is fine; callers use it rarely.
+        foreach (var f in Functions.Values)
+            if (va >= f.Start && va < f.End) return f;
+        return null;
+    }
+
+    /// <summary>A function by any of its symbol names.</summary>
+    public Function? ByName(string name) =>
+        Functions.Values.FirstOrDefault(f => f.Name == name || f.Aliases.Contains(name));
+
+    /// <summary>
+    /// Applies a replacement manifest: one symbol name per line (# comments).
+    /// Every name must resolve, so a manifest written for another version of
+    /// the binary fails here rather than silently replacing nothing.
+    /// </summary>
+    public void ApplyReplacements(IEnumerable<string> lines)
+    {
+        foreach (var raw in lines)
+        {
+            var line = raw.Split('#')[0].Trim();
+            if (line.Length == 0) continue;
+            var f = ByName(line) ?? throw new InvalidDataException($"replacement manifest: no function named {line}");
+            f.Replacement = line;
+        }
+    }
+
+    /// <summary>
+    /// Marks functions for tracing: one name per line, or a prefix ending in
+    /// '*'. A diagnostic for bringing a port up, never for a shipped build.
+    /// </summary>
+    public int ApplyTrace(IEnumerable<string> lines)
+    {
+        int n = 0;
+        foreach (var raw in lines)
+        {
+            var line = raw.Split('#')[0].Trim();
+            if (line.Length == 0) continue;
+            bool prefix = line.EndsWith('*');
+            string key = prefix ? line[..^1] : line;
+            foreach (var f in Functions.Values)
+            {
+                bool hit = prefix ? f.Name.StartsWith(key) || f.Aliases.Any(a => a.StartsWith(key))
+                                  : f.Name == key || f.Aliases.Contains(key);
+                if (hit && !f.Traced) { f.Traced = true; n++; }
+            }
+        }
+        return n;
+    }
+}
+
+sealed class Program_ : LiftUnit
+{
+    public readonly ElfFile Elf;
     public readonly List<(ulong Start, ulong End, ulong Lsda)> Fdes = new();
 
     /// <summary>Imports that return twice: a longjmp comes back through them.</summary>
@@ -71,6 +166,7 @@ sealed class Program_
         if (elf.Type != ElfFile.ET_EXEC)
             throw new InvalidDataException("only position-dependent executables (ET_EXEC) are supported so far");
         FindImports();
+        NameImports();
         Eh.ReadFdes(elf, Fdes);
         FindFunctions();
     }
@@ -156,58 +252,7 @@ sealed class Program_
             if (Functions.TryGetValue(s.Value, out var f) && f.FromFde && f.Name.StartsWith("fde_")) f.Name = s.Name;
     }
 
-    public Function? Containing(ulong va)
-    {
-        // Few enough functions that a linear fallback is fine; callers use it rarely.
-        foreach (var f in Functions.Values)
-            if (va >= f.Start && va < f.End) return f;
-        return null;
-    }
-
-    /// <summary>A function by any of its symbol names.</summary>
-    public Function? ByName(string name) =>
-        Functions.Values.FirstOrDefault(f => f.Name == name || f.Aliases.Contains(name));
-
-    /// <summary>
-    /// Applies a replacement manifest: one symbol name per line (# comments).
-    /// Every name must resolve, so a manifest written for another version of
-    /// the binary fails here rather than silently replacing nothing.
-    /// </summary>
-    public void ApplyReplacements(IEnumerable<string> lines)
-    {
-        foreach (var raw in lines)
-        {
-            var line = raw.Split('#')[0].Trim();
-            if (line.Length == 0) continue;
-            var f = ByName(line) ?? throw new InvalidDataException($"replacement manifest: no function named {line}");
-            f.Replacement = line;
-        }
-    }
-
-    /// <summary>
-    /// Marks functions for tracing: one name per line, or a prefix ending in
-    /// '*'. A diagnostic for bringing a port up, never for a shipped build.
-    /// </summary>
-    public int ApplyTrace(IEnumerable<string> lines)
-    {
-        int n = 0;
-        foreach (var raw in lines)
-        {
-            var line = raw.Split('#')[0].Trim();
-            if (line.Length == 0) continue;
-            bool prefix = line.EndsWith('*');
-            string key = prefix ? line[..^1] : line;
-            foreach (var f in Functions.Values)
-            {
-                bool hit = prefix ? f.Name.StartsWith(key) || f.Aliases.Any(a => a.StartsWith(key))
-                                  : f.Name == key || f.Aliases.Contains(key);
-                if (hit && !f.Traced) { f.Traced = true; n++; }
-            }
-        }
-        return n;
-    }
-
-    public void Decode(Function f)
+    public override void Decode(Function f)
     {
         var bytes = Elf.Bytes(f.Start, (int)(f.End - f.Start)).ToArray();
         var dec = Iced.Intel.Decoder.Create(64, new ByteArrayCodeReader(bytes), f.Start);

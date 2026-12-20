@@ -26,7 +26,7 @@ namespace X86Recomp;
 
 sealed class Emitter
 {
-    readonly Program_ prog;
+    readonly LiftUnit prog;
     readonly IntelFormatter fmt = new();
     readonly StringOutput fmtOut = new();
     public readonly SortedDictionary<string, int> Unimplemented = new();
@@ -35,8 +35,13 @@ sealed class Emitter
 
     StringBuilder sb = new();
     Function f = null!;
+    /// <summary>The function sets the direction flag or saves EFLAGS: it keeps df and efl as locals.</summary>
+    bool dfLocal;
 
-    public Emitter(Program_ prog)
+    /// <summary>The word: a stack slot, a return address, a pointer (4 bytes in a 32-bit program).</summary>
+    int W => prog.Bits / 8;
+
+    public Emitter(LiftUnit prog)
     {
         this.prog = prog;
         fmt.Options.HexPrefix = "0x";
@@ -52,6 +57,8 @@ sealed class Emitter
         foreach (char ch in name) s.Append(char.IsLetterOrDigit(ch) || ch == '_' ? ch : '_');
         return s.ToString();
     }
+    /// <summary>A C string literal's contents ('?' escaped: "??" can start a trigraph).</summary>
+    public static string CStr(string s) => s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("?", "\\?");
 
     public void EmitFunction(Function func, StringBuilder into)
     {
@@ -67,8 +74,12 @@ sealed class Emitter
             sb.Append($"void f_{f.Start:x}(Ctx* __restrict c) {{ g_recomp_rp[RP_SLOT_{f.Start:x}](c); }}\n");
         sb.Append($"void f_{f.Start:x}{(f.Replacement != null ? "_orig" : "")}(Ctx* __restrict c) {{\n");
         sb.Append("  uint8_t cf = 0, zf = 0, sf = 0, of = 0, pf = 0; (void)cf; (void)zf; (void)sf; (void)of; (void)pf;\n");
+        // The direction flag is clear on every call and return (both ABIs), so
+        // only a function that sets it, or saves and restores EFLAGS, tracks it.
+        dfLocal = f.Insns.Any(x => x.Mnemonic is Mnemonic.Std or Mnemonic.Pushfd or Mnemonic.Popfd or Mnemonic.Pushfq or Mnemonic.Popfq);
+        if (dfLocal) sb.Append("  uint8_t df = 0; uint32_t efl = 0x202; (void)df; (void)efl;\n");
         sb.Append($"  ENTER({Hex(f.Start)});\n");
-        if (f.Traced) sb.Append($"  rt_trace_in(c, \"{f.Name}\");\n");
+        if (f.Traced) sb.Append($"  rt_trace_in(c, \"{CStr(f.Name)}\");\n");
         // A function a longjmp can return into runs inside a try block; the
         // longjmp's GuestUnwind names where to resume and the stack pointer
         // of the frame it belongs to, which identifies this activation.
@@ -81,19 +92,42 @@ sealed class Emitter
             foreach (var r in f.SetjmpResumes) sb.Append($"case {Hex(r)}: goto L_{r:x}; ");
             sb.Append("default: rt_fatal_resume(c, resume_at); }\n");
         }
-        foreach (var ins in f.Insns)
+        // In a followed function, code that goes on to an instruction that is
+        // not the next one written (a jump into the middle of another
+        // instruction makes two overlap) goes there by label.
+        if (f.Body != null)
+            for (int k = 0; k < f.Insns.Count; k++)
+            {
+                var ins = f.Insns[k];
+                if (FallsThrough(ins) && f.Body.Contains(ins.NextIP) && (k + 1 == f.Insns.Count || f.Insns[k + 1].IP != ins.NextIP))
+                    f.Labels.Add(ins.NextIP);
+            }
+        foreach (var (ins, k) in f.Insns.Select((x, k) => (x, k)))
         {
             if (f.Labels.Contains(ins.IP)) sb.Append($" L_{ins.IP:x}:;\n");
             fmtOut.Reset();
             fmt.Format(ins, fmtOut);
             sb.Append($"  /* {ins.IP:x}: {fmtOut.ToStringAndReset().Replace("*/", "* /")} */ ");
+            // An instruction that turns out to have no semantics leaves nothing
+            // behind: an interpolated Append writes its pieces as it goes.
+            int mark = sb.Length;
             try
             {
                 EmitInsn(ins);
             }
             catch (NotSupportedException e)
             {
+                sb.Length = mark;
                 Unimpl(ins, e.Message);
+            }
+            // A function that was followed rather than given as a range can stop
+            // where its code would go on: into the next function (a tail call),
+            // or after a call it assumed never returns.
+            if (f.Body != null && FallsThrough(ins) && (k + 1 == f.Insns.Count || f.Insns[k + 1].IP != ins.NextIP))
+            {
+                if (f.Body.Contains(ins.NextIP)) sb.Append($" goto L_{ins.NextIP:x};");
+                else if (prog.Functions.ContainsKey(ins.NextIP)) sb.Append($" {{ f_{ins.NextIP:x}(c); return; }}");
+                else sb.Append($" rt_fell_off(c, {Hex(ins.NextIP)});");
             }
             sb.Append('\n');
         }
@@ -172,7 +206,8 @@ sealed class Emitter
         var parts = new List<string>();
         if (i.MemorySegment == Register.FS) parts.Add("c->fs_base");
         else if (i.MemorySegment is Register.GS) throw new NotSupportedException("gs segment");
-        bool addr32 = i.MemoryBase != Register.None && i.MemoryBase.GetSize() == 4 ||
+        bool addr32 = i.CodeSize == CodeSize.Code32 ||
+                      i.MemoryBase != Register.None && i.MemoryBase.GetSize() == 4 ||
                       i.MemoryIndex != Register.None && i.MemoryIndex.GetSize() == 4;
         var inner = new List<string>();
         if (i.MemoryBase != Register.None) inner.Add(Field(i.MemoryBase.GetFullRegister()));
@@ -260,53 +295,78 @@ sealed class Emitter
 
     // ── control flow ───────────────────────────────────────────────────────
 
+    static bool FallsThrough(in Instruction i) =>
+        i.FlowControl is FlowControl.Next or FlowControl.ConditionalBranch or FlowControl.Call or FlowControl.IndirectCall;
+
+    static bool IsDirect(in Instruction i) => i.Op0Kind is OpKind.NearBranch16 or OpKind.NearBranch32 or OpKind.NearBranch64;
+
     string CallTo(ulong t)
     {
-        if (prog.ImportsByPlt.TryGetValue(t, out var imp)) return $"plt_{Sym(imp.Name)}(c);";
+        if (prog.ImportsByPlt.TryGetValue(t, out var imp)) return $"plt_{imp.Sym}(c);";
         if (prog.Functions.ContainsKey(t)) return $"f_{t:x}(c);";
         return $"rt_call(c, {Hex(t)});";
     }
 
-    string Push(string v) => $"{{ uint64_t pv = {v}; c->rsp -= 8; ST64(c->rsp, pv); }}";
+    /// <summary>A call or jump through a fixed slot that holds an import (a PE's IAT), as a direct call.</summary>
+    string? CallThroughSlot(in Instruction i)
+    {
+        if (PeProgram.SlotOf(i) is not ulong slot) return null;
+        if (prog.ImportsBySlot.TryGetValue(slot, out var imp)) return $"plt_{imp.Sym}(c);";
+        if (prog is PeProgram pe && pe.BoundSlots.TryGetValue(slot, out var t)) return CallTo(t);
+        return null;
+    }
+
+    string Push(string v) => $"{{ uint64_t pv = {v}; c->rsp -= {W}; ST{W * 8}(c->rsp, {(W == 8 ? "" : $"({U(W)})")}pv); }}";
 
     void EmitCall(in Instruction i)
     {
-        string ret = $"c->rsp -= 8; ST64(c->rsp, {Hex(i.NextIP)}); ";
-        if (i.Op0Kind is OpKind.NearBranch64)
+        string ret = $"c->rsp -= {W}; ST{W * 8}(c->rsp, {Hex(i.NextIP)}); ";
+        if (IsDirect(i))
         {
             sb.Append("{ ").Append(ret).Append(CallTo(i.NearBranchTarget)).Append(" }");
             return;
         }
+        if (CallThroughSlot(i) is string direct)
+        {
+            sb.Append("{ ").Append(ret).Append(direct).Append(" }");
+            return;
+        }
         // Indirect: the target is computed before the push, as the CPU does
         // (`call [rsp+8]` reads the slot the push would otherwise overwrite).
-        sb.Append($"{{ {Ea(i)}uint64_t t = {Read(i, 0, 8)}; {ret}rt_call(c, t); }}");
+        sb.Append($"{{ {Ea(i)}uint64_t t = {Read(i, 0, W)}; {ret}rt_call(c, t); }}");
     }
 
     void EmitJmp(in Instruction i)
     {
-        if (i.Op0Kind is OpKind.NearBranch64)
+        if (IsDirect(i))
         {
             ulong t = i.NearBranchTarget;
-            if (t >= f.Start && t < f.End) { sb.Append($"goto L_{t:x};"); return; }
+            if (f.Contains(t)) { sb.Append($"goto L_{t:x};"); return; }
             sb.Append("{ ").Append(CallTo(t)).Append(" return; }");
             return;
         }
         if (f.Tables.TryGetValue(i.IP, out var jt))
         {
-            sb.Append($"switch ({Field(jt.Index)}) {{ ");
-            for (int k = 0; k < jt.Targets.Count; k++) sb.Append($"case {k}: goto L_{jt.Targets[k]:x}; ");
+            sb.Append(jt.Negative ? $"switch ((int32_t){Field(jt.Index)}) {{ " : $"switch ({Field(jt.Index)}) {{ ");
+            for (int k = 0; k < jt.Targets.Count; k++) sb.Append($"case {(jt.Negative ? -k : k)}: goto L_{jt.Targets[k]:x}; ");
             sb.Append($"default: rt_bad_jump(c, {Hex(i.IP)}, {Field(jt.Index)}); return; }}");
             return;
         }
+        if (CallThroughSlot(i) is string direct)
+        {
+            sb.Append("{ ").Append(direct).Append(" return; }");
+            return;
+        }
         // An indirect jump that is not a switch is a tail call through a pointer.
-        sb.Append($"{{ {Ea(i)}uint64_t t = {Read(i, 0, 8)}; rt_call(c, t); return; }}");
+        sb.Append($"{{ {Ea(i)}uint64_t t = {Read(i, 0, W)}; rt_call(c, t); return; }}");
     }
 
-    void EmitJcc(in Instruction i)
+    void EmitJcc(in Instruction i) => EmitBranchIf(i, Cond(i.ConditionCode));
+
+    void EmitBranchIf(in Instruction i, string cond)
     {
         ulong t = i.NearBranchTarget;
-        string cond = Cond(i.ConditionCode);
-        if (t >= f.Start && t < f.End) sb.Append($"if ({cond}) goto L_{t:x};");
+        if (f.Contains(t)) sb.Append($"if ({cond}) goto L_{t:x};");
         else sb.Append($"if ({cond}) {{ {CallTo(t)} return; }}");
     }
 
@@ -320,11 +380,37 @@ sealed class Emitter
         if (i.HasLockPrefix && HasMem(i)) { EmitLocked(i); return; }
         switch (i.Mnemonic)
         {
-            case Mnemonic.Nop: case Mnemonic.Cld: case Mnemonic.Pause: case Mnemonic.Prefetchnta:
+            case Mnemonic.Nop: case Mnemonic.Pause: case Mnemonic.Prefetchnta:
             case Mnemonic.Prefetcht0: case Mnemonic.Prefetcht1: case Mnemonic.Prefetcht2: case Mnemonic.Endbr64:
-            case Mnemonic.Lfence: case Mnemonic.Sfence:
+            case Mnemonic.Lfence: case Mnemonic.Sfence: case Mnemonic.Wait: case Mnemonic.Emms:
                 sb.Append(';');
                 return;
+            case Mnemonic.Cld: sb.Append(dfLocal ? "df = 0;" : ";"); return;
+            case Mnemonic.Std: sb.Append("df = 1;"); return;
+            case Mnemonic.Lahf:
+                sb.Append("c->rax = (c->rax & ~0xFF00ull) | ((uint64_t)(uint8_t)((sf << 7) | (zf << 6) | (pf << 2) | 2 | cf) << 8);");
+                return;
+            case Mnemonic.Sahf:
+                sb.Append("{ uint8_t ah = (uint8_t)(c->rax >> 8); sf = (ah >> 7) & 1; zf = (ah >> 6) & 1; pf = (ah >> 2) & 1; cf = ah & 1; }");
+                return;
+            case Mnemonic.Pushfd: case Mnemonic.Pushfq:
+                sb.Append(Push("efl | cf | (pf << 2) | (zf << 6) | (sf << 7) | (df << 10) | ((uint32_t)of << 11)"));
+                return;
+            case Mnemonic.Popfd: case Mnemonic.Popfq:
+                sb.Append($"{{ uint32_t v = LD32(c->rsp); c->rsp += {W}; cf = v & 1; pf = (v >> 2) & 1; zf = (v >> 6) & 1; sf = (v >> 7) & 1; " +
+                          "df = (v >> 10) & 1; of = (v >> 11) & 1; efl = (v & ~0xCC5u) | 2; }");
+                return;
+            case Mnemonic.Cpuid: sb.Append("rt_cpuid(c);"); return;
+            case Mnemonic.Rdtsc: sb.Append("rt_rdtsc(c);"); return;
+            case Mnemonic.Int:
+                sb.Append($"rt_trap(c, {Hex(i.IP)});");
+                return;
+            case Mnemonic.Xlatb:
+                sb.Append(W == 8 ? "c->rax = (c->rax & ~0xFFull) | LD8(c->rbx + (uint8_t)c->rax);"
+                                 : "c->rax = (c->rax & ~0xFFull) | LD8((uint64_t)(uint32_t)(c->rbx + (uint8_t)c->rax));");
+                return;
+            case Mnemonic.Jecxz: EmitBranchIf(i, "(uint32_t)c->rcx == 0"); return;
+            case Mnemonic.Jrcxz: EmitBranchIf(i, "c->rcx == 0"); return;
             case Mnemonic.Mfence:
                 sb.Append("__atomic_thread_fence(__ATOMIC_SEQ_CST);");
                 return;
@@ -337,8 +423,8 @@ sealed class Emitter
             case Mnemonic.Ret:
                 {
                     ulong extra = i.OpCount > 0 ? i.GetImmediate(0) : 0;
-                    if (f.Traced) sb.Append($"rt_trace_out(c, \"{f.Name}\"); ");
-                    sb.Append($"c->rsp += {8 + extra}; return;");
+                    if (f.Traced) sb.Append($"rt_trace_out(c, \"{CStr(f.Name)}\"); ");
+                    sb.Append($"c->rsp += {(ulong)W + extra}; return;");
                     return;
                 }
             case Mnemonic.Je: case Mnemonic.Jne: case Mnemonic.Jb: case Mnemonic.Jae: case Mnemonic.Jbe: case Mnemonic.Ja:
@@ -349,23 +435,48 @@ sealed class Emitter
 
             case Mnemonic.Push:
                 {
-                    int size = i.Op0Kind == OpKind.Register ? i.Op0Register.GetSize() : 8;
-                    if (size != 8) throw new NotSupportedException("push of a non-64-bit operand");
-                    sb.Append($"{{ {Ea(i)}");
-                    sb.Append(Push(IsImm(i.Op0Kind) ? Hex(i.GetImmediate(0)) : Read(i, 0, 8)));
-                    sb.Append(" }");
+                    // A word, unless an operand-size prefix makes it 16 bits.
+                    int size = -i.StackPointerIncrement;
+                    if (i.Op0Kind == OpKind.Register && !i.Op0Register.IsGPR()) throw new NotSupportedException("push of a segment register");
+                    if (size != W && size != 2) throw new NotSupportedException($"push of {size} bytes");
+                    string v = IsImm(i.Op0Kind) ? Hex(i.GetImmediate(0)) : Read(i, 0, size);
+                    string cast = size == 8 ? "" : $"({U(size)})";
+                    sb.Append($"{{ {Ea(i)}{{ uint64_t pv = {v}; c->rsp -= {size}; ST{size * 8}(c->rsp, {cast}pv); }} }}");
                     return;
                 }
             case Mnemonic.Pop:
-                sb.Append($"{{ uint64_t v = LD64(c->rsp); c->rsp += 8; {Ea(i)}{Write(i, 0, 8, "v")} }}");
-                return;
+                {
+                    int size = i.StackPointerIncrement;
+                    if (i.Op0Kind == OpKind.Register && !i.Op0Register.IsGPR()) throw new NotSupportedException("pop of a segment register");
+                    sb.Append($"{{ {U(size)} v = LD{size * 8}(c->rsp); c->rsp += {size}; {Ea(i)}{Write(i, 0, size, "v")} }}");
+                    return;
+                }
             case Mnemonic.Leave:
-                sb.Append("c->rsp = c->rbp; c->rbp = LD64(c->rsp); c->rsp += 8;");
+                sb.Append(W == 8 ? "c->rsp = c->rbp; c->rbp = LD64(c->rsp); c->rsp += 8;"
+                                 : "c->rsp = (uint32_t)c->rbp; c->rbp = LD32(c->rsp); c->rsp += 4;");
+                return;
+            case Mnemonic.Pushad:
+                sb.Append("{ uint32_t sp = (uint32_t)c->rsp; uint32_t v[8] = { (uint32_t)c->rax, (uint32_t)c->rcx, (uint32_t)c->rdx, (uint32_t)c->rbx, sp, (uint32_t)c->rbp, (uint32_t)c->rsi, (uint32_t)c->rdi }; " +
+                          "for (int k = 0; k < 8; k++) { c->rsp -= 4; ST32(c->rsp, v[k]); } }");
+                return;
+            case Mnemonic.Popad:
+                sb.Append("{ c->rdi = LD32(c->rsp); c->rsi = LD32(c->rsp + 4); c->rbp = LD32(c->rsp + 8); c->rbx = LD32(c->rsp + 16); " +
+                          "c->rdx = LD32(c->rsp + 20); c->rcx = LD32(c->rsp + 24); c->rax = LD32(c->rsp + 28); c->rsp += 32; }");
                 return;
 
             case Mnemonic.Mov:
                 {
                     int size = OpSize(i, 0);
+                    if (i.Op1Kind == OpKind.Register && i.Op1Register.IsSegmentRegister() && !(i.Op0Kind == OpKind.Register && !i.Op0Register.IsGPR()))
+                    {
+                        // The selectors Windows (WoW64) or Linux load: a program only saves them, into a crash report.
+                        ulong sel = i.Op1Register switch
+                        {
+                            Register.CS => W == 4 ? 0x23UL : 0x33UL, Register.FS => W == 4 ? 0x53UL : 0, Register.GS => W == 4 ? 0x2bUL : 0, _ => 0x2bUL,
+                        };
+                        sb.Append($"{{ {Ea(i)}{Write(i, 0, size, Hex(sel))} }}");
+                        return;
+                    }
                     if (i.Op0Kind == OpKind.Register && !i.Op0Register.IsGPR() || i.Op1Kind == OpKind.Register && !i.Op1Register.IsGPR())
                         throw new NotSupportedException("mov with a segment or control register");
                     sb.Append($"{{ {Ea(i)}{Write(i, 0, size, Read(i, 1, size))} }}");
@@ -457,11 +568,54 @@ sealed class Emitter
                     sb.Append($"{{ {Ea(i)}{U(size)} s = {Read(i, 1, size)}; zf = s == 0; if (s) {{ {Write(i, 0, size, v)} }} }}");
                     return;
                 }
-            case Mnemonic.Bt:
+            case Mnemonic.Bt when !(IsMem(i.Op0Kind) && !IsImm(i.Op1Kind)):
                 {
                     int size = OpSize(i, 0);
-                    if (IsMem(i.Op0Kind) && !IsImm(i.Op1Kind)) throw new NotSupportedException("bt mem, reg");
                     sb.Append($"{{ {Ea(i)}{U(size)} a = {Read(i, 0, size)}; cf = (a >> ({Read(i, 1, size)} & {size * 8 - 1})) & 1; }}");
+                    return;
+                }
+            case Mnemonic.Bt: case Mnemonic.Bts: case Mnemonic.Btr: case Mnemonic.Btc:
+                {
+                    int size = OpSize(i, 0), bits = size * 8;
+                    string T = U(size);
+                    string? set = i.Mnemonic switch { Mnemonic.Bts => "a | m", Mnemonic.Btr => "a & ~m", Mnemonic.Btc => "a ^ m", _ => null };
+                    if (IsMem(i.Op0Kind) && !IsImm(i.Op1Kind))
+                    {
+                        // A bit offset in a register reaches past the operand: the address moves by whole operands.
+                        int shift = size == 8 ? 6 : size == 4 ? 5 : 4;
+                        sb.Append($"{{ int64_t off = ({S(size)}){Read(i, 1, size)}; uint64_t ea = {Addr(i)} + (uint64_t)((off >> {shift}) * {size}); " +
+                                  $"{T} m = ({T})(({T})1 << (off & {bits - 1})); {T} a = LD{bits}(ea); cf = (a & m) != 0; {(set != null ? $"ST{bits}(ea, ({T})({set}));" : "")} }}");
+                    }
+                    else
+                        sb.Append($"{{ {Ea(i)}{T} a = {Read(i, 0, size)}; {T} m = ({T})(({T})1 << ({Read(i, 1, size)} & {bits - 1})); cf = (a & m) != 0; " +
+                                  $"{(set != null ? Write(i, 0, size, set) : "")} }}");
+                    return;
+                }
+            case Mnemonic.Shld: case Mnemonic.Shrd:
+                {
+                    int size = OpSize(i, 0), bits = size * 8, mask = size == 8 ? 63 : 31;
+                    string T = U(size), ST = S(size);
+                    string count = IsImm(i.Op2Kind) ? $"{(int)(i.GetImmediate(2) & (ulong)mask)}" : $"((unsigned)(uint8_t)c->rcx & {mask})";
+                    string wide = size == 8 ? "unsigned __int128" : "uint64_t";
+                    string body = i.Mnemonic == Mnemonic.Shld
+                        ? $"r = ({T})((((({wide})a << {bits}) | b) << n) >> {bits}); cf = (a >> ({bits} - n)) & 1;"
+                        : $"r = ({T})(((({wide})b << {bits}) | a) >> n); cf = (a >> (n - 1)) & 1;";
+                    sb.Append($"{{ {Ea(i)}unsigned n = {count}; if (n) {{ {T} a = {Read(i, 0, size)}, b = {Read(i, 1, size)}, r; {body} " +
+                              $"{Write(i, 0, size, "r")} zf = r == 0; sf = ({ST})r < 0; pf = PF8(r); of = ({ST})(r ^ a) < 0; }} }}");
+                    return;
+                }
+            case Mnemonic.Rcr: case Mnemonic.Rcl:
+                {
+                    int size = OpSize(i, 0), bits = size * 8, mask = size == 8 ? 63 : 31;
+                    string T = U(size), ST = S(size);
+                    string count = i.OpCount == 1 ? "1" : IsImm(i.Op1Kind) ? $"{(int)(i.GetImmediate(1) & (ulong)mask)}" : $"((unsigned)(uint8_t)c->rcx & {mask})";
+                    // Through the carry: bits + 1 positions, one at a time (the count is almost always 1).
+                    string step = i.Mnemonic == Mnemonic.Rcr
+                        ? $"uint8_t o = a & 1; a = ({T})((a >> 1) | (({T})cf << {bits - 1})); cf = o;"
+                        : $"uint8_t o = (a >> {bits - 1}) & 1; a = ({T})((a << 1) | cf); cf = o;";
+                    string ofx = i.Mnemonic == Mnemonic.Rcr ? $"of = (uint8_t)(((a0 >> {bits - 1}) & 1) ^ c0);" : $"of = (uint8_t)(((a >> {bits - 1}) & 1) ^ cf);";
+                    sb.Append($"{{ {Ea(i)}unsigned n = {count}{(size < 4 ? $" % {bits + 1}" : "")}; if (n) {{ {T} a = {Read(i, 0, size)}, a0 = a; uint8_t c0 = cf; (void)a0; (void)c0; " +
+                              $"for (unsigned k = 0; k < n; k++) {{ {step} }} {Write(i, 0, size, "a")} {ofx} }} }}");
                     return;
                 }
 
@@ -493,6 +647,8 @@ sealed class Emitter
                 EmitSse(i);
                 return;
         }
+        // A processor without 3DNow! (what rt_cpuid reports) faults on it: only a guarded probe runs one.
+        if (i.Encoding == EncodingKind.D3NOW) { sb.Append($"rt_trap(c, {Hex(i.IP)});"); return; }
         if (i.Mnemonic.ToString().StartsWith('F')) { EmitX87(i); return; }
         EmitSse(i);
     }
@@ -614,6 +770,9 @@ sealed class Emitter
             case (Mnemonic.Div, 1):
                 sb.Append($"{{ {e}uint8_t d = {src}; if (!d) rt_divide_error(c, {Hex(i.IP)}); uint16_t n = (uint16_t)c->rax; c->rax = (c->rax & ~0xFFFFull) | (uint16_t)(((n % d) << 8) | (uint8_t)(n / d)); }}");
                 return;
+            case (Mnemonic.Imul, 1):
+                sb.Append($"{{ {e}int16_t p = (int16_t)((int8_t)c->rax * (int8_t){src}); c->rax = (c->rax & ~0xFFFFull) | (uint16_t)p; cf = of = p != (int8_t)p; }}");
+                return;
             case (Mnemonic.Mul, 1):
                 sb.Append($"{{ {e}uint16_t p = (uint16_t)((uint8_t)c->rax * {src}); c->rax = (c->rax & ~0xFFFFull) | p; cf = of = (p >> 8) != 0; }}");
                 return;
@@ -669,7 +828,20 @@ sealed class Emitter
             Mnemonic.Stosb => "rt_stos(c, 1", Mnemonic.Stosw => "rt_stos(c, 2", Mnemonic.Stosd => "rt_stos(c, 4", Mnemonic.Stosq => "rt_stos(c, 8",
             _ => "",
         };
-        if (fn != "") { sb.Append($"{fn}, {(rep ? 1 : 0)});"); return; }
+        if (fn != "")
+        {
+            if (dfLocal) sb.Append($"if (df) {fn.Replace("rt_movs", "rt_movs_down").Replace("rt_stos", "rt_stos_down")}, {(rep ? 1 : 0)}); else {fn}, {(rep ? 1 : 0)});");
+            else sb.Append($"{fn}, {(rep ? 1 : 0)});");
+            return;
+        }
+        if (i.Mnemonic == Mnemonic.Cmpsd && i.HasRepePrefix)
+        {
+            string step = dfLocal ? "(df ? (uint64_t)-4 : 4)" : "4";
+            string cnt = W == 4 ? "(uint32_t)c->rcx" : "c->rcx";
+            sb.Append($"{{ if ({cnt} != 0) {{ uint32_t a, b; do {{ a = LD32(c->rsi); b = LD32(c->rdi); c->rsi += {step}; c->rdi += {step}; c->rcx--; }} " +
+                      $"while (a == b && {cnt} != 0); uint32_t r = a - b; FL_SUB(int32_t, a, b, r); }} }}");
+            return;
+        }
         if (i.Mnemonic == Mnemonic.Cmpsb && i.HasRepePrefix)
         {
             sb.Append("{ uint8_t a = 0, b = 0; int any = rt_repe_cmpsb(c, &a, &b); if (any) { uint8_t r = a - b; FL_SUB(int8_t, a, b, r); } }");
@@ -691,8 +863,18 @@ sealed class Emitter
         return r - Register.XMM0;
     }
 
-    /// <summary>A 128-bit source operand (register or memory) as an Xmm value.</summary>
-    string XSrc(in Instruction i, int op) => i.GetOpKind(op) == OpKind.Register ? $"c->xmm[{X(i.GetOpRegister(op))}]" : "LDX(ea)";
+    static bool IsMm(Register r) => r >= Register.MM0 && r <= Register.MM7;
+
+    /// <summary>An xmm register, or an mm register: MMX code runs on the same lanes, half as many.</summary>
+    static string V(Register r) =>
+        r.IsXMM() ? $"c->xmm[{r - Register.XMM0}]" : IsMm(r) ? $"c->mmx[{r - Register.MM0}]" : throw new NotSupportedException($"expected xmm, got {r}");
+
+    /// <summary>The bytes of the instruction's vector: 8 for MMX, else 16.</summary>
+    static int VBytes(in Instruction i) => i.Op0Kind == OpKind.Register && IsMm(i.Op0Register) ? 8 : 16;
+
+    /// <summary>A vector source operand (register or memory) as an Xmm value; a narrower memory operand fills the low lanes.</summary>
+    string XSrc(in Instruction i, int op) => i.GetOpKind(op) == OpKind.Register ? V(i.GetOpRegister(op))
+        : i.MemorySize.GetSize() switch { 8 => "LDQX(ea)", 4 => "LDDX(ea)", _ => "LDX(ea)" };
 
     string F32Src(in Instruction i, int op) => i.GetOpKind(op) == OpKind.Register ? $"c->xmm[{X(i.GetOpRegister(op))}].f32[0]" : "LDF(ea)";
     string F64Src(in Instruction i, int op) => i.GetOpKind(op) == OpKind.Register ? $"c->xmm[{X(i.GetOpRegister(op))}].f64[0]" : "LDD(ea)";
@@ -701,8 +883,10 @@ sealed class Emitter
     {
         string e = Ea(i);
         var op0 = i.Op0Register;
-        string D() => $"c->xmm[{X(op0)}]";
+        string D() => V(op0);
         bool dReg = i.Op0Kind == OpKind.Register && i.Op0Register.IsXMM();
+        bool dMm = i.Op0Kind == OpKind.Register && IsMm(i.Op0Register);
+        int vb = VBytes(i);
         switch (i.Mnemonic)
         {
             case Mnemonic.Movaps: case Mnemonic.Movups: case Mnemonic.Movdqa: case Mnemonic.Movdqu: case Mnemonic.Movapd: case Mnemonic.Movupd:
@@ -720,16 +904,20 @@ sealed class Emitter
                 else sb.Append($"{D()}.u64[0] = c->xmm[{X(i.Op1Register)}].u64[0];");
                 return;
             case Mnemonic.Movd:
-                if (dReg) sb.Append($"{{ {e}Xmm t = {{}}; t.u32[0] = {Read(i, 1, 4)}; {D()} = t; }}");
-                else sb.Append($"{{ {e}{Write(i, 0, 4, $"c->xmm[{X(i.Op1Register)}].u32[0]")} }}");
+                if (dReg || dMm) sb.Append($"{{ {e}Xmm t = {{}}; t.u32[0] = {Read(i, 1, 4)}; {D()} = t; }}");
+                else sb.Append($"{{ {e}{Write(i, 0, 4, $"{V(i.Op1Register)}.u32[0]")} }}");
                 return;
             case Mnemonic.Movq:
-                if (dReg)
+                if (dReg || dMm)
                 {
-                    string src = i.Op1Kind == OpKind.Register && i.Op1Register.IsXMM() ? $"c->xmm[{X(i.Op1Register)}].u64[0]" : Read(i, 1, 8);
+                    string src = i.Op1Kind == OpKind.Register && (i.Op1Register.IsXMM() || IsMm(i.Op1Register)) ? $"{V(i.Op1Register)}.u64[0]" : Read(i, 1, 8);
                     sb.Append($"{{ {e}Xmm t = {{}}; t.u64[0] = {src}; {D()} = t; }}");
                 }
-                else sb.Append($"{{ {e}{Write(i, 0, 8, $"c->xmm[{X(i.Op1Register)}].u64[0]")} }}");
+                else sb.Append($"{{ {e}{Write(i, 0, 8, $"{V(i.Op1Register)}.u64[0]")} }}");
+                return;
+            case Mnemonic.Movntq: sb.Append($"{{ {e}ST64(ea, {V(i.Op1Register)}.u64[0]); }}"); return;
+            case Mnemonic.Movntps: case Mnemonic.Movntpd: case Mnemonic.Movntdq:
+                sb.Append($"{{ {e}STX(ea, c->xmm[{X(i.Op1Register)}]); }}");
                 return;
             case Mnemonic.Movlps: case Mnemonic.Movlpd:
                 if (dReg) sb.Append($"{{ {e}{D()}.u64[0] = LD64(ea); }}");
@@ -749,6 +937,20 @@ sealed class Emitter
             case Mnemonic.Minss: sb.Append($"{{ {e}float a = {D()}.f32[0], b = {F32Src(i, 1)}; {D()}.f32[0] = a < b ? a : b; }}"); return;
             case Mnemonic.Maxss: sb.Append($"{{ {e}float a = {D()}.f32[0], b = {F32Src(i, 1)}; {D()}.f32[0] = a > b ? a : b; }}"); return;
             case Mnemonic.Sqrtss: sb.Append($"{{ {e}{D()}.f32[0] = __builtin_sqrtf({F32Src(i, 1)}); }}"); return;
+            // The reciprocals, exactly (the processor's are 12-bit approximations).
+            case Mnemonic.Rsqrtss: sb.Append($"{{ {e}{D()}.f32[0] = 1.0f / __builtin_sqrtf({F32Src(i, 1)}); }}"); return;
+            case Mnemonic.Rcpss: sb.Append($"{{ {e}{D()}.f32[0] = 1.0f / {F32Src(i, 1)}; }}"); return;
+            case Mnemonic.Rsqrtps: case Mnemonic.Rcpps: case Mnemonic.Sqrtps:
+                {
+                    string fn = i.Mnemonic switch
+                    {
+                        Mnemonic.Rsqrtps => "1.0f / __builtin_sqrtf(s.f32[k])", Mnemonic.Rcpps => "1.0f / s.f32[k]", _ => "__builtin_sqrtf(s.f32[k])",
+                    };
+                    sb.Append($"{{ {e}Xmm s = {XSrc(i, 1)}; for (int k = 0; k < 4; k++) {D()}.f32[k] = {fn}; }}");
+                    return;
+                }
+            case Mnemonic.Sqrtpd:
+                sb.Append($"{{ {e}Xmm s = {XSrc(i, 1)}; for (int k = 0; k < 2; k++) {D()}.f64[k] = __builtin_sqrt(s.f64[k]); }}"); return;
             case Mnemonic.Addsd: sb.Append($"{{ {e}{D()}.f64[0] = {D()}.f64[0] + {F64Src(i, 1)}; }}"); return;
             case Mnemonic.Subsd: sb.Append($"{{ {e}{D()}.f64[0] = {D()}.f64[0] - {F64Src(i, 1)}; }}"); return;
             case Mnemonic.Mulsd: sb.Append($"{{ {e}{D()}.f64[0] = {D()}.f64[0] * {F64Src(i, 1)}; }}"); return;
@@ -793,6 +995,8 @@ sealed class Emitter
                 sb.Append($"{{ {e}double a = {D()}.f64[0], b = {F64Src(i, 1)}; {D()}.u64[0] = FCMP_PRED(a, b, {i.GetImmediate(2)}) ? ~0ull : 0; }}"); return;
             case Mnemonic.Cmpps:
                 sb.Append($"{{ {e}Xmm s = {XSrc(i, 1)}; for (int k = 0; k < 4; k++) {D()}.u32[k] = FCMP_PRED({D()}.f32[k], s.f32[k], {i.GetImmediate(2)}) ? 0xFFFFFFFFu : 0; }}"); return;
+            case Mnemonic.Cmppd:
+                sb.Append($"{{ {e}Xmm s = {XSrc(i, 1)}; for (int k = 0; k < 2; k++) {D()}.u64[k] = FCMP_PRED({D()}.f64[k], s.f64[k], {i.GetImmediate(2)}) ? ~0ull : 0; }}"); return;
 
             case Mnemonic.Cvtsi2ss:
                 {
@@ -829,6 +1033,16 @@ sealed class Emitter
                 return;
             case Mnemonic.Cvtpd2ps:
                 sb.Append($"{{ {e}Xmm s = {XSrc(i, 1)}; Xmm t = {{}}; t.f32[0] = (float)s.f64[0]; t.f32[1] = (float)s.f64[1]; {D()} = t; }}"); return;
+            case Mnemonic.Cvtdq2pd:
+                sb.Append($"{{ {e}Xmm s = {XSrc(i, 1)}; {D()}.f64[0] = (double)s.i32[0]; {D()}.f64[1] = (double)s.i32[1]; }}"); return;
+            case Mnemonic.Cvtpi2ps:
+                sb.Append($"{{ {e}Xmm s = {XSrc(i, 1)}; {D()}.f32[0] = (float)s.i32[0]; {D()}.f32[1] = (float)s.i32[1]; }}"); return;
+            case Mnemonic.Cvtps2pi: case Mnemonic.Cvttps2pi:
+                {
+                    string fn = i.Mnemonic == Mnemonic.Cvttps2pi ? "cvtt32" : "cvtr32";
+                    sb.Append($"{{ {e}Xmm s = {XSrc(i, 1)}; Xmm t = {{}}; t.u32[0] = {fn}((double)s.f32[0]); t.u32[1] = {fn}((double)s.f32[1]); {D()} = t; }}");
+                    return;
+                }
             case Mnemonic.Cvtdq2ps:
                 sb.Append($"{{ {e}Xmm s = {XSrc(i, 1)}; for (int k = 0; k < 4; k++) {D()}.f32[k] = (float)s.i32[k]; }}"); return;
             case Mnemonic.Cvtps2dq: case Mnemonic.Cvttps2dq:
@@ -852,6 +1066,12 @@ sealed class Emitter
                     sb.Append($"{{ {e}Xmm s = {XSrc(i, 1)}, d = {D()}; Xmm t; t.u32[0] = d.u32[{m & 3}]; t.u32[1] = d.u32[{(m >> 2) & 3}]; t.u32[2] = s.u32[{(m >> 4) & 3}]; t.u32[3] = s.u32[{(m >> 6) & 3}]; {D()} = t; }}");
                     return;
                 }
+            case Mnemonic.Shufpd:
+                {
+                    ulong m = i.GetImmediate(2);
+                    sb.Append($"{{ {e}Xmm s = {XSrc(i, 1)}, d = {D()}; Xmm t; t.u64[0] = d.u64[{m & 1}]; t.u64[1] = s.u64[{(m >> 1) & 1}]; {D()} = t; }}");
+                    return;
+                }
             case Mnemonic.Pshufd:
                 {
                     ulong m = i.GetImmediate(2);
@@ -867,7 +1087,7 @@ sealed class Emitter
                         Mnemonic.Punpcklwd => ("u16", 0), Mnemonic.Punpckhwd => ("u16", 1),
                         Mnemonic.Punpckldq => ("u32", 0), _ => ("u32", 1),
                     };
-                    int n = lane == "u8" ? 16 : lane == "u16" ? 8 : 4;
+                    int n = (lane == "u8" ? 16 : lane == "u16" ? 8 : 4) * vb / 16;
                     sb.Append($"{{ {e}Xmm s = {XSrc(i, 1)}, d = {D()}; Xmm t; for (int k = 0; k < {n / 2}; k++) {{ t.{lane}[2 * k] = d.{lane}[{half * n / 2} + k]; t.{lane}[2 * k + 1] = s.{lane}[{half * n / 2} + k]; }} {D()} = t; }}");
                     return;
                 }
@@ -876,7 +1096,7 @@ sealed class Emitter
                 {
                     string name = i.Mnemonic.ToString();
                     string lane = name[^1] switch { 'b' => "u8", 'w' => "u16", 'd' => "u32", _ => "u64" };
-                    int n = lane switch { "u8" => 16, "u16" => 8, "u32" => 4, _ => 2 };
+                    int n = lane switch { "u8" => 16, "u16" => 8, "u32" => 4, _ => 2 } * vb / 16;
                     string op = name.StartsWith("Padd") ? "+" : "-";
                     sb.Append($"{{ {e}Xmm s = {XSrc(i, 1)}; for (int k = 0; k < {n}; k++) {D()}.{lane}[k] = {D()}.{lane}[k] {op} s.{lane}[k]; }}");
                     return;
@@ -887,28 +1107,46 @@ sealed class Emitter
                     string name = i.Mnemonic.ToString();
                     var (u, s, n) = name[^1] switch { 'b' => ("u8", "i8", 16), 'w' => ("u16", "i16", 8), _ => ("u32", "i32", 4) };
                     string cmp = name.StartsWith("Pcmpeq") ? $"{D()}.{u}[k] == s.{u}[k]" : $"{D()}.{s}[k] > s.{s}[k]";
-                    sb.Append($"{{ {e}Xmm s = {XSrc(i, 1)}; for (int k = 0; k < {n}; k++) {D()}.{u}[k] = ({cmp}) ? ~0 : 0; }}");
+                    sb.Append($"{{ {e}Xmm s = {XSrc(i, 1)}; for (int k = 0; k < {n * vb / 16}; k++) {D()}.{u}[k] = ({cmp}) ? ~0 : 0; }}");
                     return;
                 }
             case Mnemonic.Pmullw:
-                sb.Append($"{{ {e}Xmm s = {XSrc(i, 1)}; for (int k = 0; k < 8; k++) {D()}.u16[k] = (uint16_t)((int32_t){D()}.i16[k] * s.i16[k]); }}"); return;
+                sb.Append($"{{ {e}Xmm s = {XSrc(i, 1)}; for (int k = 0; k < {8 * vb / 16}; k++) {D()}.u16[k] = (uint16_t)((int32_t){D()}.i16[k] * s.i16[k]); }}"); return;
             case Mnemonic.Pmulhw:
-                sb.Append($"{{ {e}Xmm s = {XSrc(i, 1)}; for (int k = 0; k < 8; k++) {D()}.u16[k] = (uint16_t)(((int32_t){D()}.i16[k] * s.i16[k]) >> 16); }}"); return;
+                sb.Append($"{{ {e}Xmm s = {XSrc(i, 1)}; for (int k = 0; k < {8 * vb / 16}; k++) {D()}.u16[k] = (uint16_t)(((int32_t){D()}.i16[k] * s.i16[k]) >> 16); }}"); return;
             case Mnemonic.Pmulhuw:
-                sb.Append($"{{ {e}Xmm s = {XSrc(i, 1)}; for (int k = 0; k < 8; k++) {D()}.u16[k] = (uint16_t)(((uint32_t){D()}.u16[k] * s.u16[k]) >> 16); }}"); return;
+                sb.Append($"{{ {e}Xmm s = {XSrc(i, 1)}; for (int k = 0; k < {8 * vb / 16}; k++) {D()}.u16[k] = (uint16_t)(((uint32_t){D()}.u16[k] * s.u16[k]) >> 16); }}"); return;
+            case Mnemonic.Paddsb: case Mnemonic.Paddsw: case Mnemonic.Paddusb: case Mnemonic.Paddusw:
+            case Mnemonic.Psubsb: case Mnemonic.Psubsw: case Mnemonic.Psubusb: case Mnemonic.Psubusw:
+                {
+                    string name = i.Mnemonic.ToString();
+                    bool uns = name.Contains("us"), w = name[^1] == 'w';
+                    string lane = uns ? (w ? "u16" : "u8") : (w ? "i16" : "i8");
+                    string sat = uns ? (w ? "SATU16" : "SATU8") : (w ? "SATI16" : "SATI8");
+                    string op = name.StartsWith("Padd") ? "+" : "-";
+                    sb.Append($"{{ {e}Xmm s = {XSrc(i, 1)}; for (int k = 0; k < {(w ? 8 : 16) * vb / 16}; k++) {D()}.{lane}[k] = {sat}((int32_t){D()}.{lane}[k] {op} (int32_t)s.{lane}[k]); }}");
+                    return;
+                }
+            case Mnemonic.Pmaxsw: case Mnemonic.Pminsw:
+                {
+                    string op = i.Mnemonic == Mnemonic.Pmaxsw ? ">" : "<";
+                    sb.Append($"{{ {e}Xmm s = {XSrc(i, 1)}; for (int k = 0; k < {8 * vb / 16}; k++) {{ int16_t a = {D()}.i16[k], b = s.i16[k]; {D()}.i16[k] = a {op} b ? a : b; }} }}");
+                    return;
+                }
             case Mnemonic.Pmuludq:
                 sb.Append($"{{ {e}Xmm s = {XSrc(i, 1)}; Xmm d = {D()}; {D()}.u64[0] = (uint64_t)d.u32[0] * s.u32[0]; {D()}.u64[1] = (uint64_t)d.u32[2] * s.u32[2]; }}"); return;
             case Mnemonic.Packuswb:
-                sb.Append($"{{ {e}Xmm s = {XSrc(i, 1)}, d = {D()}; Xmm t; for (int k = 0; k < 8; k++) {{ t.u8[k] = SATU8(d.i16[k]); t.u8[8 + k] = SATU8(s.i16[k]); }} {D()} = t; }}"); return;
+                sb.Append($"{{ {e}Xmm s = {XSrc(i, 1)}, d = {D()}; Xmm t; for (int k = 0; k < {8 * vb / 16}; k++) {{ t.u8[k] = SATU8(d.i16[k]); t.u8[{8 * vb / 16} + k] = SATU8(s.i16[k]); }} {D()} = t; }}"); return;
             case Mnemonic.Packsswb:
-                sb.Append($"{{ {e}Xmm s = {XSrc(i, 1)}, d = {D()}; Xmm t; for (int k = 0; k < 8; k++) {{ t.i8[k] = SATI8(d.i16[k]); t.i8[8 + k] = SATI8(s.i16[k]); }} {D()} = t; }}"); return;
+                sb.Append($"{{ {e}Xmm s = {XSrc(i, 1)}, d = {D()}; Xmm t; for (int k = 0; k < {8 * vb / 16}; k++) {{ t.i8[k] = SATI8(d.i16[k]); t.i8[{8 * vb / 16} + k] = SATI8(s.i16[k]); }} {D()} = t; }}"); return;
             case Mnemonic.Packssdw:
-                sb.Append($"{{ {e}Xmm s = {XSrc(i, 1)}, d = {D()}; Xmm t; for (int k = 0; k < 4; k++) {{ t.i16[k] = SATI16(d.i32[k]); t.i16[4 + k] = SATI16(s.i32[k]); }} {D()} = t; }}"); return;
+                sb.Append($"{{ {e}Xmm s = {XSrc(i, 1)}, d = {D()}; Xmm t; for (int k = 0; k < {4 * vb / 16}; k++) {{ t.i16[k] = SATI16(d.i32[k]); t.i16[{4 * vb / 16} + k] = SATI16(s.i32[k]); }} {D()} = t; }}"); return;
             case Mnemonic.Psllw: case Mnemonic.Pslld: case Mnemonic.Psllq: case Mnemonic.Psrlw: case Mnemonic.Psrld: case Mnemonic.Psrlq:
             case Mnemonic.Psraw: case Mnemonic.Psrad:
                 {
                     string name = i.Mnemonic.ToString();
                     var (u, s, n, bits) = name[^1] switch { 'w' => ("u16", "i16", 8, 16), 'd' => ("u32", "i32", 4, 32), _ => ("u64", "i64", 2, 64) };
+                    n = n * vb / 16;
                     string cnt = IsImm(i.Op1Kind) ? $"{i.GetImmediate(1)}ull" : $"{XSrc(i, 1)}.u64[0]";
                     string body = name.StartsWith("Psll") ? $"{D()}.{u}[k] = n >= {bits} ? 0 : {D()}.{u}[k] << n;"
                         : name.StartsWith("Psrl") ? $"{D()}.{u}[k] = n >= {bits} ? 0 : {D()}.{u}[k] >> n;"
@@ -936,6 +1174,9 @@ sealed class Emitter
             case Mnemonic.Movmskps:
                 sb.Append(RegWrite(i.Op0Register, $"((c->xmm[{X(i.Op1Register)}].u32[0] >> 31) | ((c->xmm[{X(i.Op1Register)}].u32[1] >> 31) << 1) | ((c->xmm[{X(i.Op1Register)}].u32[2] >> 31) << 2) | ((c->xmm[{X(i.Op1Register)}].u32[3] >> 31) << 3))"));
                 return;
+            case Mnemonic.Movmskpd:
+                sb.Append(RegWrite(i.Op0Register, $"((c->xmm[{X(i.Op1Register)}].u64[0] >> 63) | ((c->xmm[{X(i.Op1Register)}].u64[1] >> 63) << 1))"));
+                return;
             case Mnemonic.Pmovmskb:
                 sb.Append($"{{ uint32_t m = 0; for (int k = 0; k < 16; k++) m |= (uint32_t)(c->xmm[{X(i.Op1Register)}].u8[k] >> 7) << k; {RegWrite(i.Op0Register, "m")} }}");
                 return;
@@ -946,9 +1187,13 @@ sealed class Emitter
     }
 
     // ── x87 ────────────────────────────────────────────────────────────────
-    // Only long-double library code uses it here; it runs on host doubles.
+    // On host doubles: long-double library code, and a 32-bit program's float
+    // returns, conversions, compares (fcom + fnstsw) and transcendentals.
 
     static int StIndex(Register r) => r - Register.ST0;
+
+    const string StoreEnv = "ST32(ea, c->fcw); ST32(ea + 4, x87_sw(c)); ST32(ea + 8, 0); ST32(ea + 12, 0); ST32(ea + 16, 0); ST32(ea + 20, 0); ST32(ea + 24, 0);";
+    const string LoadEnv = "c->fcw = LD16(ea); { uint16_t sw = LD16(ea + 4); c->fsw = (uint16_t)(sw & ~0x3800); c->ftop = (sw >> 11) & 7; }";
 
     void EmitX87(in Instruction i)
     {
@@ -1002,6 +1247,89 @@ sealed class Emitter
                     int k = StIndex(i.Op1Register);
                     string pop = i.Mnemonic is Mnemonic.Fucomip or Mnemonic.Fcomip ? " x87_pop(c);" : "";
                     sb.Append($"{{ double a = X87(c, 0), b = X87(c, {k}); FL_FCMP(a, b);{pop} }}");
+                    return;
+                }
+            case Mnemonic.Fstpnce:
+                sb.Append($"{{ X87(c, {StIndex(i.Op0Register)}) = X87(c, 0); x87_pop(c); }}");
+                return;
+            case Mnemonic.Fnstsw: case Mnemonic.Fstsw:
+                if (i.Op0Kind == OpKind.Register) sb.Append("c->rax = (c->rax & ~0xFFFFull) | x87_sw(c);");
+                else sb.Append($"{{ {e}ST16(ea, x87_sw(c)); }}");
+                return;
+            case Mnemonic.Fcom: case Mnemonic.Fcomp: case Mnemonic.Fcompp: case Mnemonic.Fucom: case Mnemonic.Fucomp:
+            case Mnemonic.Fucompp: case Mnemonic.Ficom: case Mnemonic.Ficomp: case Mnemonic.Ftst:
+                {
+                    string src;
+                    if (i.Mnemonic == Mnemonic.Ftst) src = "0.0";
+                    else if (HasMem(i))
+                    {
+                        int size = i.MemorySize.GetSize();
+                        src = i.Mnemonic is Mnemonic.Ficom or Mnemonic.Ficomp ? $"(double)({S(size)})LD{size * 8}(ea)"
+                            : size == 4 ? "(double)LDF(ea)" : "LDD(ea)";
+                    }
+                    else src = $"X87(c, {(i.OpCount >= 2 ? StIndex(i.Op1Register) : i.OpCount == 1 ? StIndex(i.Op0Register) : 1)})";
+                    string pops = i.Mnemonic is Mnemonic.Fcompp or Mnemonic.Fucompp ? " x87_pop(c); x87_pop(c);"
+                        : i.Mnemonic is Mnemonic.Fcomp or Mnemonic.Fucomp or Mnemonic.Ficomp ? " x87_pop(c);" : "";
+                    sb.Append($"{{ {e}x87_cc(c, X87(c, 0), {src});{pops} }}");
+                    return;
+                }
+            case Mnemonic.Fxam: sb.Append("x87_xam(c, X87(c, 0));"); return;
+            case Mnemonic.Fsqrt: sb.Append("X87(c, 0) = __builtin_sqrt(X87(c, 0));"); return;
+            case Mnemonic.Fsin: sb.Append("{ X87(c, 0) = __builtin_sin(X87(c, 0)); c->fsw &= ~0x0400; }"); return;
+            case Mnemonic.Fcos: sb.Append("{ X87(c, 0) = __builtin_cos(X87(c, 0)); c->fsw &= ~0x0400; }"); return;
+            case Mnemonic.Fsincos: sb.Append("{ double v = X87(c, 0); X87(c, 0) = __builtin_sin(v); x87_push(c, __builtin_cos(v)); c->fsw &= ~0x0400; }"); return;
+            case Mnemonic.Fptan: sb.Append("{ X87(c, 0) = __builtin_tan(X87(c, 0)); x87_push(c, 1.0); c->fsw &= ~0x0400; }"); return;
+            case Mnemonic.Fpatan: sb.Append("{ double x = X87(c, 0), y = X87(c, 1); x87_pop(c); X87(c, 0) = __builtin_atan2(y, x); }"); return;
+            case Mnemonic.Fyl2x: sb.Append("{ double x = X87(c, 0), y = X87(c, 1); x87_pop(c); X87(c, 0) = y * __builtin_log2(x); }"); return;
+            case Mnemonic.Fyl2xp1: sb.Append("{ double x = X87(c, 0), y = X87(c, 1); x87_pop(c); X87(c, 0) = y * (__builtin_log1p(x) / 0.6931471805599453); }"); return;
+            case Mnemonic.F2xm1: sb.Append("X87(c, 0) = __builtin_exp2(X87(c, 0)) - 1.0;"); return;
+            case Mnemonic.Fscale:
+                sb.Append("{ double s = __builtin_trunc(X87(c, 1)); X87(c, 0) = __builtin_ldexp(X87(c, 0), s > 65536 ? 65536 : s < -65536 ? -65536 : (int)s); }");
+                return;
+            case Mnemonic.Frndint: sb.Append("X87(c, 0) = x87_rndint(c, X87(c, 0));"); return;
+            case Mnemonic.Fprem: sb.Append("x87_prem(c, 0);"); return;
+            case Mnemonic.Fprem1: sb.Append("x87_prem(c, 1);"); return;
+            case Mnemonic.Fldpi: sb.Append("x87_push(c, 3.141592653589793);"); return;
+            case Mnemonic.Fldl2e: sb.Append("x87_push(c, 1.4426950408889634);"); return;
+            case Mnemonic.Fldl2t: sb.Append("x87_push(c, 3.3219280948873622);"); return;
+            case Mnemonic.Fldln2: sb.Append("x87_push(c, 0.6931471805599453);"); return;
+            case Mnemonic.Fldlg2: sb.Append("x87_push(c, 0.30102999566398120);"); return;
+            case Mnemonic.Fiadd: case Mnemonic.Fisub: case Mnemonic.Fisubr: case Mnemonic.Fimul: case Mnemonic.Fidiv: case Mnemonic.Fidivr:
+                {
+                    int size = i.MemorySize.GetSize();
+                    string v = $"(double)({S(size)})LD{size * 8}(ea)";
+                    string expr = i.Mnemonic switch
+                    {
+                        Mnemonic.Fiadd => $"X87(c, 0) + {v}", Mnemonic.Fisub => $"X87(c, 0) - {v}", Mnemonic.Fisubr => $"{v} - X87(c, 0)",
+                        Mnemonic.Fimul => $"X87(c, 0) * {v}", Mnemonic.Fidiv => $"X87(c, 0) / {v}", _ => $"{v} / X87(c, 0)",
+                    };
+                    sb.Append($"{{ {e}X87(c, 0) = {expr}; }}");
+                    return;
+                }
+            case Mnemonic.Fnclex: case Mnemonic.Fclex: sb.Append("c->fsw &= 0x7f00;"); return;
+            case Mnemonic.Fninit: case Mnemonic.Finit: sb.Append("{ c->fcw = 0x037f; c->fsw = 0; c->ftop = 0; }"); return;
+            // The 32-bit protected-mode environment (28 bytes); storing it masks every exception.
+            case Mnemonic.Fnstenv: case Mnemonic.Fstenv:
+                sb.Append($"{{ {e}{StoreEnv} c->fcw |= 0x3f; }}");
+                return;
+            case Mnemonic.Fldenv:
+                sb.Append($"{{ {e}{LoadEnv} }}");
+                return;
+            case Mnemonic.Fnsave: case Mnemonic.Fsave:
+                sb.Append($"{{ {e}{StoreEnv} for (int k = 0; k < 8; k++) rt_st80(ea + 28 + 10 * k, X87(c, k)); c->fcw = 0x037f; c->fsw = 0; c->ftop = 0; }}");
+                return;
+            case Mnemonic.Frstor:
+                sb.Append($"{{ {e}{LoadEnv} for (int k = 0; k < 8; k++) X87(c, k) = rt_ld80(ea + 28 + 10 * k); }}");
+                return;
+            case Mnemonic.Fcmovb: case Mnemonic.Fcmove: case Mnemonic.Fcmovbe: case Mnemonic.Fcmovu:
+            case Mnemonic.Fcmovnb: case Mnemonic.Fcmovne: case Mnemonic.Fcmovnbe: case Mnemonic.Fcmovnu:
+                {
+                    string cond = i.Mnemonic switch
+                    {
+                        Mnemonic.Fcmovb => "cf", Mnemonic.Fcmove => "zf", Mnemonic.Fcmovbe => "(cf|zf)", Mnemonic.Fcmovu => "pf",
+                        Mnemonic.Fcmovnb => "!cf", Mnemonic.Fcmovne => "!zf", Mnemonic.Fcmovnbe => "!(cf|zf)", _ => "!pf",
+                    };
+                    sb.Append($"if ({cond}) X87(c, 0) = X87(c, {StIndex(i.Op1Register)});");
                     return;
                 }
             case Mnemonic.Fchs: sb.Append("X87(c, 0) = -X87(c, 0);"); return;

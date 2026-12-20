@@ -1,11 +1,12 @@
 // recomp.h -- what code lifted by tools/x86-recomp compiles against.
 //
-// The guest is an x86-64 Linux program whose machine code has been
-// translated to C++ ahead of time. Its memory is the host's own: the image is
-// mapped at the addresses it was linked for and its heap comes from the
-// host's malloc, so a guest pointer is a host pointer (both are LP64 and
-// little-endian). What the guest has that the host does not is its register
-// file, which lives in a Ctx, one per guest thread.
+// The guest is an x86 program (an x86-64 Linux program, or a 32- or 64-bit
+// Windows one) whose machine code has been translated to C++ ahead of time.
+// Its memory is the host's own: the image is mapped at the addresses it was
+// linked (or lifted) for, so a guest pointer is a host pointer -- a 32-bit
+// guest's memory lies in the host's low 4 GB, and its 32-bit values are kept
+// zero-extended in the registers. What the guest has that the host does not
+// is its register file, which lives in a Ctx, one per guest thread.
 //
 // Everything here is generic: nothing names a game.
 
@@ -42,6 +43,8 @@ struct Ctx {
     uint16_t fcw;
     uint32_t ftop;
     double st[8];
+    uint16_t fsw;             // x87 condition codes (C0-C3); TOP is ftop
+    alignas(16) Xmm mmx[8];   // MMX registers, in the low 8 bytes (kept apart from st[])
     /* Runtime-private from here on. */
     uint64_t cur_fn;          // the lifted function last entered, for crash reports
     RtThread* thread;
@@ -59,6 +62,13 @@ struct RecompReloc { uint64_t addr; uint32_t type; uint64_t value; uint64_t size
  * registered replacement, or to the lifted original. */
 struct RecompReplacement { const char* name; uint64_t va; RecompFn* slot; RecompFn original; };
 
+/* A module of a program the runtime loads itself (a Windows program and the
+ * DLLs lifted with it): its file, relative to the program's folder; the base
+ * it was lifted for, which is where the runtime maps it (relocating it from
+ * its preferred base, as the Windows loader would); its entry point (0 when
+ * it has none); and the build it was lifted from. */
+struct RecompModule { const char* path; uint64_t base, preferred_base, size, entry; const char* build_id; };
+
 /* Everything the lifter knows about the program, registered by the library
  * holding its lifted code when it is loaded. */
 struct RecompProgram {
@@ -74,6 +84,13 @@ struct RecompProgram {
     uint64_t entry;
     const char* build_id;
     uint64_t code_lo, code_hi;
+    /* A Windows program (zero for an ELF): its word size, its modules (the
+     * program first), and the range its imports' addresses (each import's
+     * plt) are in -- the runtime writes those into the import slots. */
+    uint32_t bits;
+    const RecompModule* modules;
+    size_t module_count;
+    uint64_t thunk_lo, thunk_hi;
 };
 void rt_register_program(const RecompProgram* p);
 
@@ -99,6 +116,10 @@ RECOMP_INLINE void wr(uint64_t a, T v) { __builtin_memcpy((void*)(uintptr_t)a, &
 #define LDF(a) rd<float>(a)
 #define LDD(a) rd<double>(a)
 #define LDX(a) rd<Xmm>(a)
+RECOMP_INLINE Xmm ldq_x(uint64_t a) { Xmm t = {}; t.u64[0] = rd<uint64_t>(a); return t; }
+#define LDQX(a) ldq_x(a)
+RECOMP_INLINE Xmm ldd_x(uint64_t a) { Xmm t = {}; t.u32[0] = rd<uint32_t>(a); return t; }
+#define LDDX(a) ldd_x(a)
 #define ST8(a, v) wr<uint8_t>((a), (v))
 #define ST16(a, v) wr<uint16_t>((a), (v))
 #define ST32(a, v) wr<uint32_t>((a), (v))
@@ -155,12 +176,47 @@ RECOMP_INLINE uint64_t cvtr64(double v) { return cvtt64(__builtin_rint(v)); }
 RECOMP_INLINE uint8_t SATU8(int16_t v) { return v < 0 ? 0 : v > 255 ? 255 : (uint8_t)v; }
 RECOMP_INLINE int8_t SATI8(int16_t v) { return v < -128 ? -128 : v > 127 ? 127 : (int8_t)v; }
 RECOMP_INLINE int16_t SATI16(int32_t v) { return v < -32768 ? -32768 : v > 32767 ? 32767 : (int16_t)v; }
+RECOMP_INLINE uint16_t SATU16(int32_t v) { return v < 0 ? 0 : v > 65535 ? 65535 : (uint16_t)v; }
 
-/* ── x87, on host doubles (only long-double library code uses it) ───────── */
+/* ── x87, on host doubles ─────────────────────────────────────────────────
+ * The 80-bit registers are kept as doubles: what an x86-64 program's long
+ * double code and a 32-bit program's float returns and conversions need. */
 
 #define X87(c, i) ((c)->st[((c)->ftop + (i)) & 7])
 RECOMP_INLINE void x87_push(Ctx* c, double v) { c->ftop = (c->ftop - 1) & 7; c->st[c->ftop] = v; }
 RECOMP_INLINE void x87_pop(Ctx* c) { c->ftop = (c->ftop + 1) & 7; }
+/* A compare sets C3 (bit 14), C2 (bit 10) and C0 (bit 8) of the status word:
+ * greater none, less C0, equal C3, unordered all three. */
+RECOMP_INLINE void x87_cc(Ctx* c, double a, double b) {
+    uint16_t cc = (a != a || b != b) ? 0x4500 : a < b ? 0x0100 : a == b ? 0x4000 : 0;
+    c->fsw = (uint16_t)((c->fsw & ~0x4700) | cc);
+}
+RECOMP_INLINE uint16_t x87_sw(Ctx* c) { return (uint16_t)((c->fsw & ~0x3800) | ((c->ftop & 7) << 11)); }
+/* fxam: the class of ST0 in C3, C2, C0 and its sign in C1 (no register is ever reported empty). */
+RECOMP_INLINE void x87_xam(Ctx* c, double v) {
+    uint16_t cc = v != v ? 0x0100 : __builtin_isinf(v) ? 0x0500 : v == 0 ? 0x4000
+                : __builtin_fabs(v) < 2.2250738585072014e-308 ? 0x4400 : 0x0400;
+    if (__builtin_signbit(v)) cc |= 0x0200;
+    c->fsw = (uint16_t)((c->fsw & ~0x4700) | cc);
+}
+/* frndint: by the control word's rounding mode. */
+RECOMP_INLINE double x87_rndint(Ctx* c, double v) {
+    switch ((c->fcw >> 10) & 3) {
+    case 0: return __builtin_rint(v);
+    case 1: return __builtin_floor(v);
+    case 2: return __builtin_ceil(v);
+    default: return __builtin_trunc(v);
+    }
+}
+/* fprem (truncating) and fprem1 (IEEE): the remainder, always complete (C2
+ * clear), and the quotient's low bits in C0, C3, C1. */
+RECOMP_INLINE void x87_prem(Ctx* c, int ieee) {
+    double a = X87(c, 0), b = X87(c, 1);
+    double q = ieee ? __builtin_rint(a / b) : __builtin_trunc(a / b);
+    unsigned qb = (unsigned)__builtin_fmod(__builtin_fabs(q), 8.0);
+    X87(c, 0) = ieee ? __builtin_remainder(a, b) : __builtin_fmod(a, b);
+    c->fsw = (uint16_t)((c->fsw & ~0x4700) | ((qb & 4) ? 0x0100 : 0) | ((qb & 2) ? 0x4000 : 0) | ((qb & 1) ? 0x0200 : 0));
+}
 double rt_ld80(uint64_t a);
 void rt_st80(uint64_t a, double v);
 uint64_t x87_round(Ctx* c, double v, int size);
@@ -177,6 +233,14 @@ RECOMP_NORETURN void rt_missing_import(Ctx* c, const char* name);
 RECOMP_NORETURN void rt_unimpl(Ctx* c, uint64_t at);
 void rt_movs(Ctx* c, int size, int rep);
 void rt_stos(Ctx* c, int size, int rep);
+/* The same with the direction flag set: from high addresses down. */
+void rt_movs_down(Ctx* c, int size, int rep);
+void rt_stos_down(Ctx* c, int size, int rep);
+/* cpuid with leaf eax: a processor with what the lifter translates -- SSE,
+ * SSE2, MMX, CMOV, CX8, FXSR, TSC -- and nothing it does not. */
+void rt_cpuid(Ctx* c);
+/* rdtsc: a monotonic count in edx:eax. */
+void rt_rdtsc(Ctx* c);
 int rt_repe_cmpsb(Ctx* c, uint8_t* a, uint8_t* b);
 int rt_repne_scasb(Ctx* c, uint8_t* a, uint8_t* b);
 
