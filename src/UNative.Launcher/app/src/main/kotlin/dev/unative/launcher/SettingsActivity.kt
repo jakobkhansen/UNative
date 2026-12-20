@@ -2,8 +2,8 @@
 //
 //   Accounts      Steam and GOG: sign in (LoginActivity, GogLoginActivity) and
 //                 out. One at a time; see CloudAccount.
-//   Cloud saves   download before a game starts, upload after it exits
-//                 (SettingsStore.autoPull / autoPush; GameLauncher acts on them).
+//   Cloud saves   one switch: download before a game starts and upload after
+//                 it exits (SettingsStore.cloudSync; GameLauncher acts on it).
 //   Storage       what each game takes, and the build cache, which can go.
 //   Support       the logs.
 //   About         the version, and the licences of what ships (assets/notices).
@@ -293,16 +293,10 @@ class SettingsActivity : PadActivity() {
 
             item { SectionHeader(stringResource(R.string.gs_cloud)) }
             item {
-                var v by remember { mutableStateOf(settings.autoPull) }
-                ToggleRow(stringResource(R.string.gs_auto_pull), v, {
-                    v = it; settings.autoPull = it; LauncherLog.log("Settings: auto-pull → $it")
-                }, subtitle = stringResource(R.string.gs_auto_pull_subtitle))
-            }
-            item {
-                var v by remember { mutableStateOf(settings.autoPush) }
-                ToggleRow(stringResource(R.string.gs_auto_push), v, {
-                    v = it; settings.autoPush = it; LauncherLog.log("Settings: auto-push → $it")
-                }, subtitle = stringResource(R.string.gs_auto_push_subtitle))
+                var v by remember { mutableStateOf(settings.cloudSync) }
+                ToggleRow(stringResource(R.string.gs_cloud_sync), v, {
+                    v = it; settings.cloudSync = it; LauncherLog.log("Settings: cloud sync → $it")
+                }, subtitle = stringResource(R.string.gs_cloud_sync_subtitle))
             }
 
             item { SectionHeader(stringResource(R.string.gs_storage)) }

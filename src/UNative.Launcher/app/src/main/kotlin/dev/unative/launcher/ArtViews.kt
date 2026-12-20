@@ -134,25 +134,31 @@ fun HeroBackdrop(game: Game?, dim: Float, modifier: Modifier = Modifier, fadeSta
 /**
  * The title logo, or the game's name in large type when there is none.
  *
- * Behind it, a soft light silhouette of itself (Android 12+, where blur
- * exists): some logos are dark-on-transparent and would vanish into a
- * darkened hero otherwise.
+ * With [glow] (Android 12+, where blur exists), a soft light silhouette of
+ * itself behind it, to lift it off a darkened hero. Without, it is drawn as
+ * Steam draws it: on the hero art it was made for (see [HeroHeader]).
  */
 @Composable
-fun GameLogo(game: Game, maxHeight: Dp, modifier: Modifier = Modifier) {
+fun GameLogo(
+    game: Game,
+    maxHeight: Dp,
+    modifier: Modifier = Modifier,
+    alignment: Alignment = Alignment.CenterStart,
+    glow: Boolean = true,
+) {
     val context = LocalContext.current
     val url = remember(game.id) { GameArt.url(game, ArtKind.LOGO) }
     var failed by remember(game.id) { mutableStateOf(url == null) }
     if (!failed) {
-        Box(modifier) {
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+        Box(modifier, contentAlignment = alignment) {
+            if (glow && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
                 AsyncImage(
                     model = url,
                     contentDescription = null,
                     imageLoader = GameArt.loader(context),
                     modifier = Modifier.height(maxHeight).blur(14.dp, BlurredEdgeTreatment.Unbounded),
                     contentScale = ContentScale.Fit,
-                    alignment = Alignment.CenterStart,
+                    alignment = alignment,
                     colorFilter = ColorFilter.tint(Color.White.copy(alpha = 0.45f)),
                 )
             }
@@ -162,7 +168,7 @@ fun GameLogo(game: Game, maxHeight: Dp, modifier: Modifier = Modifier) {
                 imageLoader = GameArt.loader(context),
                 modifier = Modifier.height(maxHeight),
                 contentScale = ContentScale.Fit,
-                alignment = Alignment.CenterStart,
+                alignment = alignment,
                 onError = { failed = true },
             )
         }
@@ -173,6 +179,45 @@ fun GameLogo(game: Game, maxHeight: Dp, modifier: Modifier = Modifier) {
             fontWeight = FontWeight.Bold,
             color = Palette.Text,
             modifier = modifier,
+        )
+    }
+}
+
+/**
+ * The top of a game's page, as Steam's library has it: the hero art across
+ * the full width, not darkened, with the logo on it. Steam has one logo per
+ * game, a transparent PNG made to sit on that game's hero, so this is the one
+ * backdrop every logo is legible on -- dark ink included. [height] tall, the
+ * hero cropped to it from the middle, fading into the page at its foot.
+ * Without a hero, a tint of the accent.
+ */
+@Composable
+fun HeroHeader(game: Game, height: Dp, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val hero = remember(game.id) { GameArt.url(game, ArtKind.HERO) }
+    Box(modifier.fillMaxWidth().height(height).background(Palette.Background), contentAlignment = Alignment.Center) {
+        if (hero != null) {
+            AsyncImage(
+                model = hero,
+                contentDescription = null,
+                imageLoader = GameArt.loader(context),
+                modifier = Modifier.matchParentSize(),
+                contentScale = ContentScale.Crop,
+            )
+        } else {
+            Box(
+                Modifier.matchParentSize().background(
+                    Brush.radialGradient(listOf(Palette.Accent.copy(alpha = 0.45f), Palette.Background)),
+                ),
+            )
+        }
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.75f to Color.Transparent, 1f to Palette.Background)))
+        GameLogo(
+            game,
+            maxHeight = height - 36.dp,
+            modifier = Modifier.fillMaxWidth(0.5f),
+            alignment = Alignment.Center,
+            glow = false,
         )
     }
 }

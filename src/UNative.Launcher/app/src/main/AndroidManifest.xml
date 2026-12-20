@@ -132,6 +132,24 @@
             android:exported="false"
             android:process=":launcher"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+        <activity
+            android:name="dev.unative.launcher.AchievementsActivity"
+            android:exported="false"
+            android:process=":launcher"
+            android:theme="@style/Theme.UNative"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+        <activity
+            android:name="dev.unative.launcher.GameSettingsActivity"
+            android:exported="false"
+            android:process=":launcher"
+            android:theme="@style/Theme.UNative"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+        <!-- Sends achievement unlocks that wait for a network. See AchievementSyncJob. -->
+        <service
+            android:name="dev.unative.launcher.AchievementSyncJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":launcher" />
         <!--
           The two builder processes. See MonoService: the .NET runtime needs a
           process of its own, cannot be started twice in one, and a run

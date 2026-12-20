@@ -169,11 +169,12 @@ class SteamSession : Closeable {
         credentials: TokenStore.Credentials,
         timeoutSeconds: Long = 20,
         maxAttempts: Int = 3,
+        loginId: Int? = null,
     ) {
         var lastResult: EResult? = null
         for (attempt in 1..maxAttempts) {
             try {
-                logOnOnce(credentials, timeoutSeconds)
+                logOnOnce(credentials, timeoutSeconds, loginId)
                 return
             } catch (t: LogOnRejected) {
                 lastResult = t.result
@@ -211,6 +212,7 @@ class SteamSession : Closeable {
     private fun logOnOnce(
         credentials: TokenStore.Credentials,
         timeoutSeconds: Long,
+        loginId: Int?,
     ) {
         connectAndWait(timeoutSeconds)
 
@@ -236,6 +238,12 @@ class SteamSession : Closeable {
                 username = credentials.accountName
                 accessToken = credentials.refreshToken
                 shouldRememberPassword = true
+                // Steam lets one session per login ID and IP hold an account:
+                // a second logon with the same one replaces the first. The
+                // default is derived from the device's address, the same for
+                // every session here, so a session that may run alongside
+                // another (a background sync beside a download) brings its own.
+                loginID = loginId
             }
             steamUser.logOn(details)
 

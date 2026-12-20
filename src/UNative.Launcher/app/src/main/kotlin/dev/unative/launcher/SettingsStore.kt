@@ -5,7 +5,7 @@
 //
 // Two kinds of setting, in two files:
 //
-//   launcher-wide   `launcher_settings`: auto pull, auto push.
+//   launcher-wide   `launcher_settings`: cloud sync.
 //                   What the launcher does, whichever game is selected.
 //
 //   per game        `launcher_settings.<game id>`: what the game is told at
@@ -40,13 +40,35 @@ class SettingsStore(context: Context, private val fixedGame: Game? = null) {
 
     // ── launcher-wide ──────────────────────────────────────────────────
 
-    var autoPull: Boolean
-        get() = prefs.getBoolean(KEY_AUTO_PULL, false)
-        set(value) { prefs.edit().putBoolean(KEY_AUTO_PULL, value).apply() }
+    /**
+     * Cloud saves follow play: newer ones are downloaded right before a game
+     * starts, and changed ones uploaded when you come back from it. On unless
+     * turned off. Before this was one switch there were two (auto_pull,
+     * auto_push); either one on carries over as on, and both off as off.
+     */
+    var cloudSync: Boolean
+        get() = when {
+            prefs.contains(KEY_CLOUD_SYNC) -> prefs.getBoolean(KEY_CLOUD_SYNC, true)
+            prefs.contains(KEY_AUTO_PULL) || prefs.contains(KEY_AUTO_PUSH) ->
+                prefs.getBoolean(KEY_AUTO_PULL, false) || prefs.getBoolean(KEY_AUTO_PUSH, false)
+            else -> true
+        }
+        set(value) {
+            prefs.edit().putBoolean(KEY_CLOUD_SYNC, value).remove(KEY_AUTO_PULL).remove(KEY_AUTO_PUSH).apply()
+        }
 
-    var autoPush: Boolean
-        get() = prefs.getBoolean(KEY_AUTO_PUSH, false)
-        set(value) { prefs.edit().putBoolean(KEY_AUTO_PUSH, value).apply() }
+    /**
+     * [game]'s own answer to [cloudSync], from its settings page: null follows
+     * the launcher-wide switch. Kept with the game's settings, under the same key.
+     */
+    var cloudSyncOverride: Boolean?
+        get() = if (gamePrefs.contains(KEY_CLOUD_SYNC)) gamePrefs.getBoolean(KEY_CLOUD_SYNC, true) else null
+        set(value) {
+            gamePrefs.edit().apply { if (value == null) remove(KEY_CLOUD_SYNC) else putBoolean(KEY_CLOUD_SYNC, value) }.apply()
+        }
+
+    /** Whether [game]'s cloud saves follow play: its override, else [cloudSync]. */
+    val syncsCloud: Boolean get() = cloudSyncOverride ?: cloudSync
 
     // ── per game ───────────────────────────────────────────────────────
 
@@ -210,6 +232,8 @@ class SettingsStore(context: Context, private val fixedGame: Game? = null) {
         const val FEATURE_PERFORMANCE_MODE = "performance-mode"
 
         private const val PREFS_NAME = "launcher_settings"
+        private const val KEY_CLOUD_SYNC = "cloud_sync"
+        /** The two switches [KEY_CLOUD_SYNC] replaced; read once, to carry them over. */
         private const val KEY_AUTO_PULL = "auto_pull"
         private const val KEY_AUTO_PUSH = "auto_push"
         private const val KEY_PERF_OVERLAY = "perf_overlay"

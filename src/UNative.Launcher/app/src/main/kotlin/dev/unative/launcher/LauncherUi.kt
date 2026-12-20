@@ -184,12 +184,12 @@ fun ActionButton(
             .border(BorderStroke(if (focused) 3.dp else 0.dp, if (focused) Palette.Focus else Color.Transparent), shape)
             .padClickable(interaction, enabled) { click() }
             .alpha(if (enabled) 1f else 0.4f)
-            .padding(horizontal = if (large) 28.dp else 18.dp, vertical = if (large) 14.dp else 10.dp),
+            .padding(horizontal = if (large) 24.dp else 18.dp, vertical = if (large) 9.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, tint = Palette.Text, modifier = Modifier.size(if (large) 28.dp else 20.dp))
+            Icon(icon, contentDescription = null, tint = Palette.Text, modifier = Modifier.size(if (large) 24.dp else 20.dp))
             Spacer(Modifier.width(10.dp))
         }
         Text(

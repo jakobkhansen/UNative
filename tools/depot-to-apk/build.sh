@@ -290,6 +290,22 @@ step_5_apk_shell() {
             android:exported="false" android:process=":launcher"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+        <activity android:name="dev.unative.launcher.AchievementsActivity"
+            android:exported="false" android:process=":launcher"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation"
+            android:theme="@style/Theme.UNative" />
+        <activity android:name="dev.unative.launcher.GameSettingsActivity"
+            android:exported="false" android:process=":launcher"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation"
+            android:theme="@style/Theme.UNative" />
+        <!--
+          Sends achievement unlocks that are waiting, once the device has a
+          network (JobScheduler). In the launcher's process, never the game's.
+          See AchievementSyncJob.
+        -->
+        <service android:name="dev.unative.launcher.AchievementSyncJob"
+            android:exported="false" android:process=":launcher"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <!--
           The two builder processes. See MonoService: the .NET runtime needs a
           process of its own, cannot be started twice in one, and a run

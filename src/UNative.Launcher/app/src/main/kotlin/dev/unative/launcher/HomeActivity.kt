@@ -133,6 +133,9 @@ class HomeActivity : PadActivity() {
         super.onResume()
         launcher.onResume()
         refreshStates()
+        // Unlocks left waiting by a session played offline go as soon as there is a network.
+        val app = applicationContext
+        lifecycleScope.launch(Dispatchers.IO) { AchievementSyncJob.scheduleIfWaiting(app) }
     }
 
     private fun refreshStates() {

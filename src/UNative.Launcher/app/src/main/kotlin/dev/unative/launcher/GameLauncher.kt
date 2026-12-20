@@ -10,13 +10,14 @@
 //   1. the installed build is checked, and a rebuild offered if it is stale;
 //   2. a changed mods folder is offered as a rebuild, or played without;
 //   3. the signed-in Steam account's DLC is refreshed, when the game uses it;
-//   4. with auto-pull on, newer cloud saves are pulled first (a conflict asks,
+//   4. with cloud sync on, newer cloud saves are pulled first (a conflict asks,
 //      and cancelling it cancels the launch);
 //   5. the game's files are checked and relinked, the player classes repaired
 //      if they cannot load, another game's process stopped, the settings
 //      exported, the save directory prepared, DLC prepared -- and the game's
 //      GameActivity started on top of the calling screen;
-//   6. back from the game, with auto-push on, the saves are pushed.
+//   6. back from the game, with cloud sync on, the saves are pushed, and the
+//      session's achievement unlocks sent (AchievementSync).
 //
 // It acts on Games.current, like everything under it: the caller selects the
 // game first. Dialogs are the platform's AlertDialogs, as they always were;
@@ -68,7 +69,7 @@ class GameLauncher(
     private val settings = SettingsStore(activity)
 
     // True between starting the game and the next onResume: only a return
-    // from the game triggers the auto-push, not any resume.
+    // from the game triggers the push, not any resume.
     private var returningFromGame = false
 
     // Overlapping cloud sessions on one account race each other, so there is
@@ -101,6 +102,12 @@ class GameLauncher(
         if (!returningFromGame) return false
         returningFromGame = false
         maybeAutoPush()
+        // The unlocks of the session just played. Offline, they wait for
+        // AchievementSyncJob; see AchievementSync.
+        val game = Games.current
+        if (game.steam != null && account is CloudAccount.Steam) {
+            AchievementSync.start(activity, game, "returned from the game", force = true)
+        }
         return true
     }
 
@@ -121,9 +128,9 @@ class GameLauncher(
 
     private fun maybeAutoPush() {
         val c = account ?: return
-        if (!settings.autoPush) return
+        if (!settings.syncsCloud) return
         if (!c.syncs(Games.current)) return
-        LauncherLog.log("Auto-push: starting (returned from game, settings enabled)")
+        LauncherLog.log("Cloud sync: uploading (returned from game)")
         runCloudJob(Busy.PUSH) { pushFlow(c) }
     }
 
@@ -380,12 +387,12 @@ class GameLauncher(
             .show()
     }
 
-    /** Refresh DLC, pull with auto-pull on, then launch. See the header. */
+    /** Refresh DLC, pull with cloud sync on, then launch. See the header. */
     private fun continueLaunch() {
         val c = account
         val game = Games.current
         val dlcFor = (c as? CloudAccount.Steam)?.credentials?.takeIf { DlcOwnership.isUsedBy(game) }
-        val pull = c != null && settings.autoPull && c.syncs(game)
+        val pull = c != null && settings.syncsCloud && c.syncs(game)
         if (dlcFor == null && !pull) {
             launchGame()
             return
@@ -480,6 +487,13 @@ class GameLauncher(
             SaveDir.prepare(activity)
             // Only ever the signed-in Steam account's DLC. See DlcOwnership.
             DlcOwnership.prepare(activity, Games.current, (account as? CloudAccount.Steam)?.credentials)
+            // The unlocks the game records belong to the account it plays as. See Achievements.prepare.
+            runCatching {
+                Achievements.prepare(
+                    Achievements.dir(activity, Games.current),
+                    (account as? CloudAccount.Steam)?.credentials?.accountName,
+                )
+            }.onFailure { LauncherLog.log("achievements: could not prepare", it) }
             returningFromGame = true
             activity.startActivity(intent)
         } catch (t: Throwable) {

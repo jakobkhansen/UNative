@@ -1,7 +1,8 @@
 // GamePageActivity -- one game: play it, port it, and everything about it.
 //
-// The hero art fills the screen behind the game's logo and one big button,
-// which is whatever the game needs next: Play when it is built and its files
+// Laid out as Steam's library lays out a game: its hero art across the top,
+// not darkened, with the logo on it (HeroHeader), and the page under it. One
+// big button, which is whatever the game needs next: Play when it is built and its files
 // are here, otherwise Port / Resume porting / Rebuild. Porting a game for the
 // first time opens the porting screen (SetupActivity), which asks where the
 // game's files are; resuming or rebuilding one whose files are known starts
@@ -10,9 +11,10 @@
 // step, bar, what it is doing -- and a Cancel. When it ends the page turns to
 // Play by itself, or says why it failed and offers to retry.
 //
-// Under it, the game's cloud saves; beside it, the game's own settings (only
-// those its game.json "features" lists), its mods, a home-screen shortcut, the
-// logs and Uninstall.
+// Under it, the game's Steam achievements (AchievementsCard) and its cloud
+// saves; beside it, its mods, a home-screen shortcut and Uninstall. The gear
+// beside the big button opens the game's settings (GameSettingsActivity): its
+// own options and its overrides of the launcher-wide ones.
 //
 // "Play" is GameLauncher, the same path Home's A and a shortcut take.
 
@@ -37,7 +39,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -45,6 +46,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -61,7 +63,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -130,6 +131,8 @@ class GamePageActivity : PadActivity() {
         launcher.onResume()
         refreshTick++
         refresh()
+        // What is on disk is shown at once; this brings it up to date when it is old.
+        if (game.steam != null) AchievementSync.start(this, game, "game page", force = false)
     }
 
     /** Works out the big button: the full check, off the main thread. */
@@ -254,8 +257,8 @@ class GamePageActivity : PadActivity() {
     @Composable
     private fun Page() {
         Box(Modifier.fillMaxSize().background(Palette.Background)) {
-            HeroBackdrop(game, dim = 0.35f, fadeStart = true)
             Column(Modifier.fillMaxSize()) {
+                HeroHeader(game, height = 130.dp)
                 Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 40.dp)) {
                     LeftColumn(Modifier.weight(1f).fillMaxHeight())
                     Spacer(Modifier.width(32.dp))
@@ -281,13 +284,9 @@ class GamePageActivity : PadActivity() {
             }
         }
         Column(
-            modifier.verticalScroll(rememberScrollState()).padding(top = 16.dp, bottom = 16.dp),
+            modifier.verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            GameLogo(game, maxHeight = 84.dp, modifier = Modifier.widthIn(max = 380.dp))
-            if (game.developer.isNotEmpty()) {
-                Text(stringResource(R.string.game_by, game.developer), style = MaterialTheme.typography.bodyLarge, color = Palette.Muted)
-            }
             if (building != null) {
                 BuildCard(building, playRequester)
             } else {
@@ -316,6 +315,18 @@ class GamePageActivity : PadActivity() {
                         focusRequester = playRequester,
                         modifier = Modifier.weight(1f),
                     )
+                    Spacer(Modifier.width(12.dp))
+                    ActionButton(
+                        text = stringResource(R.string.game_settings_open),
+                        icon = Icons.Filled.Settings,
+                        onClick = {
+                            startActivity(
+                                Intent(this@GamePageActivity, GameSettingsActivity::class.java)
+                                    .putExtra(GameSettingsActivity.EXTRA_GAME_ID, game.id),
+                            )
+                        },
+                        large = true,
+                    )
                     if (launcher.busy != null) {
                         Spacer(Modifier.width(16.dp))
                         CircularProgressIndicator(Modifier.size(26.dp), color = Palette.Text, strokeWidth = 3.dp)
@@ -326,6 +337,14 @@ class GamePageActivity : PadActivity() {
                         stringResource(R.string.build_other, Games.get(other!!.gameId)?.name ?: other.gameId),
                         style = MaterialTheme.typography.bodyMedium,
                         color = Palette.Warn,
+                    )
+                }
+            }
+            if (game.steam != null) {
+                AchievementsCard(game, refreshTick) {
+                    startActivity(
+                        Intent(this@GamePageActivity, AchievementsActivity::class.java)
+                            .putExtra(AchievementsActivity.EXTRA_GAME_ID, game.id),
                     )
                 }
             }
@@ -445,12 +464,7 @@ class GamePageActivity : PadActivity() {
             } else if (account != null && account.syncs(game)) {
                 val tick = refreshTick
                 val auto = remember(tick) {
-                    val off = getString(R.string.game_cloud_auto_off)
-                    getString(
-                        R.string.game_cloud_auto,
-                        if (settings.autoPull) getString(R.string.game_cloud_auto_download) else off,
-                        if (settings.autoPush) getString(R.string.game_cloud_auto_upload) else off,
-                    )
+                    getString(if (settings.syncsCloud) R.string.game_cloud_auto_on else R.string.game_cloud_auto_off)
                 }
                 Text(auto, style = MaterialTheme.typography.bodyMedium, color = Palette.Dim)
             }
@@ -471,10 +485,9 @@ class GamePageActivity : PadActivity() {
     @Composable
     private fun RightColumn(modifier: Modifier) {
         Column(
-            modifier.verticalScroll(rememberScrollState()).padding(top = 20.dp, bottom = 16.dp),
+            modifier.verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            GameSettings()
             SectionHeader(stringResource(R.string.game_manage))
             if ("mods" in game.recipe) {
                 SettingRow(
@@ -494,82 +507,11 @@ class GamePageActivity : PadActivity() {
                 androidx.compose.material3.Icon(Icons.Filled.Add, contentDescription = null, tint = Palette.Text)
             }
             SettingRow(
-                stringResource(R.string.game_logs),
-                subtitle = stringResource(R.string.game_logs_subtitle),
-                onClick = { startActivity(Intent(this@GamePageActivity, LogActivity::class.java)) },
-            )
-            SettingRow(
                 stringResource(R.string.game_uninstall),
                 subtitle = stringResource(R.string.game_uninstall_subtitle),
                 enabled = hasBuild && building() == null && launcher.busy == null,
                 onClick = ::confirmUninstall,
             )
-        }
-    }
-
-    /** The game's own options: only those its game.json "features" lists. */
-    @Composable
-    private fun GameSettings() {
-        val s = remember { SettingsStore(this, game) }
-        val tick = refreshTick
-        val f = SettingsStore.Companion
-        if (listOf(
-                f.FEATURE_PERF_OVERLAY, f.FEATURE_SKIP_INTRO, f.FEATURE_DUAL_SCREEN, f.FEATURE_TOP_HUD,
-                f.FEATURE_WIDE_ASPECT, f.FEATURE_DIRECT_PRESENT, f.FEATURE_PERFORMANCE_MODE,
-            ).none(s::has)
-        ) return
-        SectionHeader(stringResource(R.string.game_settings))
-        val note = " (takes effect on next game launch)"
-        if (s.has(f.FEATURE_PERF_OVERLAY)) {
-            var mode by remember(tick) { mutableStateOf(s.perfOverlayMode) }
-            ChoiceRow(
-                stringResource(R.string.settings_perf_overlay),
-                options = stringArrayResource(R.array.settings_perf_overlay_modes).toList(),
-                selected = mode.ordinal,
-                subtitle = stringResource(R.string.settings_perf_overlay_subtitle),
-                onSelect = {
-                    mode = SettingsStore.PerfOverlayMode.entries[it]
-                    s.perfOverlayMode = mode
-                    LauncherLog.log("Settings: perf overlay → ${mode.name.lowercase()}$note")
-                },
-            )
-        }
-        if (s.has(f.FEATURE_SKIP_INTRO)) {
-            var v by remember(tick) { mutableStateOf(s.skipIntro) }
-            ToggleRow(stringResource(R.string.settings_skip_intro), v, {
-                v = it; s.skipIntro = it; LauncherLog.log("Settings: skip intro → $it$note")
-            }, subtitle = stringResource(R.string.settings_skip_intro_subtitle))
-        }
-        var dual by remember(tick) { mutableStateOf(s.dualScreen) }
-        if (s.has(f.FEATURE_DUAL_SCREEN)) {
-            ToggleRow(stringResource(R.string.settings_dual_screen), dual, {
-                dual = it; s.dualScreen = it; LauncherLog.log("Settings: dual screen → $it (next game launch; requires DualScreen build)")
-            }, subtitle = stringResource(R.string.settings_dual_screen_subtitle))
-        }
-        if (s.has(f.FEATURE_TOP_HUD)) {
-            var v by remember(tick) { mutableStateOf(s.showTopHud) }
-            ToggleRow(stringResource(R.string.settings_show_top_hud), v, {
-                v = it; s.showTopHud = it; LauncherLog.log("Settings: show health HUD on top screen → $it$note")
-            }, subtitle = stringResource(R.string.settings_show_top_hud_subtitle),
-                enabled = !s.has(f.FEATURE_DUAL_SCREEN) || dual)
-        }
-        if (s.has(f.FEATURE_WIDE_ASPECT)) {
-            var v by remember(tick) { mutableStateOf(s.wideAspect) }
-            ToggleRow(stringResource(R.string.settings_wide_aspect), v, {
-                v = it; s.wideAspect = it; LauncherLog.log("Settings: unlock aspect ratio → $it$note")
-            }, subtitle = stringResource(R.string.settings_wide_aspect_subtitle))
-        }
-        if (s.has(f.FEATURE_DIRECT_PRESENT)) {
-            var v by remember(tick) { mutableStateOf(s.directPresent) }
-            ToggleRow(stringResource(R.string.settings_direct_present), v, {
-                v = it; s.directPresent = it; LauncherLog.log("Settings: direct present → $it$note")
-            }, subtitle = stringResource(R.string.settings_direct_present_subtitle))
-        }
-        if (s.has(f.FEATURE_PERFORMANCE_MODE)) {
-            var v by remember(tick) { mutableStateOf(s.performanceMode) }
-            ToggleRow(stringResource(R.string.settings_performance_mode), v, {
-                v = it; s.performanceMode = it; LauncherLog.log("Settings: performance mode → $it$note")
-            }, subtitle = stringResource(R.string.settings_performance_mode_subtitle))
         }
     }
 }

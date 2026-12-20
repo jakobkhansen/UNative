@@ -69,19 +69,24 @@
     <string name="game_cloud_unsupported">%1$s\'s saves do not sync with %2$s.</string>
     <string name="game_cloud_steam">Signed in to Steam as %1$s</string>
     <string name="game_cloud_gog">Signed in to GOG</string>
-    <string name="game_cloud_auto">Before playing: %1$s · After playing: %2$s</string>
-    <string name="game_cloud_auto_download">download</string>
-    <string name="game_cloud_auto_upload">upload</string>
-    <string name="game_cloud_auto_off">off</string>
+    <string name="game_cloud_auto_on">Synced when you start and stop playing</string>
+    <string name="game_cloud_auto_off">Automatic sync is off</string>
     <string name="game_settings">Game settings</string>
+    <string name="game_settings_open">Settings</string>
+    <string name="game_settings_title">Settings</string>
+    <string name="game_overrides">Overrides</string>
+    <string name="game_overrides_note">Launcher-wide settings, set for this game alone.</string>
+    <string name="game_overrides_none">This game has none to override.</string>
+    <string name="game_override_default">Default (%1$s)</string>
+    <string name="game_override_on">On</string>
+    <string name="game_override_off">Off</string>
+    <string name="game_override_cloud_subtitle">Download this game\'s saves before you play and upload them when you stop. Default follows the launcher\'s Settings.</string>
     <string name="game_manage">Manage</string>
     <string name="game_mods">Mods</string>
     <string name="game_mods_subtitle">Plugins compiled into the game</string>
     <string name="game_shortcut">Add shortcut to home screen</string>
     <string name="game_shortcut_subtitle">Start the game straight from your home screen</string>
     <string name="game_shortcut_unsupported">Your home screen does not accept shortcuts.</string>
-    <string name="game_logs">View logs</string>
-    <string name="game_logs_subtitle">What the launcher and the game have recorded</string>
     <string name="game_uninstall">Uninstall</string>
     <string name="game_uninstall_subtitle">Delete the ported game. Saves are kept.</string>
     <string name="game_uninstall_title">Uninstall %1$s?</string>
@@ -91,7 +96,6 @@
     <string name="game_uninstall_working">Uninstalling…</string>
     <string name="game_uninstall_done">Uninstalled. Freed %1$s.</string>
     <string name="game_uninstall_failed">Could not uninstall: %1$s</string>
-    <string name="game_by">by %1$s</string>
     <string name="shortcut_play">Play %1$s</string>
     <string name="shortcut_starting">Starting %1$s…</string>
 
@@ -108,10 +112,8 @@
     <string name="gs_sign_in">Sign in</string>
     <string name="gs_sign_out">Sign out</string>
     <string name="gs_cloud">Cloud saves</string>
-    <string name="gs_auto_pull">Download cloud saves when a game starts</string>
-    <string name="gs_auto_pull_subtitle">Newer saves from the cloud are downloaded right before the game starts.</string>
-    <string name="gs_auto_push">Upload cloud saves when a game exits</string>
-    <string name="gs_auto_push_subtitle">Changed saves are uploaded when you return from the game.</string>
+    <string name="gs_cloud_sync">Sync cloud saves</string>
+    <string name="gs_cloud_sync_subtitle">Newer saves are downloaded right before a game starts, and changed ones uploaded when you stop playing. A game can override this in its own settings.</string>
     <string name="gs_storage">Storage</string>
     <string name="gs_storage_game">Game files, port and saves</string>
     <string name="gs_calculating">Calculating…</string>
@@ -186,4 +188,32 @@
     <string name="login_status_done">Signed in as %1$s</string>
     <string name="login_status_error">Login failed: %1$s</string>
     <string name="login_cancel">Cancel</string>
+
+    <!-- Achievements: the game page's card and AchievementsActivity. -->
+    <string name="achievements">Achievements</string>
+    <string name="achievements_count">%1$d of %2$d unlocked</string>
+    <string name="achievements_count_percent">%1$d of %2$d unlocked (%3$d%%)</string>
+    <string name="achievements_signed_out">Sign in to Steam to see this game\'s achievements.</string>
+    <string name="achievements_signed_out_short">Not signed in to Steam</string>
+    <string name="achievements_loading">Loading from Steam…</string>
+    <string name="achievements_not_loaded">Not loaded yet. They come from Steam the next time this device is online.</string>
+    <string name="achievements_none">This game has no achievements.</string>
+    <string name="achievements_syncing">Syncing with Steam…</string>
+    <string name="achievements_offline">Not synced with Steam yet</string>
+    <plurals name="achievements_waiting">
+        <item quantity="one">%d waiting to sync</item>
+        <item quantity="other">%d waiting to sync</item>
+    </plurals>
+    <string name="achievements_waiting_one">Waiting to sync</string>
+    <string name="achievements_hidden">Hidden</string>
+    <plurals name="achievements_hidden_count">
+        <item quantity="one">%d hidden achievement</item>
+        <item quantity="other">%d hidden achievements</item>
+    </plurals>
+    <string name="achievements_hidden_reveal">Press A or Y to show them</string>
+    <string name="achievements_unlocked_on">Unlocked %1$s</string>
+    <string name="achievements_unlocked">Unlocked</string>
+    <string name="achievements_global">%1$s%% of players</string>
+    <string name="achievements_hint_reveal">Show hidden</string>
+    <string name="achievements_hint_conceal">Hide hidden</string>
 </resources>

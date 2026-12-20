@@ -29,7 +29,7 @@ Steam integration for game files and cloud saves, and the same for the GOG versi
 - **Fully open source and legal**: Supply your own game files manually, or sign in to Steam or GOG and the app downloads them for you
 - **Compilation on device**: Download the APK and supply the game files, porting happens on device (20–30 min on Snapdragon 8 Gen 2)
 - **Mod support (beta)**: BepInEx 5 plugin support (see [Mod support](#mod-support-beta))
-- **QoL settings**: Skip intro, set resolution, auto upload/download cloud saves etc.
+- **QoL settings**: Skip intro, set resolution, sync cloud saves when you start and stop playing, etc.
 - **Any device**: Any Android device works, single screen as well.
 
 ## Setup
@@ -157,9 +157,9 @@ all mods will be supported.
 
 Sign in to Steam or GOG on the launcher's **Sign in** button and you get that account's cloud
 saves: Steam Cloud, or GOG's cloud saves (the ones GOG Galaxy syncs on Windows and macOS).
-Pull before you play, push when you're done, or let the launcher do both automatically (see
-settings). Save conflicts are handled, but back your saves up if you want to be certain nothing
-is lost.
+The launcher downloads newer saves before you play and uploads changed ones when you're done;
+turn that off in settings to pull and push by hand. Save conflicts are handled, but back your
+saves up if you want to be certain nothing is lost.
 
 One account at a time: cloud saves sync with one place, so signing in to Steam signs you out of
 GOG and the other way round, including when you sign in to download the game. To switch, sign
