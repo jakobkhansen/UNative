@@ -5,7 +5,7 @@
 # The APK contains no game content and nothing Unity-made: it fetches Unity's
 # toolchain, downloads the user's own Steam depot and builds the game on the
 # device. So the only Unity artefact this image's build needs is the Android
-# *player module*, and that is not installed here — tools/ondevice-il2cpp/
+# *player module*, and that is not installed here — tools/unity/ondevice-il2cpp/
 # fetch-unity.sh pulls it at run time from Unity's CDN into the bind-mounted
 # checkout, which is the same download, from the same URL and digest, that the
 # app makes on the phone. Nothing Unity-licensed is baked into this image.
@@ -21,7 +21,7 @@
 #                apksigner). No NDK and no CMake: the launcher has no native
 #                code of its own, and the game's own libraries are compiled on
 #                the phone.
-#   .NET 8 SDK — tools/bundle-surgery, which Gradle stages into the APK and
+#   .NET 8 SDK — tools/unity/bundle-surgery, which Gradle stages into the APK and
 #                will not build without.
 #   bsdtar     — the Android module arrives as a macOS .pkg, which is a xar
 #                archive wrapping a gzipped cpio. libarchive reads both.

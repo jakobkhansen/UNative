@@ -174,7 +174,7 @@ VARIATION="$AP/Variations/il2cpp/Release"
 # classes.jar on at start). It must therefore also compile against the other
 # engines' jars; CHECK_PLAYER_JARS lists them (colon-separated), and defaults
 # to the Unity 2022.3 module (e.g. fetched for Cult of the Lamb) when it is present.
-# tools/patches/test.ps1 runs the Unity 6 build of the shell against each.
+# tools/unity/patches/test.ps1 runs the Unity 6 build of the shell against each.
 #
 # The manifest below is the same for both engines: they read the same
 # optional unity.* meta-data (none of which is set, so both take their

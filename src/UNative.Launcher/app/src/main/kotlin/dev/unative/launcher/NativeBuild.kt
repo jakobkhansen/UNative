@@ -4,7 +4,7 @@
 // IL2CPP runtime source, compiled and linked into the library the engine
 // dlopens. About seventeen minutes cold on eight cores.
 //
-// The compile itself is tools/ondevice-il2cpp/build-il2cpp.sh, run rather than
+// The compile itself is tools/unity/ondevice-il2cpp/build-il2cpp.sh, run rather than
 // reimplemented. Its flags were recovered from Unity's own Bee build graph and
 // are not guessable -- BASELIB_INLINE_NAMESPACE, the amalgamated bdwgc,
 // Z_PREFIX on zlib, brotli needing libil2cpp on its include path -- and every

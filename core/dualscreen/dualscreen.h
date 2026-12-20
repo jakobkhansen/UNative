@@ -1,8 +1,8 @@
 // dualscreen.h -- a second screen for games that run on a native engine.
 //
-// Unity games draw their second screen with Unity (core/patches/dualscreen).
+// Unity games draw their second screen with Unity (core/unity/patches/dualscreen).
 // A game that runs natively -- recompiled from its own machine code
-// (core/recomp), or any other engine that renders with EGL -- gets it from
+// (core/x64-recomp), or any other engine that renders with EGL -- gets it from
 // here, whatever its engine and CPU were. The shell's DualScreenPanel shows a
 // Presentation on the device's secondary display when it has one and the
 // user has dual-screen on. A port's own code fills it in two layers:

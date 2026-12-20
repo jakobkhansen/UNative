@@ -604,7 +604,7 @@ Modular from the first line, because "add a screen" is the whole requirement.
 
 
 ```
-core/patches/dualscreen/ + games/silksong/patches/dualscreen/
+core/unity/patches/dualscreen/ + games/silksong/patches/dualscreen/
   DualScreenV2.cs        bootstrap, lifetime, hot-plug, pause/resume
   DsPresentation.cs      display bring-up, camera, canvas, layer discipline
   DsConfig.cs            runtime knobs from a file, so a question costs a restart not a build

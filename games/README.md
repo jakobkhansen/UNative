@@ -8,17 +8,17 @@ folder. Nothing game-specific belongs in the launcher's Kotlin.
 games/<name>/
   game.json        what the game is and how it is built (below)
   icon.png         shown on the main screen
-  patches/         C# compiled on the device into the game (see core/patches/README.md)
+  patches/         C# compiled on the device into the game (see core/unity/patches/README.md)
     entrypoints.json
     dualscreen/    what this game draws on a second screen, if it has one
   il-patches/      optional: Cecil rewrites of the game's assemblies before IL2CPP,
                    built into the game's own IlPatches.dll (`make surgery`; see
-                   tools/bundle-surgery/README.md), never staged into the APK as source
+                   tools/unity/bundle-surgery/README.md), never staged into the APK as source
   native/<target>/ optional: a native library of the game's own (CMake), see
                    `nativeLibraries`
   mod-weaves/      optional: the port's own weaves for a game with `mods` in its recipe,
                    compiled into mod-weaver (`builtin --game <id>`; see
-                   tools/mod-weaver/README.md), never staged into the APK as source
+                   tools/unity/mod-weaver/README.md), never staged into the APK as source
   recomp/          a native game's own code (see Native games): replace.txt,
                    fields.txt and *.cpp, compiled on the device into libgame.so
   docs/            optional: notes about the port of this game
@@ -79,15 +79,15 @@ toolchain and the .NET runtime are shared.
 | `stores.gog` | Optional. The `productId`, and how GOG sells it: `os` (`windows`, `macos` or `linux`) downloads that platform's build from GOG's content system, file by file, as Galaxy does; use the same platform as `stores.steam.os`. `installerPrefix` instead unpacks the Linux offline installer (downloaded, or picked on the device), taking the files under that prefix. Check what GOG offers with `https://content-system.gog.com/products/<productId>/os/<osx\|windows\|linux>/builds?generation=2` (public). GOG's build is not always byte-identical to Steam's (it carries the Galaxy SDK instead of Steamworks, and may be another game version), so port it once from GOG before relying on it. |
 | `cloud` | Optional. Hints for cloud saves, which otherwise follow Steam's own Auto-Cloud rules; see [Saves and cloud](#saves-and-cloud). `false` turns cloud saves off. |
 | `patches.assembly` | The assembly the patches compile into. |
-| `patches.core` | The shared modules from `core/patches/` compiled in with the game's own. |
+| `patches.core` | The shared modules from `core/unity/patches/` compiled in with the game's own. |
 | `features` | Which per-game options the launcher offers; see [Settings](#settings). |
-| `recipe` | The build, step by step: `"standard"` for `core/recipes/standard.json`, or a list. |
+| `recipe` | The build, step by step: `"standard"` for `core/unity/recipes/standard.json`, or a list. |
 | `player` | Optional. How the player image is assembled; see [The player](#the-player). |
-| `ilPatches` | Required by the `il-patches` step: `{"core": [modules], "game": true}`. `core` names shared IL patch modules from `core/il-patches/` (see its README); `game` is true exactly when the game has its own `il-patches/`. The engine line's own modules (`core/engines/<line>.json` `ilPatches`) are applied to every game on the line, with or without this step. |
-| `nativeLibraries` | Required by the `native-libs` step: `[{"name": "<target>", "installAs": "libX.so"}]`. Each is built from `games/<name>/native/<target>/`, or for a library that is not about one game from `core/native/<target>/` (its own `CMakeLists.txt` defining `<target>`; the app's CMake adds every such directory and Gradle builds the targets the games list), carried in the APK as `lib<target>.so` and installed into the game as `installAs`. Add or bump a `version` key when the library changes, so installed games build again. |
+| `ilPatches` | Required by the `il-patches` step: `{"core": [modules], "game": true}`. `core` names shared IL patch modules from `core/unity/il-patches/` (see its README); `game` is true exactly when the game has its own `il-patches/`. The engine line's own modules (`core/unity/engines/<line>.json` `ilPatches`) are applied to every game on the line, with or without this step. |
+| `nativeLibraries` | Required by the `native-libs` step: `[{"name": "<target>", "installAs": "libX.so"}]`. Each is built from `games/<name>/native/<target>/`, or for a library that is not about one game from `core/unity/native/<target>/` (its own `CMakeLists.txt` defining `<target>`; the app's CMake adds every such directory and Gradle builds the targets the games list), carried in the APK as `lib<target>.so` and installed into the game as `installAs`. Add or bump a `version` key when the library changes, so installed games build again. |
 | `fmod.macho` | Required by the `fmod-bridge` step: the depot's arm64 FMOD Mach-O, relative to the depot root. |
 | `recomp` | Marks a native game: `{"exe": "<program>", "cwd": "<directory>"}`, both relative to the depot root. See [Native games](#native-games). |
-| `dev.depot` | Optional, read only by `tools/patches/check.ps1` and `test.ps1`: the folder beside the repo that holds a copy of the depot, when it is not `<id>-install`. |
+| `dev.depot` | Optional, read only by `tools/unity/patches/check.ps1` and `test.ps1`: the folder beside the repo that holds a copy of the depot, when it is not `<id>-install`. |
 
 ## The depot
 
@@ -188,7 +188,7 @@ assemble the player. A game adds steps around that where it needs them.
 | `engine` | Unity's Android player and IL2CPP, the player's dex, the native toolchain, the .NET runtime. |
 | `engine-patch:gamepad-keys` | The installed `libunity.so` with L1/R1/L2/R2/Select no longer also pressing Shift/Alt/Pause (`GamepadKeys`). After `engine`. |
 | `unity-package:inputsystem` | Unity's Input System, compiled for Android from source (a desktop build has its Android backend compiled out). |
-| `safe-io` | Points the game's `File.Replace` calls at `core/safe-io`, for storage without hard links. |
+| `safe-io` | Points the game's `File.Replace` calls at `core/unity/safe-io`, for storage without hard links. |
 | `patches` | Compiles the core modules and the game's `patches/` into one assembly. |
 | `mods` | BepInEx plugins, woven in at build time. |
 | `il-patches` | The game's IL patches (`ilPatches`: shared modules, then its own), applied with the .NET Standard facades it references to the staged assemblies inside the conversion. Before `il2cpp`. |
@@ -201,7 +201,7 @@ assemble the player. A game adds steps around that where it needs them.
 | `content-retarget` | Addressables content (or `player.bundles`) retargeted to Android, in place. |
 | `toolchain` | A native game's tools: the native toolchain and the .NET runtime, without Unity. |
 | `recomp-lift` | A native game's program lifted to C++ on the device by `tools/x64-recomp`. |
-| `recomp-build` | The lifted program, `core/recomp`, `core/dualscreen` and the game's `recomp/*.cpp` compiled into `libgame.so` on the device, and installed with `recomp-launch.txt`. |
+| `recomp-build` | The lifted program, `core/x64-recomp`, `core/dualscreen` and the game's `recomp/*.cpp` compiled into `libgame.so` on the device, and installed with `recomp-launch.txt`. |
 
 `acquire`, `engine`, `il2cpp`, `native` and `player-image` are required, in
 that order; the other steps' places are checked too, and so are the game.json
@@ -232,10 +232,10 @@ the device. `"recomp"` in game.json marks one, and its recipe is
   device, on the user's own copy of the program, with the runtime's
   replacement manifest and the game's own `recomp/replace.txt` and
   `recomp/fields.txt`.
-- `recomp-build` compiles that C++ with the runtime (`core/recomp`: the
+- `recomp-build` compiles that C++ with the runtime (`core/x64-recomp`: the
   system calls, X11, GLX/OpenGL to GLES, ALSA to AAudio the program uses),
   `core/dualscreen` and the game's `recomp/*.cpp`, into `libgame.so`
-  (`tools/ondevice-recomp/build-recomp.sh`). Both are incremental.
+  (`tools/x64-recomp/ondevice/build-recomp.sh`). Both are incremental.
 - `dev.unative.shell.NativeGameActivity` runs it, reading
   `recomp-launch.txt` (the program, its directory, its home) that the build
   and every launch write.
@@ -243,7 +243,7 @@ the device. `"recomp"` in game.json marks one, and its recipe is
 The game's `recomp/` folder is the port's own code: `replace.txt` names the
 game's functions its code replaces (by symbol), `fields.txt` the struct fields
 and functions it reads and calls (resolved from the binary's DWARF and symbols
-into `fields.h`), and its `*.cpp` the code itself -- see `core/recomp/README.md`
+into `fields.h`), and its `*.cpp` the code itself -- see `core/x64-recomp/README.md`
 and `games/ftl/` for a worked example, including a second screen drawn by the
 game itself (`core/dualscreen`).
 
@@ -274,7 +274,7 @@ on different engines never share one. Pinned, with their files' digests:
 2022.3.62f2 (Cult of the Lamb), 6000.0.52f1 and 6000.0.61f1 (Silksong); any
 other public release is looked up in Unity's release list.
 
-What differs between Unity lines is data: `core/engines/<line>.json`, read by `EngineProfile` (see its fields for what each key means; a missing key is 6000.0's value). A new line is a new file there:
+What differs between Unity lines is data: `core/unity/engines/<line>.json`, read by `EngineProfile` (see its fields for what each key means; a missing key is 6000.0's value). A new line is a new file there:
 
 | | 6000.0 | 2022.3 | 2017.4 |
 | --- | --- | --- | --- |
@@ -284,7 +284,7 @@ What differs between Unity lines is data: `core/engines/<line>.json`, read by `E
 | Editor archive read (progress bar only) | ~640 MB | ~810 MB | ~670 MB, nearly all of it |
 | Converter | `il2cpp/build/deploy/il2cpp.dll` | the same | `il2cpp/build/il2cpp.exe` (.NET Framework; runs on the same runtime), with an empty `MonoBleedingEdge` beside it |
 | Class library, `--dotnetprofile` | the editor's `unityaot-linux` | the same | the depot's own (.NET 3.5), `net20` |
-| Native build | `build-il2cpp.sh`, with `baselib.a` | the same | `core/engines/build-il2cpp-2017.4.sh`: no baselib, Boehm 7.4, C++11 against libc++, API 21 |
+| Native build | `build-il2cpp.sh`, with `baselib.a` | the same | `core/unity/engines/build-il2cpp-2017.4.sh`: no baselib, Boehm 7.4, C++11 against libc++, API 21 |
 | Missing engine API | -- | -- | stubbed (`bundle-surgery stub-missing`), as UnityLinker would |
 | Player Java API | `UnityPlayerForActivityOrService` | `UnityPlayer(Context, IUnityPlayerLifecycleEvents)` | `UnityPlayer(Context)`, `start`/`stop`/`pause`/`resume`/`quit` |
 | Mono's `etc` in `Managed/etc` | no | no | yes; the engine's extracted copy is dropped after each new image |

@@ -9,7 +9,7 @@ import java.io.RandomAccessFile
  * One fix to a released engine library: at [offset] in [file], the bytes
  * [expect] become [replace]. Only for engine [version], the release whose
  * bytes these are; another release of the same line is left alone.
- * core/engines/<line>.json "enginePatches", with a "why" saying what it fixes.
+ * core/unity/engines/<line>.json "enginePatches", with a "why" saying what it fixes.
  */
 data class EnginePatch(
     val version: String,

@@ -120,29 +120,29 @@ devices: ## List connected devices
 # ─── inputs to the build ────────────────────────────────────────────────────
 
 surgery: ## Build bundle-surgery and each game's IL patches (Gradle stages them into the APK)
-	dotnet build -c Release tools/bundle-surgery/BundleSurgery.csproj
-	bash tools/bundle-surgery/GamePatches/build-game-patches.sh
+	dotnet build -c Release tools/unity/bundle-surgery/BundleSurgery.csproj
+	bash tools/unity/bundle-surgery/GamePatches/build-game-patches.sh
 
 survey: ## Survey a game's depot on the PC, the first step of a port (DEPOT=<dir> [APPID=<steam app id>])
 	@test -n "$(DEPOT)" || { echo "usage: make survey DEPOT=../<depot folder> [APPID=<id>]"; exit 2; }
-	dotnet tools/bundle-surgery/bin/Release/net8.0/BundleSurgery.dll survey "$(DEPOT)" $(if $(APPID),--appid $(APPID))
+	dotnet tools/unity/bundle-surgery/bin/Release/net8.0/BundleSurgery.dll survey "$(DEPOT)" $(if $(APPID),--appid $(APPID))
 
 # libshadertool for this machine, so bundle-surgery can recompile shaders on a
 # PC as well (vulkan-shaders, retarget-tree --convert-shaders):
-#   SHADERTOOL=$(BUILD_ROOT)/shadertool-host/libshadertool.so dotnet tools/bundle-surgery/bin/Release/net8.0/BundleSurgery.dll ...
+#   SHADERTOOL=$(BUILD_ROOT)/shadertool-host/libshadertool.so dotnet tools/unity/bundle-surgery/bin/Release/net8.0/BundleSurgery.dll ...
 # The library is shadertool.dll on Windows, where this needs a Visual Studio
 # developer environment (vcvarsall.bat x64 or arm64, matching dotnet). The
 # APK's copy is built by Gradle for arm64. The first build fetches and
 # compiles the pinned glslang, SPIRV-Tools, SPIRV-Cross, HLSLcc and SMOL-V.
 shadertool: ## Build libshadertool for the host (for testing bundle-surgery on a PC)
-	cmake -S tools/shadertool -B "$(BUILD_ROOT)/shadertool-host" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+	cmake -S tools/unity/shadertool -B "$(BUILD_ROOT)/shadertool-host" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5
 	cmake --build "$(BUILD_ROOT)/shadertool-host" --target shadertool
 
 weaver: ## Build mod-weaver (Gradle stages it into the APK)
-	dotnet build -c Release tools/mod-weaver/ModWeaver.csproj
+	dotnet build -c Release tools/unity/mod-weaver/ModWeaver.csproj
 
 recomp: ## Build x64-recomp, the lifter for games that run natively (Gradle stages it into the APK)
-	dotnet build -c Release tools/x64-recomp/X64Recomp.csproj
+	dotnet build -c Release tools/x64-recomp/lifter/X64Recomp.csproj
 
 # The one thing the APK build still needs from Unity: the Android player
 # module, which carries the player classes compiled into the dex,
@@ -150,7 +150,7 @@ recomp: ## Build x64-recomp, the lifter for games that run natively (Gradle stag
 # module the app downloads on the device, from the same URL and digest, so a
 # machine with no Unity install can build the APK. ~670 MB, fetched once.
 player: ## Fetch Unity's Android player module (instead of installing Unity)
-	WHAT=android ROOT="$(PLAYER_ROOT)" bash tools/ondevice-il2cpp/fetch-unity.sh
+	WHAT=android ROOT="$(PLAYER_ROOT)" bash tools/unity/ondevice-il2cpp/fetch-unity.sh
 
 # The compile check that matters.
 #
@@ -168,7 +168,7 @@ player: ## Fetch Unity's Android player module (instead of installing Unity)
 # device started compiling the sources itself.
 check: ## Compile-check a game's patches against its depot (GAME=<id>, required)
 	@test -n "$(GAME)" || { echo "usage: make check GAME=<a folder under games/>"; exit 2; }
-	@pwsh -NoProfile -File tools/patches/check.ps1 -Game $(GAME)
+	@pwsh -NoProfile -File tools/unity/patches/check.ps1 -Game $(GAME)
 
 # The same question, asked about somebody else's mod.
 #
@@ -178,7 +178,7 @@ check: ## Compile-check a game's patches against its depot (GAME=<id>, required)
 # twenty-minute build on the phone that fails at the end.
 mod-check: ## Check a plugin against the shims (PLUGIN=a.dll[,b.dll] [GAME=<id>])
 	@test -n "$(PLUGIN)" || { echo "usage: make mod-check PLUGIN=path/to/Plugin.dll [GAME=<id>]"; exit 2; }
-	@pwsh -NoProfile -File tools/bepinex-shim/check.ps1 -Plugin $(PLUGIN)$(if $(GAME), -Game $(GAME))
+	@pwsh -NoProfile -File tools/unity/bepinex-shim/check.ps1 -Plugin $(PLUGIN)$(if $(GAME), -Game $(GAME))
 
 clean: ## Remove build outputs
-	rm -rf "$(BUILD_ROOT)" "$(APK_DIR)" src/UNative.Launcher/app/build src/UNative.Launcher/app/.cxx tools/bundle-surgery/bin tools/bundle-surgery/obj tools/mod-weaver/bin tools/mod-weaver/obj tools/x64-recomp/bin tools/x64-recomp/obj
+	rm -rf "$(BUILD_ROOT)" "$(APK_DIR)" src/UNative.Launcher/app/build src/UNative.Launcher/app/.cxx tools/unity/bundle-surgery/bin tools/unity/bundle-surgery/obj tools/unity/mod-weaver/bin tools/unity/mod-weaver/obj tools/x64-recomp/lifter/bin tools/x64-recomp/lifter/obj

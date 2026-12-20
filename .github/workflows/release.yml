@@ -161,7 +161,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .ci-cache/unity-player
-          key: unity-player-${{ hashFiles('tools/ondevice-il2cpp/fetch-unity.sh') }}
+          key: unity-player-${{ hashFiles('tools/unity/ondevice-il2cpp/fetch-unity.sh') }}
 
       # The dex cache. build.sh addresses the expensive D8 steps by input hash,
       # and those inputs are the launcher's dependency JARs, which change only

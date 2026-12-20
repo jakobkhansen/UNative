@@ -9,7 +9,7 @@
 // that is the granularity at which Unity moves these things; a patch release
 // of the same line builds the same way.
 //
-// The lines themselves are data: core/engines/<line>.json, one per line, with
+// The lines themselves are data: core/unity/engines/<line>.json, one per line, with
 // a key for each field below that differs from its default (the defaults are
 // what 6000.0, the first line, always did). A new line is a new file there, found by building a game made with it -- not by guessing -- and needs
 // code only for what no field describes yet.
@@ -96,7 +96,7 @@ data class EngineProfile(
     /** Fixes to the line's released libraries, applied to the installed copies ([EnginePatches]). */
     val enginePatches: List<EnginePatch> = emptyList(),
     /**
-     * Shared IL patch modules (core/il-patches/<name>) every game on this
+     * Shared IL patch modules (core/unity/il-patches/<name>) every game on this
      * line gets: fixes for the line's own player, applied inside the
      * conversion whatever the game's recipe says.
      */
@@ -106,7 +106,7 @@ data class EngineProfile(
     val engineResourcesInImage: String get() = engineResources.removePrefix("Data/")
 
     companion object {
-        /** Where the lines are, in the APK's assets (staged from core/engines). */
+        /** Where the lines are, in the APK's assets (staged from core/unity/engines). */
         const val ASSET_DIR = "core/engines"
 
         @Volatile private var known: Map<String, EngineProfile> = emptyMap()
@@ -126,7 +126,7 @@ data class EngineProfile(
             known = profiles.associateBy { it.line }
         }
 
-        /** One line's core/engines/<line>.json. Unknown keys are refused: a typo is a build that fails much later. */
+        /** One line's core/unity/engines/<line>.json. Unknown keys are refused: a typo is a build that fails much later. */
         fun parse(text: String): EngineProfile {
             val o = JSONObject(text)
             val line = o.getString("line")

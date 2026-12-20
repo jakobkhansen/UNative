@@ -1,4 +1,4 @@
-"""Cult of the Lamb's settings, read through core's Settings (core/patches/base).
+"""Cult of the Lamb's settings, read through core's Settings (core/unity/patches/base).
 
 The launcher writes game-settings.txt as key=value lines (SettingsStore.exportForGame)
 and the runtime reads perf_overlay, performance_mode and skip_intro from it. This
@@ -32,7 +32,7 @@ class LauncherSettingsTests(unittest.TestCase):
     def test_launcher_contract(self):
         with tempfile.TemporaryDirectory(prefix="cotl-settings-test-") as directory:
             root = Path(directory)
-            settings = REPO / "core" / "patches" / "base" / "Settings.cs"
+            settings = REPO / "core" / "unity" / "patches" / "base" / "Settings.cs"
             core = player_managed() / "UnityEngine.CoreModule.dll"
             (root / "Test.csproj").write_text(
                 '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework>'

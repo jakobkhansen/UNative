@@ -7,12 +7,12 @@ import java.io.File
 object TestGames {
     val repo: File by lazy {
         generateSequence(File(System.getProperty("user.dir")).absoluteFile) { it.parentFile }
-            .firstOrNull { File(it, "games").isDirectory && File(it, "core/recipes/standard.json").isFile }
+            .firstOrNull { File(it, "games").isDirectory && File(it, "core/unity/recipes/standard.json").isFile }
             ?: error("no games/ above ${System.getProperty("user.dir")}")
     }
 
     val standardRecipe: List<String> by lazy {
-        JSONObject(File(repo, "core/recipes/standard.json").readText()).getJSONArray("steps")
+        JSONObject(File(repo, "core/unity/recipes/standard.json").readText()).getJSONArray("steps")
             .let { a -> (0 until a.length()).map { a.getString(it) } }
     }
 
@@ -21,9 +21,9 @@ object TestGames {
 
     fun load(dir: File): Game = Game.parse(File(dir, "game.json").readText(), standardRecipe)
 
-    /** The engine lines from core/engines, as the app loads them from its assets. */
+    /** The engine lines from core/unity/engines, as the app loads them from its assets. */
     fun loadEngines() {
-        EngineProfile.load(File(repo, "core/engines").listFiles { f -> f.name.endsWith(".json") }!!.map { it.readText() })
+        EngineProfile.load(File(repo, "core/unity/engines").listFiles { f -> f.name.endsWith(".json") }!!.map { it.readText() })
     }
 
     fun useSilksong() {

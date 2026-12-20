@@ -36,9 +36,9 @@ target_link_libraries(directpresent android log dl)
 # Metal/D3D11 depot's shaders to Vulkan (`vulkan-shaders`, `retarget-tree
 # --convert-shaders`). The launcher points $SHADERTOOL at it. Its sources and
 # the pinned archives of glslang, SPIRV-Tools, SPIRV-Cross, HLSLcc and SMOL-V
-# are in tools/shadertool, which a PC builds too (`make shadertool`). The first
+# are in tools/unity/shadertool, which a PC builds too (`make shadertool`). The first
 # configure downloads and compiles those, which takes a few minutes.
-add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../../../../../tools/shadertool ${CMAKE_BINARY_DIR}/shadertool)
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../../../../../tools/unity/shadertool ${CMAKE_BINARY_DIR}/shadertool)
 target_link_options(shadertool PRIVATE "-Wl,-z,max-page-size=16384")
 
 # The offline Steam API stand-in (see steamstub.c). Deliberately NOT named
@@ -81,10 +81,10 @@ foreach(list ${GAME_NATIVE_LISTS})
     add_subdirectory(${dir} ${CMAKE_BINARY_DIR}/games/${rel})
 endforeach()
 
-# Shared ones the same way: core/native/<target>/, for libraries that are not
+# Shared ones the same way: core/unity/native/<target>/, for libraries that are not
 # about one game (a stand-in for a middleware SDK, say). A game lists them in
 # "nativeLibraries" exactly like its own.
-set(CORE_NATIVE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../../../../core/native)
+set(CORE_NATIVE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../../../../core/unity/native)
 file(GLOB CORE_NATIVE_LISTS ${CORE_NATIVE_DIR}/*/CMakeLists.txt)
 foreach(list ${CORE_NATIVE_LISTS})
     get_filename_component(dir ${list} DIRECTORY)

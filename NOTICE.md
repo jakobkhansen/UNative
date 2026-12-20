@@ -34,7 +34,7 @@ Stated first because it is the point of the whole design:
   the user's device from their own game's assemblies, and the FMOD
   implementation it loads comes from that user's depot, never from the APK.
 * **No mods, and no BepInEx.** The `BepInEx` and `0Harmony` assemblies a plugin
-  references are this project's own shims (`tools/bepinex-shim`, MIT), not
+  references are this project's own shims (`tools/unity/bepinex-shim`, MIT), not
   BepInEx's — the real ones assume a runtime loader that does not exist here.
   Plugins are files the user downloaded and put in the mods folder, and it is
   the user's own device that compiles them into their own build of the game.
@@ -96,7 +96,7 @@ A copy of the Apache License 2.0 is at
 
 | File | Contents | Licence | Copyright |
 |---|---|---|---|
-| `libshadertool.so` | This project's shader compiler (`tools/shadertool`), linking the components below | MIT | This project |
+| `libshadertool.so` | This project's shader compiler (`tools/unity/shadertool`), linking the components below | MIT | This project |
 | ↳ glslang, commit `2ff6f60` | GLSL/HLSL front end | BSD-3-Clause, with parts under BSD-2-Clause, MIT and Apache-2.0 (see its `LICENSE.txt`) | The Khronos Group Inc., 3Dlabs Inc. Ltd., Google Inc., LunarG Inc., ARM Limited and others |
 | ↳ SPIRV-Tools, commit `1d0401c` | SPIR-V optimizer and validator | Apache-2.0 | Google LLC, The Khronos Group Inc., LunarG Inc. and contributors |
 | ↳ SPIRV-Headers, commit `cb42dec` | SPIR-V headers | MIT-style Khronos licence | The Khronos Group Inc. |
@@ -108,16 +108,16 @@ A copy of the Apache License 2.0 is at
 | `libmonojni.so`, `libdirectpresent.so`, `libfmodbridge.so`, `libunsteamstub.so` | This project's .NET host, presentation helper, FMOD loader and Steam API stand-in | MIT | This project |
 
 The six source archives behind `libshadertool.so` are pinned by commit and
-SHA-256 in `tools/shadertool/CMakeLists.txt`; update this table whenever they
+SHA-256 in `tools/unity/shadertool/CMakeLists.txt`; update this table whenever they
 change.
 
 ### Assets
 
 | Path | Contents | Licence |
 |---|---|---|
-| `assets/ondevice/bundle-surgery/` | bundle-surgery (this project, including the shared IL patch modules from `core/il-patches`), AssetsTools.NET 3.0.0, Mono.Cecil 0.11.6 (with Mono.Cecil.Rocks), `classdata.tpk` | MIT; see below for `classdata.tpk` |
+| `assets/ondevice/bundle-surgery/` | bundle-surgery (this project, including the shared IL patch modules from `core/unity/il-patches`), AssetsTools.NET 3.0.0, Mono.Cecil 0.11.6 (with Mono.Cecil.Rocks), `classdata.tpk` | MIT; see below for `classdata.tpk` |
 | `assets/ondevice/fmod/` | This project's FMOD forwarding-stub sources (`exports.S`, `export_table.c`), compiled on the device | MIT |
-| `assets/ondevice/recomp/` | x64-recomp (this project) with Iced 1.21.0, and the sources of this project's `core/recomp`, `core/dualscreen` and on-device build script, compiled on the device | MIT |
+| `assets/ondevice/recomp/` | x64-recomp (this project) with Iced 1.21.0, and the sources of this project's `core/x64-recomp`, `core/dualscreen` and on-device build script, compiled on the device | MIT |
 | `assets/notices/` | `LICENSE`, this file, `D8-LICENSE` (the licence of `d8.jar` and the libraries bundled into it, shipped beside `assets/d8.zip`) and `SPIRV-Cross-LICENSE` | — |
 
 ## Used only to build, not redistributed
@@ -132,7 +132,7 @@ change.
 
 | Tool | Depends on | Licence |
 |---|---|---|
-| `tools/metal-probe` (diagnostic) | `glslc` (shaderc) and `spirv-val` (SPIRV-Tools), run as external commands | Apache-2.0 |
+| `tools/unity/metal-probe` (diagnostic) | `glslc` (shaderc) and `spirv-val` (SPIRV-Tools), run as external commands | Apache-2.0 |
 | Python tests and tools | Python standard library | PSF-2.0 |
 
 Nothing from these is redistributed; the repository contains only this

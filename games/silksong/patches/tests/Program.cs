@@ -4,7 +4,7 @@ using UnityEngine;
 
 // Silksong's dual-screen regressions: the header HUD's routing and framing,
 // the map's zoom slider, and the tool cycle row. The framework's own -- touch
-// mapping, layout, gestures -- are in core/patches/dualscreen/tests.
+// mapping, layout, gestures -- are in core/unity/patches/dualscreen/tests.
 static class Program
 {
     static int assertions;

@@ -113,7 +113,7 @@ Unity 6 constructs `UnityPlayerForActivityOrService` and shows its
 Calls that exist on `UnityPlayer` in both are made directly; the rest
 (`getFrameLayout`, `lowMemory`, `onTrimMemory(MemoryUsage)`,
 `permissionResponse`) are bound by reflection. `build.sh` also compiles the
-shell against 2022.3's jar (`CHECK_PLAYER_JARS`), and `tools/patches/test.ps1`
+shell against 2022.3's jar (`CHECK_PLAYER_JARS`), and `tools/unity/patches/test.ps1`
 runs the Unity 6 build of it against both. Either engine requires a string
 resource named `game_view_content_description` or it throws at startup.
 
@@ -131,7 +131,7 @@ activity sees under the `UNativeInput` tag.
 
 **`resources.arsc` must be stored uncompressed** for Android R and later.
 
-Serialized-data edits are all performed by `tools/bundle-surgery`.
+Serialized-data edits are all performed by `tools/unity/bundle-surgery`.
 
 ## Content: catalog and bundles
 
@@ -183,7 +183,7 @@ depot's assemblies, and everything else is stock Unity fetched at run time.
 
 ## Where the rest happens
 
-`tools/ondevice-il2cpp/` holds what runs on the phone: `fetch-unity.sh` for
+`tools/unity/ondevice-il2cpp/` holds what runs on the phone: `fetch-unity.sh` for
 the toolchain, and `build-il2cpp.sh` for the native compile, which ships as an
 APK asset. The conversion, the player image and the content retarget are in
 the launcher's own Kotlin — `Il2cppConverter`, `PlayerImage`,

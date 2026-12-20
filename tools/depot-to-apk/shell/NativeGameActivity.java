@@ -3,11 +3,11 @@ package dev.unative.shell;
 // NativeGameActivity -- the window a recompiled native game runs in.
 //
 // A game whose own machine code was recompiled on the device (tools/x64-recomp,
-// core/recomp) has no engine to host: its build is one library, libgame.so,
+// core/x64-recomp) has no engine to host: its build is one library, libgame.so,
 // holding the program's lifted code and the runtime that stands in for the
 // system it was written for. This activity gives that library a Surface and
 // the user's input, and leaves everything else to it (see
-// core/recomp/android/host_android.cpp for the other side of each call).
+// core/x64-recomp/android/host_android.cpp for the other side of each call).
 //
 // It shares GameActivity's conventions -- EXTRA_GAME names the game, one game
 // per process, recorded in game-process.txt -- so the launcher treats both the

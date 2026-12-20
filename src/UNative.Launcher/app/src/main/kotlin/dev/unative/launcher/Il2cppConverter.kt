@@ -572,7 +572,7 @@ object Il2cppConverter {
      * so the call site is rewritten here, while it is still IL and after the
      * assemblies have been staged but before they are turned into C++.
      *
-     * See core/safe-io/src/SafeIo.cs: File.Replace fails outright on some
+     * See core/unity/safe-io/src/SafeIo.cs: File.Replace fails outright on some
      * devices, and the game commits every save and every shared-data write
      * through it. The helper tries the original call first, so on a device
      * where saving already worked this changes nothing at all.
@@ -643,7 +643,7 @@ object Il2cppConverter {
         for (module in patches.modules) args += listOf("--module", module)
         if (patches.game) {
             // The game's own patches are an assembly of their own in its
-            // assets (tools/bundle-surgery/GamePatches), loaded as a plugin.
+            // assets (tools/unity/bundle-surgery/GamePatches), loaded as a plugin.
             val plugin = File(root, "il-patches/IlPatches.dll")
             plugin.parentFile?.mkdirs()
             assets.open(gamePatchesAsset(patches.gameId)).use { input ->

@@ -7,6 +7,23 @@ The APK lands in `build/`. Everything else the build produces or downloads
 lives under `~/.cache/unative` (override with `UNATIVE_CACHE`, `BUILD_ROOT`
 or `PLAYER_ROOT`).
 
+## Layout
+
+Two kinds of port, side by side, and what they share:
+
+| | |
+| --- | --- |
+| `core/unity/`, `tools/unity/` | Unity games: engine lines, C# and IL patch modules, native stand-ins, recipes; bundle-surgery, shadertool, mod-weaver, the BepInEx shims, the on-device IL2CPP build |
+| `core/x64-recomp/`, `tools/x64-recomp/` | games whose x86-64 program is recompiled on the device: the runtime; the lifter and the on-device compile |
+| `core/dualscreen/` | the second screen for native engines, not tied to one |
+| `tools/depot-to-apk/`, `tools/docker/` | the APK build and the game shell, for both |
+| `src/UNative.Launcher/` | the launcher |
+| `games/<id>/` | one port each (`games/README.md`) |
+
+The APK's assets keep their own layout (`assets/core/engines`, `assets/ondevice/...`):
+a game's build signature is a digest of them, so moving a folder here must not move
+its staged copy (`build.gradle.kts` maps one to the other).
+
 ## Setup
 
 ```sh
@@ -172,7 +189,7 @@ Studio-generated wrapper is not supported.
 
 ## Editing the patches
 
-The port's own game code lives in `core/patches/<module>/` and `games/<name>/patches/` and is compiled
+The port's own game code lives in `core/unity/patches/<module>/` and `games/<name>/patches/` and is compiled
 on the device. Two things to know:
 
 - Every entry point must also be listed in
@@ -186,10 +203,10 @@ on the device. Two things to know:
 BepInEx 5 plugins are woven into the game at build time, not loaded at runtime
 -- there is no IL left once il2cpp has run. Three pieces:
 
-- `tools/mod-weaver/` — a Cecil tool that resolves each `[HarmonyPatch]`
+- `tools/unity/mod-weaver/` — a Cecil tool that resolves each `[HarmonyPatch]`
   against the staged assemblies and writes the prefix/postfix calls into the
   game's IL. Runs between `PackageCompiler` and il2cpp, and reports per plugin.
-- `tools/bepinex-shim/src/` — our `BepInEx.dll` and `0Harmony.dll`, compiled on
+- `tools/unity/bepinex-shim/src/` — our `BepInEx.dll` and `0Harmony.dll`, compiled on
   the device like the patches. `Harmony.PatchAll` is a no-op; logging, config
   and `AccessTools` are real.
 - `Mods.kt` — the folder (`<external files>/mods`), the enable/disable list,
@@ -230,13 +247,13 @@ method cannot skip another mod's postfix. The synthetic-assembly regressions
 exercise the actual weaver without requiring game files:
 
 ```powershell
-dotnet run --project .\tools\mod-weaver\tests\ModWeaver.RegressionTests.csproj --configuration Release
+dotnet run --project .\tools\unity\mod-weaver\tests\ModWeaver.RegressionTests.csproj --configuration Release
 ```
 
 ### Check before you build
 
 ```sh
-pwsh tools/patches/check.ps1 -Game silksong
+pwsh tools/unity/patches/check.ps1 -Game silksong
 ```
 
 Compiles every patch source against your depot in about ten seconds, exactly as

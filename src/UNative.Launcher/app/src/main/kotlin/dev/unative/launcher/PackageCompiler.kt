@@ -135,7 +135,7 @@ object PackageCompiler {
      * than a null at runtime.
      *
      * The sources are the core modules the game's game.json names
-     * (core/patches/<module>/ in the repo) and the game's own
+     * (core/unity/patches/<module>/ in the repo) and the game's own
      * (games/<name>/patches/), compiled together into one assembly. Their
      * entrypoints.json files are merged into the one [entryPoints] returns.
      */
@@ -244,7 +244,7 @@ object PackageCompiler {
      * other is a cycle. UnityEngine is allowed and is not one: nothing in the
      * engine references the game.
      *
-     * See core/safe-io/src/SafeIo.cs for what it is for -- in short,
+     * See core/unity/safe-io/src/SafeIo.cs for what it is for -- in short,
      * File.Replace does not work on some devices and the game commits every
      * save through it.
      */

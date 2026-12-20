@@ -1,8 +1,0 @@
-# Functions of the lifted program that the runtime replaces with host code
-# (rp_<name> in core/recomp/src). One symbol name per line. Only names that
-# every program built against the same libraries has belong here; a game's
-# own replacements go in its games/<id>/ folder.
-
-# The C++ ABI's dynamic_cast walks type_info objects through vtables that a
-# statically linked libstdc++ leaves to a shared library (see hle_cxxabi.cpp).
-__dynamic_cast

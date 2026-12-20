@@ -127,7 +127,7 @@ controller, only touch.
 ### Dividers
 
 The designer's dividers are in, replacing the plain white lines. The art is in
-`core/art/dividers/` and embedded in `DsRuleArt` as base64, because the patches are compiled
+`core/unity/art/dividers/` and embedded in `DsRuleArt` as base64, because the patches are compiled
 on the device from source and have no asset pipeline to read a file through; all three
 together are under two kilobytes.
 

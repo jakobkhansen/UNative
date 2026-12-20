@@ -4,7 +4,7 @@
 // distribute, so each device fetches them from Unity directly, and what
 // arrives is checked against a known digest before anything uses it.
 //
-// This is the Kotlin counterpart of tools/ondevice-il2cpp/fetch-unity.sh: same
+// This is the Kotlin counterpart of tools/unity/ondevice-il2cpp/fetch-unity.sh: same
 // URLs, same digests, same extraction. The shell script is what runs when a PC
 // or a terminal is doing the work; this is what runs when the app is.
 //

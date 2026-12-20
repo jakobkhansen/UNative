@@ -8,7 +8,7 @@ namespace BundleSurgery.Games.CultOfTheLamb;
 // Cult of the Lamb's IL patches, run by bundle-surgery patch-game on the
 // staged assemblies before IL2CPP converts them.
 //
-// Built into the game's own IlPatches.dll (tools/bundle-surgery/GamePatches),
+// Built into the game's own IlPatches.dll (tools/unity/bundle-surgery/GamePatches),
 // which the APK carries with the game.
 // The calls they insert go to the game's runtime assembly, CotlAndroid.Runtime,
 // compiled from games/cultofthelamb/patches and staged beside the game's own.

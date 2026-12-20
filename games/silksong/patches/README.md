@@ -3,12 +3,12 @@
 Silksong's own game code: everything the Android build adds to Hollow Knight:
 Silksong that is about Silksong. It is compiled on the device together with
 the core modules `game.json` names (`base`, `perf`, `inputsystem`,
-`dualscreen`) into `SilksongPatches.dll` -- see `core/patches/README.md` for
+`dualscreen`) into `SilksongPatches.dll` -- see `core/unity/patches/README.md` for
 how, for the entry-point rules, and for `check.ps1` and `test.ps1`.
 
 ```sh
-pwsh tools/patches/check.ps1 -Game silksong   # needs ../silksong-install, or UNATIVE_DEPOT / -Depot
-pwsh tools/patches/test.ps1 -Game silksong
+pwsh tools/unity/patches/check.ps1 -Game silksong   # needs ../silksong-install, or UNATIVE_DEPOT / -Depot
+pwsh tools/unity/patches/test.ps1 -Game silksong
 ```
 
 Use the Linux depot: its shaders are precompiled to Vulkan SPIR-V, which is
@@ -51,12 +51,12 @@ core `dualscreen` module. What is here is Silksong's half:
 See `games/silksong/docs/DUALSCREEN-V2.md` and the first visual slice in `games/silksong/docs/DUALSCREEN-V3.md`.
 
 `tests/` holds the Silksong-only regressions (HUD routing and framing, the zoom
-slider, the cycle row); `tools/patches/test.ps1` runs them.
+slider, the cycle row); `tools/unity/patches/test.ps1` runs them.
 
 ## Editing them
 
 - Every entry point must also be listed in `entrypoints.json`.
-- `tools/mod-weaver` injects `SilksongAspectGate` into Assembly-CSharp for
+- `tools/unity/mod-weaver` injects `SilksongAspectGate` into Assembly-CSharp for
   `AspectGate` to find by name; keep the two in step.
 - Subdirectories are safe: Gradle copies recursively and the on-device compile
   walks the tree. A `tests/` directory is never compiled into the game.

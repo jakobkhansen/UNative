@@ -22,7 +22,7 @@ class GamesTest {
             assertTrue("${dir.name}: duplicate id ${game.id}", ids.add(game.id))
             Recipe.of(game)
             for (module in game.coreModules) {
-                assertTrue("${game.id}: no core module $module", File(TestGames.repo, "core/patches/$module").isDirectory)
+                assertTrue("${game.id}: no core module $module", File(TestGames.repo, "core/unity/patches/$module").isDirectory)
             }
             val icon = JSONObject(File(dir, "game.json").readText()).optString("icon")
             if (icon.isNotEmpty()) assertTrue("${game.id}: no $icon", File(dir, icon).isFile)
@@ -167,10 +167,11 @@ class GamesTest {
             il2cppDefines = "-DIL2CPP_HAVE_GNU_STRERROR_R=1", userAssembliesOnly = true), l2022)
         assertEquals("Resources/unity default resources", l6000.engineResourcesInImage)
         assertEquals("unity default resources", l2022.engineResourcesInImage)
-        // A script a line names must be one the APK stages.
+        // A script a line names must be one the APK stages (assets/core/ from core/unity/).
         for (line in listOf(l6000, l2022, l2017)) {
             val script = line.buildScript
-            assertTrue(script, script == "ondevice/build-il2cpp.sh" || File(TestGames.repo, script).isFile)
+            val inRepo = script.replaceFirst("core/", "core/unity/")
+            assertTrue(script, script == "ondevice/build-il2cpp.sh" || File(TestGames.repo, inRepo).isFile)
         }
         assertThrows(IOException::class.java) { EngineProfile.parse("""{"line": "1.0", "baselibb": false}""") }
     }

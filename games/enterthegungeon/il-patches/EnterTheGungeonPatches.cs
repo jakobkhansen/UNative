@@ -6,8 +6,8 @@ namespace BundleSurgery.Games.EnterTheGungeon;
 
 // Enter the Gungeon's own IL patches, applied by bundle-surgery patch-game
 // after the shared modules its game.json and engine line select (see
-// game.json "ilPatches" and core/engines/2017.4.json). Built into the game's
-// own IlPatches.dll (tools/bundle-surgery/GamePatches).
+// game.json "ilPatches" and core/unity/engines/2017.4.json). Built into the game's
+// own IlPatches.dll (tools/unity/bundle-surgery/GamePatches).
 internal sealed class EnterTheGungeonPatches : IGamePatches
 {
     public void Apply(GamePatchContext context)

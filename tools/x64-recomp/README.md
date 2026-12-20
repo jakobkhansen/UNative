@@ -2,12 +2,14 @@
 
 Static recompilation of a native game's program for the device: every
 function of the x86-64 ELF becomes a C++ function over the registers in
-`Ctx` (`core/recomp/include/recomp.h`), compiled with the runtime in
-`core/recomp` into the game's `libgame.so`. A framework-dependent .NET 8
-tool (Iced decodes the instructions), so the same build runs on a PC and,
-under the launcher's .NET, on the device -- where the lift of the user's own
-copy happens (`recomp-lift`, `Recomp.kt`). Its output is derived from the
-game: it is never committed and never leaves the device.
+`Ctx` (`core/x64-recomp/include/recomp.h`), compiled with the runtime in
+`core/x64-recomp` into the game's `libgame.so`. Its output is derived from
+the game: it is never committed and never leaves the device.
+
+| | |
+| --- | --- |
+| `lifter/` | the lifter: a framework-dependent .NET 8 tool (Iced decodes the instructions), so the same build runs on a PC and, under the launcher's .NET, on the device -- where the lift of the user's own copy happens (`recomp-lift`, `Recomp.kt`) |
+| `ondevice/build-recomp.sh` | the compile on the device: the lifted units, the runtime, the second screen and the port's own code, into `libgame.so` with the device's clang (`recomp-build`) |
 
 ```
 make recomp                                    # dotnet build -c Release; Gradle stages it into the APK
@@ -15,6 +17,8 @@ x64-recomp lift <elf> --out <dir> [--chunk N] [--replace F]... [--fields F]... [
 x64-recomp info <elf>                          # functions, imports, needed libraries, problems
 x64-recomp layout <elf> <Class>...             # a class's members and offsets, from DWARF
 ```
+
+`x64-recomp` is `dotnet tools/x64-recomp/lifter/bin/Release/net8.0/X64Recomp.dll`.
 
 ## lift
 
@@ -38,7 +42,7 @@ game never silently does nothing:
 
 - `--replace`: functions, by symbol, whose callers reach a replacement
   registered with `REPLACEMENT(cname, "symbol")` instead (`f_<va>_orig` stays
-  callable). The runtime's own (`core/recomp/replace.txt`), then the game's.
+  callable). The runtime's own (`core/x64-recomp/replace.txt`), then the game's.
 - `--fields`: what a port's code reads and calls, written into `fields.h`:
   - `Class::member.member` -> `FIELD_Class__member_member`, the byte offset,
     bases included, from the binary's DWARF;

@@ -51,7 +51,7 @@ done
 if [[ ! -d "$UNITY_PLAYER_ROOT/android/Variations" ]]; then
     say "fetching Unity's Android player module (~642 MB, once per volume)"
 fi
-WHAT=android ROOT="$UNITY_PLAYER_ROOT" bash tools/ondevice-il2cpp/fetch-unity.sh
+WHAT=android ROOT="$UNITY_PLAYER_ROOT" bash tools/unity/ondevice-il2cpp/fetch-unity.sh
 
 # dev.sh discovers this when it is not told; telling it keeps it off both the
 # host's Unity install and the host's build/ directory.
@@ -62,15 +62,15 @@ export AP="$UNITY_PLAYER_ROOT/android"
 # built here rather than reused from the host: a Windows-built obj/ names
 # paths that do not exist in this container.
 say "building bundle-surgery"
-dotnet build -c Release tools/bundle-surgery/BundleSurgery.csproj --nologo -v quiet
+dotnet build -c Release tools/unity/bundle-surgery/BundleSurgery.csproj --nologo -v quiet
 
 # Same for mod-weaver, the build-time Harmony weaver.
 say "building mod-weaver"
-dotnet build -c Release tools/mod-weaver/ModWeaver.csproj --nologo -v quiet
+dotnet build -c Release tools/unity/mod-weaver/ModWeaver.csproj --nologo -v quiet
 
 # And x64-recomp, which lifts a native game's program on the device.
 say "building x64-recomp"
-dotnet build -c Release tools/x64-recomp/X64Recomp.csproj --nologo -v quiet
+dotnet build -c Release tools/x64-recomp/lifter/X64Recomp.csproj --nologo -v quiet
 
 # A signing key, because a container has none.
 #

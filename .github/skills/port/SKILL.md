@@ -15,7 +15,7 @@ There are two kinds of port, with the same rules and the same loop:
 - **A native game** (its own engine, compiled for a desktop): the app lifts
   the game's x86-64 Linux program to C++ on the device (`tools/x64-recomp`)
   and compiles it with a runtime that stands in for the system it was written
-  for (`core/recomp`) into one library, which `NativeGameActivity` runs.
+  for (`core/x64-recomp`) into one library, which `NativeGameActivity` runs.
 
 A port is a recipe plus the fixes that game needs, kept in `games/<id>/`.
 
@@ -53,7 +53,7 @@ A port is a recipe plus the fixes that game needs, kept in `games/<id>/`.
    necessary. When it is (a new Unity engine line, an API a native game uses
    that the runtime does not answer yet, a missing generic mechanism, a real
    bug), the change must be **generic** and preferably **data-driven** (e.g.
-   `core/engines/<line>.json`, a new `game.json` field), useful to every
+   `core/unity/engines/<line>.json`, a new `game.json` field), useful to every
    future game, and must **never name a game**: no game ids, names, branches
    or game-specific constants in shared code or its comments. Keep a list of
    every change outside `games/<id>/` with why it was unavoidable, and give
@@ -96,23 +96,23 @@ Read, in this order, and keep them open:
   and `GameLauncher.kt` (under
   `src/UNative.Launcher/app/src/main/kotlin/dev/unative/launcher/`), and the
   game shell in `tools/depot-to-apk/shell/`.
-- For a Unity game: `core/patches/README.md` (the shared C# patch modules),
-  `core/il-patches/README.md` (the shared IL patch modules),
-  `core/engines/*.json` (what differs between Unity engine lines, as data),
-  `tools/bundle-surgery/README.md`, and `PlayerImage.kt`,
+- For a Unity game: `core/unity/patches/README.md` (the shared C# patch modules),
+  `core/unity/il-patches/README.md` (the shared IL patch modules),
+  `core/unity/engines/*.json` (what differs between Unity engine lines, as data),
+  `tools/unity/bundle-surgery/README.md`, and `PlayerImage.kt`,
   `Il2cppConverter.kt`, `NativeBuild.kt`, `EngineProfile.kt`,
   `EnginePatches.kt`, `NativeLibraries.kt`, `SteamAutoCloud.kt`.
-- For a native game: `core/recomp/README.md` (the runtime: how a program
+- For a native game: `core/x64-recomp/README.md` (the runtime: how a program
   runs, imports, hooks, the PC bring-up), `tools/x64-recomp/README.md` (the
   lifter and its manifests), `core/dualscreen/README.md` (second screens),
-  `Recomp.kt`, `tools/ondevice-recomp/build-recomp.sh`,
+  `Recomp.kt`, `tools/x64-recomp/ondevice/build-recomp.sh`,
   `NativeGameActivity.java` and `DualScreenPanel.java`.
 - **Every existing `games/<id>/` folder.** They are worked examples of the
   same process: their `game.json`, `il-patches/`, `patches/`, `native/`,
   `recomp/` and `docs/` show how real problems were solved (`games/ftl/` for
   a native game, with a second screen drawn by the game itself). Whenever you
   hit a problem, look there first (and in `git log` and the `"why"` fields of
-  `core/engines/*.json`) for a game that met the same thing. Reuse the
+  `core/unity/engines/*.json`) for a game that met the same thing. Reuse the
   mechanism, not the game's specifics, and verify that the same cause
   applies to your game before copying a fix.
 
@@ -128,7 +128,7 @@ Decided by measuring the depots, not by the store page:
   which can be ported today when, measured (`x64-recomp info`, `readelf`):
   - one of its depots has an **x86-64 Linux ELF** (check every platform:
     another depot of the same game may have the build that ports);
-  - it imports what `core/recomp` answers -- libc, libm, pthread, X11,
+  - it imports what `core/x64-recomp` answers -- libc, libm, pthread, X11,
     GLX/OpenGL, ALSA, Steamworks, dl* -- with libstdc++/libgcc linked in;
     an API the runtime does not answer yet (SDL2, OpenAL, a system
     libstdc++...) is a generic addition to the runtime, written from the
@@ -164,7 +164,7 @@ make survey DEPOT=../<depot folder> APPID=<steam app id>
 ```
 
 It reads the depot (nothing is written) and reports, measured: the data
-folder and platform, the Unity version and whether `core/engines/` knows its
+folder and platform, the Unity version and whether `core/unity/engines/` knows its
 line, Mono or IL2CPP, the class library, Addressables or a plain bundle tree,
 which shader platforms the shaders carry, the middleware it finds, every
 native library the game's assemblies import, the calls that have a known
@@ -178,7 +178,7 @@ Then go deeper where the survey leaves questions. Measure, don't assume.
 Make sure you know at least:
 
 - **Unity version**: the version string in the header of
-  `<Data>/globalgamemanagers`. Is there a `core/engines/` line for it?
+  `<Data>/globalgamemanagers`. Is there a `core/unity/engines/` line for it?
 - **Scripting backend and runtime**: `Managed/*.dll` means Mono (portable);
   `GameAssembly.dll` / `il2cpp_data` means it is already IL2CPP (much harder,
   stop and tell the user). Which class-library profile (mscorlib version,
@@ -213,16 +213,16 @@ folder.
 - **Which depot** (platform) to build from: the one whose shaders, data
   layout and native libraries are closest to what Android needs. Other ports'
   `game.json` show the trade-offs.
-- **Engine line**: if `core/engines/` has the line, there is nothing to do.
+- **Engine line**: if `core/unity/engines/` has the line, there is nothing to do.
   If not, adding one is the expected shared change: a new
-  `core/engines/<line>.json`, filled in by measuring that engine's editor and
+  `core/unity/engines/<line>.json`, filled in by measuring that engine's editor and
   Android module, with any new mechanism generic and keyed by engine-line
   data. A second game on the same line must then need no shared change.
 - **Recipe**: compose the steps from `games/README.md`. Start from the
   standard recipe and add only what the survey showed is needed.
 - **Native plugins** the game reaches, in order of preference:
   1. the game already copes without it (nothing to do);
-  2. a stand-in already exists in `core/native/` (list it in `game.json`
+  2. a stand-in already exists in `core/unity/native/` (list it in `game.json`
      `nativeLibraries`);
   3. another depot ships an arm64 build of it (bridge it the way existing
      ports do);
@@ -230,12 +230,12 @@ folder.
      `windows-imports`, or the game's own: no-ops, platform checks);
   5. write a stand-in library, from the API's public interface. One for a
      third-party SDK (audio middleware, a platform SDK) is not about the game:
-     it goes in `core/native/<target>/`. Only what is truly the game's own
+     it goes in `core/unity/native/<target>/`. Only what is truly the game's own
      goes in `games/<id>/native/<target>/`.
 - **IL patches**: use the shared modules the survey points at
   (`ilPatches.core`). Write a game's own patch only for what is really about
   that game; if a fix you write would be true of other games, make it a
-  module in `core/il-patches/` instead (generic, never naming a game).
+  module in `core/unity/il-patches/` instead (generic, never naming a game).
 
 ### 3. Write `games/<id>/`
 
@@ -266,8 +266,8 @@ Prove as much as possible on the PC before a device cycle:
 
 ```sh
 make surgery      # bundle-surgery, the shared IL modules, every game's IlPatches.dll
-dotnet tools/bundle-surgery/bin/Release/net8.0/BundleSurgery.dll patch-game <copy of Managed> \
-    --module <name> ... --plugin tools/bundle-surgery/bin/games/<id>/IlPatches.dll
+dotnet tools/unity/bundle-surgery/bin/Release/net8.0/BundleSurgery.dll patch-game <copy of Managed> \
+    --module <name> ... --plugin tools/unity/bundle-surgery/bin/games/<id>/IlPatches.dll
 ilspycmd -t <Type> <copy of Managed>/Assembly-CSharp.dll     # read what the patch made
 make check GAME=<id>                                        # C# patches
 ```
@@ -330,7 +330,7 @@ it, and you must never log one on purpose.
 - When behaviour is unclear (input, paths, timing), add a temporary
   diagnostic patch that logs what is really happening, measure on the
   device, then remove it.
-- Check the other games' folders and `core/engines` for the same symptom.
+- Check the other games' folders and `core/unity/engines` for the same symptom.
   Engine-level problems are usually shared by every game on that engine
   line, and belong in the engine line's data, not in the game.
 
@@ -338,7 +338,7 @@ it, and you must never log one on purpose.
 
 Before finishing, look back: is anything you added to `games/<id>/` really
 about a library, an engine line or the platform rather than this game? Then
-it belongs in `core/` (a shared IL module, a `core/native` library, engine
+it belongs in `core/` (a shared IL module, a `core/unity/native` library, engine
 line data), where the next port gets it for free.
 
 
@@ -362,7 +362,7 @@ scripts you bring the game up with there too (lift, compile, push, run).
 
 ```sh
 make recomp
-dotnet tools/x64-recomp/bin/Release/net8.0/X64Recomp.dll info ../<depot>/<program>
+dotnet tools/x64-recomp/lifter/bin/Release/net8.0/X64Recomp.dll info ../<depot>/<program>
 ```
 
 `info` lists the functions it found (from the symbols and the FDEs), the
@@ -380,7 +380,7 @@ sense of. Then go deeper; measure, don't assume:
   what it needs to exist before it writes there.
 - **DRM** (rule 2) and **the engine's licence** (rule 5).
 - **A first lift**, into the scratch folder:
-  `x64-recomp lift <program> --out <scratch>/gen --replace core/recomp/replace.txt`,
+  `x64-recomp lift <program> --out <scratch>/gen --replace core/x64-recomp/replace.txt`,
   then read `report.txt`. Instructions with no semantics must be zero
   before anything else: add them to the lifter, generically.
 
@@ -388,12 +388,12 @@ sense of. Then go deeper; measure, don't assume:
 
 A device build per change is slower than it needs to be at first. Lift on
 the PC, compile with the NDK, push and run the shell host:
-`core/recomp/README.md` has the commands and the `RECOMP_*` variables
+`core/x64-recomp/README.md` has the commands and the `RECOMP_*` variables
 (`RECOMP_STDERR=1` for the log, `RECOMP_DUMP_EVERY` for frames to look at,
 `RECOMP_INPUT` to click through menus). Then, one measured problem at a time:
 
 - **A missing import** stops the program naming it: answer it in the runtime
-  (`HLE(name)` in the matching `core/recomp/src/hle_*.cpp`), from the API's
+  (`HLE(name)` in the matching `core/x64-recomp/src/hle_*.cpp`), from the API's
   documentation.
 - **A wrong answer** shows as the program doing the wrong thing. Trace the
   functions around it and the imports they call (a `--trace` manifest logs

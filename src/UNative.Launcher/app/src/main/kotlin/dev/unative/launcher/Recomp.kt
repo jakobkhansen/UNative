@@ -13,10 +13,10 @@
 //     bundle-surgery, with the runtime's replacement manifest and the port's
 //     own (games/<name>/recomp/replace.txt, fields.txt);
 //   * recomp-build: that C++, the runtime that stands in for the system the
-//     program was written for (core/recomp), the second screen
+//     program was written for (core/x64-recomp), the second screen
 //     (core/dualscreen) and the port's own code (games/<name>/recomp/*.cpp)
 //     are compiled with the device's toolchain into libgame.so
-//     (tools/ondevice-recomp/build-recomp.sh), installed in the game's pkg/
+//     (tools/x64-recomp/ondevice/build-recomp.sh), installed in the game's pkg/
 //     with recomp-launch.txt, which dev.unative.shell.NativeGameActivity reads.
 //
 // Nothing of the game's is in the APK: the lifted C++ is made on the device

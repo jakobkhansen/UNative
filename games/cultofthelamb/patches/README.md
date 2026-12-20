@@ -3,12 +3,12 @@
 Cult of the Lamb's own game code: everything the Android build adds to the game
 that is about this game. It is compiled on the device together with the core
 modules `game.json` names (`base`, `perf`) into `CotlAndroid.Runtime.dll` -- see
-`core/patches/README.md` for how, for the entry-point rules, and for `check.ps1`
+`core/unity/patches/README.md` for how, for the entry-point rules, and for `check.ps1`
 and `test.ps1`.
 
 ```sh
-pwsh tools/patches/check.ps1 -Game cultofthelamb   # needs ../cultofthelamb-install-macos (game.json dev.depot)
-pwsh tools/patches/test.ps1 -Game cultofthelamb
+pwsh tools/unity/patches/check.ps1 -Game cultofthelamb   # needs ../cultofthelamb-install-macos (game.json dev.depot)
+pwsh tools/unity/patches/test.ps1 -Game cultofthelamb
 ```
 
 The game is a Unity 2022.3 build, so both scripts compile against

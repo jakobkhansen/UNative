@@ -245,13 +245,13 @@ tasks.register("collectRuntimeDeps") {
     }
 }
 
-// The on-device native build is driven by tools/ondevice-il2cpp/build-il2cpp.sh,
+// The on-device native build is driven by tools/unity/ondevice-il2cpp/build-il2cpp.sh,
 // which is also runnable by hand from a terminal on the device. It is copied
 // into assets at build time rather than kept in two places: the flags in it
 // were recovered from Unity's own build graph and are not the kind of thing
 // that should be allowed to drift between a shell copy and an app copy.
 val stageBuildScript by tasks.registering(Copy::class) {
-    from(rootProject.file("../../tools/ondevice-il2cpp/build-il2cpp.sh"))
+    from(rootProject.file("../../tools/unity/ondevice-il2cpp/build-il2cpp.sh"))
     into(layout.projectDirectory.dir("src/main/assets/ondevice"))
 }
 tasks.named("preBuild") { dependsOn(stageBuildScript) }
@@ -386,7 +386,7 @@ fun sha256Of(f: File): String =
 // it is Unity's or the game's; it reads their formats, it does not contain
 // them.
 val stageBundleSurgery by tasks.registering(Copy::class) {
-    val built = rootProject.file("../../tools/bundle-surgery/bin/Release/net8.0")
+    val built = rootProject.file("../../tools/unity/bundle-surgery/bin/Release/net8.0")
     val dest = layout.projectDirectory.dir("src/main/assets/ondevice/bundle-surgery")
     from(built) {
         include(
@@ -404,7 +404,7 @@ val stageBundleSurgery by tasks.registering(Copy::class) {
     into(dest)
     doFirst {
         require(File(built, "BundleSurgery.dll").isFile) {
-            "bundle-surgery is not built. Run: dotnet build -c Release tools/bundle-surgery"
+            "bundle-surgery is not built. Run: dotnet build -c Release tools/unity/bundle-surgery"
         }
         // Emptied first, because a Copy only ever adds. Dropping a dependency
         // from the list above would otherwise leave the old assembly sitting
@@ -451,11 +451,15 @@ tasks.named("preBuild") { dependsOn(stageFmodExports) }
 //
 // Per game: games/<name>/ in the repo becomes assets/games/<id>/ -- its
 // game.json, its icon and its patches -- and assets/games/catalog.json lists
-// the ids. The shared patch modules and recipes under core/ become
-// assets/core/. tests/ directories are never staged: the device compiles every
-// .cs it is given.
+// the ids. The shared patch modules, recipes and engine lines under
+// core/unity/ become assets/core/: the APK's own layout, of which a game's
+// build signature is a digest, so it stays put wherever the repo keeps them.
+// tests/ directories are never staged: the device compiles every .cs it is
+// given.
 val gamesRoot: File = rootProject.file("../../games")
 val coreRoot: File = rootProject.file("../../core")
+/** What only Unity games are built with. */
+val unityRoot: File = File(coreRoot, "unity")
 
 // Must match the steps Recipe.kt knows. Checked here so that a typo in a
 // game.json fails the build on the PC, not a port on somebody's phone.
@@ -480,7 +484,7 @@ fun readGame(dir: File): Map<*, *> {
         else -> fail("recipe must be \"standard\" or a list of steps")
     }
     val core = ((json["patches"] as? Map<*, *>)?.get("core") as? List<*>).orEmpty()
-    core.forEach { if (!File(coreRoot, "patches/$it").isDirectory) fail("no core patch module \"$it\"") }
+    core.forEach { if (!File(unityRoot, "patches/$it").isDirectory) fail("no core patch module \"$it\"") }
     // A game that runs natively (Recomp.kt): its program, and its own recomp/ folder if it has one.
     when (val recomp = json["recomp"]) {
         null -> if (File(dir, "recomp").isDirectory) fail("has recomp/ but no \"recomp\" section")
@@ -488,17 +492,17 @@ fun readGame(dir: File): Map<*, *> {
         else -> fail("recomp is {\"exe\": <program>, \"cwd\": <directory>}")
     }
     nativeLibrariesOf(dir).forEach {
-        if (nativeLibraryDir(dir, it) == null) fail("nativeLibraries: no native/$it/ here or in core/native/")
+        if (nativeLibraryDir(dir, it) == null) fail("nativeLibraries: no native/$it/ here or in core/unity/native/")
     }
     // IL patches: shared modules by name, and the game's own il-patches/
     // exactly when "game" says so (they are built into an assembly of their
-    // own; see tools/bundle-surgery/GamePatches).
+    // own; see tools/unity/bundle-surgery/GamePatches).
     val ownIlPatches = File(dir, "il-patches").isDirectory
     when (val il = json["ilPatches"]) {
         null -> if (ownIlPatches) fail("has il-patches/ but no \"ilPatches\": {\"game\": true}")
         is Map<*, *> -> {
             (il["core"] as? List<*>).orEmpty().forEach {
-                if (!File(coreRoot, "il-patches/$it").isDirectory) fail("no core IL patch module \"$it\" (core/il-patches/)")
+                if (!File(unityRoot, "il-patches/$it").isDirectory) fail("no core IL patch module \"$it\" (core/unity/il-patches/)")
             }
             if ((il["game"] == true) != ownIlPatches) fail("ilPatches.game must be true exactly when il-patches/ exists")
         }
@@ -507,9 +511,9 @@ fun readGame(dir: File): Map<*, *> {
     return json
 }
 
-/** Where a native library target's sources are: the game's own native/, else the shared core/native/. */
+/** Where a native library target's sources are: the game's own native/, else the shared core/unity/native/. */
 fun nativeLibraryDir(gameDir: File, name: String): File? =
-    listOf(File(gameDir, "native/$name"), File(coreRoot, "native/$name")).firstOrNull { File(it, "CMakeLists.txt").isFile }
+    listOf(File(gameDir, "native/$name"), File(unityRoot, "native/$name")).firstOrNull { File(it, "CMakeLists.txt").isFile }
 
 /**
  * The CMake targets a game's game.json declares in "nativeLibraries", each
@@ -557,7 +561,7 @@ val stageGames by tasks.registering(Sync::class) {
         // The game's own IL patches, built by `make surgery` into an assembly
         // of their own; patch-game loads it as a plugin.
         if (File(dir, "il-patches").isDirectory) {
-            val built = rootProject.file("../../tools/bundle-surgery/bin/games/$id/IlPatches.dll")
+            val built = rootProject.file("../../tools/unity/bundle-surgery/bin/games/$id/IlPatches.dll")
             if (!built.isFile) throw GradleException("$id's IL patches are not built. Run: make surgery")
             from(built) { into("$id/il-patches") }
         }
@@ -574,24 +578,24 @@ val stageGames by tasks.registering(Sync::class) {
 tasks.named("preBuild") { dependsOn(stageGames) }
 
 val stageCore by tasks.registering(Sync::class) {
-    from(File(coreRoot, "patches")) {
+    from(File(unityRoot, "patches")) {
         exclude("**/tests/**", "**/*.md")
         into("patches")
     }
-    from(File(coreRoot, "recipes")) { into("recipes") }
+    from(File(unityRoot, "recipes")) { into("recipes") }
     // The Unity engine lines (EngineProfile) and anything a line names, such
     // as its own libil2cpp build script.
-    from(File(coreRoot, "engines")) {
+    from(File(unityRoot, "engines")) {
         exclude("**/*.md")
         into("engines")
     }
     into(layout.projectDirectory.dir("src/main/assets/core"))
     doFirst {
         // An engine line's IL patch modules must exist, like a game's.
-        File(coreRoot, "engines").listFiles { f -> f.name.endsWith(".json") }.orEmpty().forEach { f ->
+        File(unityRoot, "engines").listFiles { f -> f.name.endsWith(".json") }.orEmpty().forEach { f ->
             val json = groovy.json.JsonSlurper().parse(f) as Map<*, *>
             (json["ilPatches"] as? List<*>).orEmpty().forEach {
-                if (!File(coreRoot, "il-patches/$it").isDirectory) throw GradleException("${f.path}: no core IL patch module \"$it\"")
+                if (!File(unityRoot, "il-patches/$it").isDirectory) throw GradleException("${f.path}: no core IL patch module \"$it\"")
             }
         }
     }
@@ -601,15 +605,15 @@ tasks.named("preBuild") { dependsOn(stageCore) }
 // A native game's build (Recomp.kt): x64-recomp, which lifts the user's own
 // copy of the program to C++ on the device -- a small framework-dependent
 // .NET app like bundle-surgery -- and, as source, what that C++ is compiled
-// with there: the runtime (core/recomp, without its PC test host), the second
+// with there: the runtime (core/x64-recomp, without its PC test host), the second
 // screen (core/dualscreen) and the build script. Nothing in it is a game's.
 val stageRecomp by tasks.registering(Sync::class) {
-    val built = rootProject.file("../../tools/x64-recomp/bin/Release/net8.0")
+    val built = rootProject.file("../../tools/x64-recomp/lifter/bin/Release/net8.0")
     from(built) {
         include("X64Recomp.dll", "X64Recomp.runtimeconfig.json", "X64Recomp.deps.json", "Iced.dll")
         into("x64-recomp")
     }
-    from(File(coreRoot, "recomp")) {
+    from(File(coreRoot, "x64-recomp")) {
         include("include/**", "src/**", "android/**", "replace.txt")
         into("runtime")
     }
@@ -617,7 +621,7 @@ val stageRecomp by tasks.registering(Sync::class) {
         include("*.h", "*.cpp")
         into("dualscreen")
     }
-    from(rootProject.file("../../tools/ondevice-recomp/build-recomp.sh"))
+    from(rootProject.file("../../tools/x64-recomp/ondevice/build-recomp.sh"))
     into(layout.projectDirectory.dir("src/main/assets/ondevice/recomp"))
     doFirst {
         require(File(built, "X64Recomp.dll").isFile) {
@@ -634,7 +638,7 @@ tasks.named("preBuild") { dependsOn(stageRecomp) }
 // INTO it, and two assemblies that reference each other is a cycle no
 // compiler will accept. Separate directory, separate compile, one direction.
 val stageIo by tasks.registering(Sync::class) {
-    from(File(coreRoot, "safe-io/src")) { into("src") }
+    from(File(unityRoot, "safe-io/src")) { into("src") }
     into(layout.projectDirectory.dir("src/main/assets/ondevice/safe-io"))
 }
 tasks.named("preBuild") { dependsOn(stageIo) }
@@ -643,7 +647,7 @@ tasks.named("preBuild") { dependsOn(stageIo) }
 // -- a small framework-dependent .NET app built on a PC, carried in the APK,
 // run on the device by the .NET that is already there.
 val stageModWeaver by tasks.registering(Copy::class) {
-    val built = rootProject.file("../../tools/mod-weaver/bin/Release/net8.0")
+    val built = rootProject.file("../../tools/unity/mod-weaver/bin/Release/net8.0")
     from(built) {
         include(
             "ModWeaver.dll", "ModWeaver.runtimeconfig.json", "ModWeaver.deps.json",
@@ -653,7 +657,7 @@ val stageModWeaver by tasks.registering(Copy::class) {
     into(layout.projectDirectory.dir("src/main/assets/ondevice/mod-weaver"))
     doFirst {
         require(File(built, "ModWeaver.dll").isFile) {
-            "mod-weaver is not built. Run: dotnet build -c Release tools/mod-weaver"
+            "mod-weaver is not built. Run: dotnet build -c Release tools/unity/mod-weaver"
         }
     }
 }
@@ -663,7 +667,7 @@ tasks.named("preBuild") { dependsOn(stageModWeaver) }
 // reason the patches are: a plugin and the game have to agree about what
 // UnityEngine.MonoBehaviour is, and only the depot can settle that.
 val stageBepInExShim by tasks.registering(Sync::class) {
-    from(rootProject.file("../../tools/bepinex-shim/src"))
+    from(rootProject.file("../../tools/unity/bepinex-shim/src"))
     into(layout.projectDirectory.dir("src/main/assets/ondevice/bepinex"))
 }
 tasks.named("preBuild") { dependsOn(stageBepInExShim) }

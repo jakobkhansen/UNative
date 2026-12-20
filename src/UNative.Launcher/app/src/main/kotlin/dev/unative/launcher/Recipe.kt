@@ -1,7 +1,7 @@
 // The build steps a game's recipe can name.
 //
 // A game's game.json lists the steps its port runs, in order (or says
-// "standard", for core/recipes/standard.json). PortJob runs them; this is
+// "standard", for core/unity/recipes/standard.json). PortJob runs them; this is
 // the list of what exists, kept in one place so the recipe is checked before
 // a port starts rather than half an hour into it. build.gradle.kts carries the
 // same list (knownSteps) to check game.json files on the PC.
@@ -26,7 +26,7 @@ object Recipe {
     /** Unity's Input System package, fetched as source and compiled for Android. */
     const val INPUT_SYSTEM = "unity-package:inputsystem"
 
-    /** core/safe-io, and the rewrite of the game's File.Replace calls to it. */
+    /** core/unity/safe-io, and the rewrite of the game's File.Replace calls to it. */
     const val SAFE_IO = "safe-io"
 
     /** The game's patches: core modules plus games/<name>/patches, as one assembly. */
@@ -37,7 +37,7 @@ object Recipe {
 
     /**
      * The game's IL patches (game.json "ilPatches": shared modules from
-     * core/il-patches and the game's own il-patches/), applied by
+     * core/unity/il-patches and the game's own il-patches/), applied by
      * bundle-surgery to the staged assemblies inside the conversion. Listed
      * before il2cpp, whose staging is where they run. The engine line's own
      * modules are applied with or without this step.
@@ -151,7 +151,7 @@ object Recipe {
     }
 
     /**
-     * IL patches for one conversion: shared modules by name (core/il-patches)
+     * IL patches for one conversion: shared modules by name (core/unity/il-patches)
      * and whether the game's own patches (games/<name>/il-patches, staged as
      * games/<id>/il-patches/IlPatches.dll) apply too.
      */
