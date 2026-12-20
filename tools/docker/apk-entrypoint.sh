@@ -68,9 +68,9 @@ dotnet build -c Release tools/unity/bundle-surgery/BundleSurgery.csproj --nologo
 say "building mod-weaver"
 dotnet build -c Release tools/unity/mod-weaver/ModWeaver.csproj --nologo -v quiet
 
-# And x64-recomp, which lifts a native game's program on the device.
-say "building x64-recomp"
-dotnet build -c Release tools/x64-recomp/lifter/X64Recomp.csproj --nologo -v quiet
+# And x86-recomp, which lifts a native game's program on the device.
+say "building x86-recomp"
+dotnet build -c Release tools/x86-recomp/lifter/X86Recomp.csproj --nologo -v quiet
 
 # A signing key, because a container has none.
 #

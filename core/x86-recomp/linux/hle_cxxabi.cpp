@@ -7,7 +7,7 @@
 // description of type_info objects -- which, being LP64 Itanium on both
 // sides, the program's own type_info objects already follow:
 //
-//   * __dynamic_cast is replaced outright (core/x64-recomp/replace.txt) by a
+//   * __dynamic_cast is replaced outright (core/x86-recomp/linux/replace.txt) by a
 //     walk of the program's class hierarchy;
 //   * the vtables of __class_type_info, __si_class_type_info and
 //     __vmi_class_type_info are filled with thunks, so the program's own

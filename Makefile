@@ -141,8 +141,8 @@ shadertool: ## Build libshadertool for the host (for testing bundle-surgery on a
 weaver: ## Build mod-weaver (Gradle stages it into the APK)
 	dotnet build -c Release tools/unity/mod-weaver/ModWeaver.csproj
 
-recomp: ## Build x64-recomp, the lifter for games that run natively (Gradle stages it into the APK)
-	dotnet build -c Release tools/x64-recomp/lifter/X64Recomp.csproj
+recomp: ## Build x86-recomp, the lifter for games that run natively (Gradle stages it into the APK)
+	dotnet build -c Release tools/x86-recomp/lifter/X86Recomp.csproj
 
 # The one thing the APK build still needs from Unity: the Android player
 # module, which carries the player classes compiled into the dex,
@@ -181,4 +181,4 @@ mod-check: ## Check a plugin against the shims (PLUGIN=a.dll[,b.dll] [GAME=<id>]
 	@pwsh -NoProfile -File tools/unity/bepinex-shim/check.ps1 -Plugin $(PLUGIN)$(if $(GAME), -Game $(GAME))
 
 clean: ## Remove build outputs
-	rm -rf "$(BUILD_ROOT)" "$(APK_DIR)" src/UNative.Launcher/app/build src/UNative.Launcher/app/.cxx tools/unity/bundle-surgery/bin tools/unity/bundle-surgery/obj tools/unity/mod-weaver/bin tools/unity/mod-weaver/obj tools/x64-recomp/lifter/bin tools/x64-recomp/lifter/obj
+	rm -rf "$(BUILD_ROOT)" "$(APK_DIR)" src/UNative.Launcher/app/build src/UNative.Launcher/app/.cxx tools/unity/bundle-surgery/bin tools/unity/bundle-surgery/obj tools/unity/mod-weaver/bin tools/unity/mod-weaver/obj tools/x86-recomp/lifter/bin tools/x86-recomp/lifter/obj

@@ -9,14 +9,14 @@
 // in. Its recipe is acquire, toolchain, recomp-lift, recomp-build:
 //
 //   * recomp-lift: the user's own copy of the program is lifted to C++ by
-//     tools/x64-recomp, a .NET tool run on the device's .NET like
+//     tools/x86-recomp, a .NET tool run on the device's .NET like
 //     bundle-surgery, with the runtime's replacement manifest and the port's
 //     own (games/<name>/recomp/replace.txt, fields.txt);
 //   * recomp-build: that C++, the runtime that stands in for the system the
-//     program was written for (core/x64-recomp), the second screen
+//     program was written for (core/x86-recomp), the second screen
 //     (core/dualscreen) and the port's own code (games/<name>/recomp/*.cpp)
 //     are compiled with the device's toolchain into libgame.so
-//     (tools/x64-recomp/ondevice/build-recomp.sh), installed in the game's pkg/
+//     (tools/x86-recomp/ondevice/build-recomp.sh), installed in the game's pkg/
 //     with recomp-launch.txt, which dev.unative.shell.NativeGameActivity reads.
 //
 // Nothing of the game's is in the APK: the lifted C++ is made on the device
@@ -50,6 +50,14 @@ object Recomp {
     }
 
     fun isNative(game: Game): Boolean = of(game) != null
+
+    /**
+     * The system the game's program was written for: which of the runtime's
+     * layers (core/x86-recomp/<platform>/) answers its imports, and whose
+     * replacement manifest the lift reads. Every native game so far is a
+     * Linux program.
+     */
+    fun platform(game: Game): String = "linux"
 
     /**
      * What a native game's build is keyed by in [BuildInstallation.signature],
@@ -86,7 +94,7 @@ object Recomp {
     /** Where the recompiler, the runtime's sources and the build script are in the APK. */
     const val ASSET_DIR = "ondevice/recomp"
     private const val ASSETS = ASSET_DIR
-    private const val LIFTER = "X64Recomp.dll"
+    private const val LIFTER = "X86Recomp.dll"
 
     /**
      * Instructions per generated translation unit: small enough that the
@@ -106,10 +114,10 @@ object Recomp {
         root.mkdirs()
         send(Progress("Preparing the recompiler", -1f))
         val tools = File(root, "tools")
-        val lifter = File(stageDir(context.assets, "$ASSETS/x64-recomp", File(tools, "x64-recomp")), LIFTER)
+        val lifter = File(stageDir(context.assets, "$ASSETS/x86-recomp", File(tools, "x86-recomp")), LIFTER)
         if (!lifter.isFile) throw IOException("the recompiler is not in the APK")
         val manifests = File(tools, "manifests").apply { mkdirs() }
-        val coreReplace = stageFile(context.assets, "$ASSETS/runtime/replace.txt", File(manifests, "core-replace.txt"))
+        val coreReplace = stageFile(context.assets, "$ASSETS/runtime/${platform(game)}/replace.txt", File(manifests, "core-replace.txt"))
         val gameReplace = stageFileIfPresent(context.assets, "${game.assetDir}/recomp/replace.txt", File(manifests, "replace.txt"))
         val gameFields = stageFileIfPresent(context.assets, "${game.assetDir}/recomp/fields.txt", File(manifests, "fields.txt"))
 
@@ -137,16 +145,16 @@ object Recomp {
         send(Progress("Translating the game's code", -1f, options.exe.substringAfterLast('/')))
         val started = System.currentTimeMillis()
         val result = MonoRuntime.exec(context, lifter, args, cwd = lifter.parentFile) { line ->
-            LauncherLog.detail("x64-recomp", line)
+            LauncherLog.detail("x86-recomp", line)
         }
         val seconds = (System.currentTimeMillis() - started) / 1000
         if (!result.ok) {
             val said = result.output.lines().map { it.trim() }.filter { it.isNotEmpty() }
-            for (line in said.takeLast(12)) LauncherLog.log("x64-recomp: $line")
+            for (line in said.takeLast(12)) LauncherLog.log("x86-recomp: $line")
             throw IOException("translating the game's code failed after ${seconds}s: ${said.lastOrNull()?.take(300) ?: "exit ${result.code}"}")
         }
         result.output.lines().filter { it.startsWith("decoded") || it.startsWith("wrote") }
-            .forEach { LauncherLog.log("x64-recomp: ${it.trim()}") }
+            .forEach { LauncherLog.log("x86-recomp: ${it.trim()}") }
         BuildInstallation.writeAtomic(stamp, key)
         LauncherLog.log("recomp: lifted ${options.exe} in ${seconds}s")
         send(Progress("Translated", 1f, "${seconds}s"))
@@ -204,6 +212,7 @@ object Recomp {
                         "SYSROOT" to ToolchainFetcher.sysroot(toolchain).absolutePath,
                         "GEN" to gen.absolutePath,
                         "RUNTIME" to runtime.absolutePath,
+                        "PLATFORM" to platform(game),
                         "DUALSCREEN" to dualscreen.absolutePath,
                         "GAMESRC" to port.absolutePath,
                     ),

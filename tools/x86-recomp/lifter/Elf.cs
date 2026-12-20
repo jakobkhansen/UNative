@@ -7,7 +7,7 @@
 using System.Buffers.Binary;
 using System.Text;
 
-namespace X64Recomp;
+namespace X86Recomp;
 
 sealed class ElfSection
 {

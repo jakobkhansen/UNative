@@ -6,7 +6,7 @@
 // and landing pads are places execution resumes at when an exception
 // unwinds into a function, so they have to be labels in its body.
 
-namespace X64Recomp;
+namespace X86Recomp;
 
 static class Eh
 {

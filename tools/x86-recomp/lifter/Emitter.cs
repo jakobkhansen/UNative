@@ -6,7 +6,7 @@
 // holds is a host pointer and the runtime can hand them to the host's libc
 // and GL unchanged.
 //
-// Conventions shared with the runtime (core/x64-recomp/include/recomp.h):
+// Conventions shared with the runtime (core/x86-recomp/include/recomp.h):
 //   * void f_<va>(Ctx*) per guest function; it pops its own return address,
 //     as `ret` does. Every call pushes the real return address first, so the
 //     guest stack looks exactly as the program expects.
@@ -22,7 +22,7 @@
 using System.Text;
 using Iced.Intel;
 
-namespace X64Recomp;
+namespace X86Recomp;
 
 sealed class Emitter
 {

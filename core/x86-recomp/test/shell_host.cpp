@@ -12,7 +12,7 @@
 
 #include "../src/rt.h"
 #include "../src/rt_host.h"
-#include "../src/rt_x11.h"
+#include "../linux/rt_x11.h"
 
 #include <GLES3/gl3.h>
 #include <sys/stat.h>

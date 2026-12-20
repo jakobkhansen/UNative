@@ -14,7 +14,7 @@ Two kinds of port, side by side, and what they share:
 | | |
 | --- | --- |
 | `core/unity/`, `tools/unity/` | Unity games: engine lines, C# and IL patch modules, native stand-ins, recipes; bundle-surgery, shadertool, mod-weaver, the BepInEx shims, the on-device IL2CPP build |
-| `core/x64-recomp/`, `tools/x64-recomp/` | games whose x86-64 program is recompiled on the device: the runtime; the lifter and the on-device compile |
+| `core/x86-recomp/`, `tools/x86-recomp/` | games whose own x86 program is recompiled on the device: the runtime (a CPU core, and a layer per system the program was written for); the lifter and the on-device compile |
 | `core/dualscreen/` | the second screen for native engines, not tied to one |
 | `tools/depot-to-apk/`, `tools/docker/` | the APK build and the game shell, for both |
 | `src/UNative.Launcher/` | the launcher |

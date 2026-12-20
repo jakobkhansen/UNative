@@ -6,7 +6,7 @@
 #   Class::member.member   an offset from the start of Class (bases included)
 #   fn <name> <symbol>      a function's address, to call with rt_guest_call
 #
-# `x64-recomp layout FTL.amd64 <Class>` lists a class's members.
+# `x86-recomp layout FTL.amd64 <Class>` lists a class's members.
 
 CApp::gui
 CApp::menu.bOpen

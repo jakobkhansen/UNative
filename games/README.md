@@ -200,8 +200,8 @@ assemble the player. A game adds steps around that where it needs them.
 | `player-image` | The player image and its installation. |
 | `content-retarget` | Addressables content (or `player.bundles`) retargeted to Android, in place. |
 | `toolchain` | A native game's tools: the native toolchain and the .NET runtime, without Unity. |
-| `recomp-lift` | A native game's program lifted to C++ on the device by `tools/x64-recomp`. |
-| `recomp-build` | The lifted program, `core/x64-recomp`, `core/dualscreen` and the game's `recomp/*.cpp` compiled into `libgame.so` on the device, and installed with `recomp-launch.txt`. |
+| `recomp-lift` | A native game's program lifted to C++ on the device by `tools/x86-recomp`. |
+| `recomp-build` | The lifted program, `core/x86-recomp`, `core/dualscreen` and the game's `recomp/*.cpp` compiled into `libgame.so` on the device, and installed with `recomp-launch.txt`. |
 
 `acquire`, `engine`, `il2cpp`, `native` and `player-image` are required, in
 that order; the other steps' places are checked too, and so are the game.json
@@ -228,14 +228,14 @@ the device. `"recomp"` in game.json marks one, and its recipe is
 "recipe": ["acquire", "toolchain", "recomp-lift", "recomp-build"]
 ```
 
-- `recomp-lift` runs `tools/x64-recomp` (x86-64 Linux ELF to C++) on the
+- `recomp-lift` runs `tools/x86-recomp` (x86-64 Linux ELF to C++) on the
   device, on the user's own copy of the program, with the runtime's
   replacement manifest and the game's own `recomp/replace.txt` and
   `recomp/fields.txt`.
-- `recomp-build` compiles that C++ with the runtime (`core/x64-recomp`: the
+- `recomp-build` compiles that C++ with the runtime (`core/x86-recomp`: the
   system calls, X11, GLX/OpenGL to GLES, ALSA to AAudio the program uses),
   `core/dualscreen` and the game's `recomp/*.cpp`, into `libgame.so`
-  (`tools/x64-recomp/ondevice/build-recomp.sh`). Both are incremental.
+  (`tools/x86-recomp/ondevice/build-recomp.sh`). Both are incremental.
 - `dev.unative.shell.NativeGameActivity` runs it, reading
   `recomp-launch.txt` (the program, its directory, its home) that the build
   and every launch write.
@@ -243,7 +243,7 @@ the device. `"recomp"` in game.json marks one, and its recipe is
 The game's `recomp/` folder is the port's own code: `replace.txt` names the
 game's functions its code replaces (by symbol), `fields.txt` the struct fields
 and functions it reads and calls (resolved from the binary's DWARF and symbols
-into `fields.h`), and its `*.cpp` the code itself -- see `core/x64-recomp/README.md`
+into `fields.h`), and its `*.cpp` the code itself -- see `core/x86-recomp/README.md`
 and `games/ftl/` for a worked example, including a second screen drawn by the
 game itself (`core/dualscreen`).
 

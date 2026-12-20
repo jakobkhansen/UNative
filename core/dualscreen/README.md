@@ -2,7 +2,7 @@
 
 Unity games draw their second screen with Unity (`core/unity/patches/dualscreen`).
 A game that runs natively -- recompiled from its own machine code
-(`core/x64-recomp`), or any other engine that renders with EGL -- gets it from
+(`core/x86-recomp`), or any other engine that renders with EGL -- gets it from
 here. Nothing in this folder knows which engine, CPU or game it serves.
 
 ## What a port gets
@@ -35,7 +35,7 @@ size, so what the game draws and what the shell draws line up.
   touches, and never blocks the game's frame on the second screen's vsync.
 - **Input:** a `DsPointerSink`, registered with `ds_set_pointer_sink`, that
   delivers pointer actions in the game's coordinates the way the engine's
-  input arrives (`core/x64-recomp/android/host_android.cpp` queues them as X11
+  input arrives (`core/x86-recomp/android/host_android.cpp` queues them as X11
   events, a frame apart like its own touches).
 - **Build:** compile `dualscreen.cpp` into the game's native library (it holds
   the JNI functions for `DualScreenPanel`) and link `-landroid -lEGL -lGLESv3`.

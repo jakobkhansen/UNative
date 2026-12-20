@@ -38,7 +38,7 @@ struct RtThread {
     static void hle_##name(Ctx* c)
 
 /* A replacement for a lifted function, bound to the functions a replacement
- * manifest names (see tools/x64-recomp). It is entered as the function would
+ * manifest names (see tools/x86-recomp). It is entered as the function would
  * be -- return address on the guest stack -- and pops it, or tail-calls the
  * original (rt_original), which does. */
 #define REPLACEMENT(cname, symbol) \

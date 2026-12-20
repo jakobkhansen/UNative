@@ -1,4 +1,4 @@
-// recomp.h -- what code lifted by tools/x64-recomp compiles against.
+// recomp.h -- what code lifted by tools/x86-recomp compiles against.
 //
 // The guest is an x86-64 Linux program whose machine code has been
 // translated to C++ ahead of time. Its memory is the host's own: the image is

@@ -13,7 +13,7 @@
 
 #include "../src/rt.h"
 #include "../src/rt_host.h"
-#include "../src/rt_x11.h"
+#include "../linux/rt_x11.h"
 #include "dualscreen.h"
 
 #include <aaudio/AAudio.h>

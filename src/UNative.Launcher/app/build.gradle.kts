@@ -602,30 +602,30 @@ val stageCore by tasks.registering(Sync::class) {
 }
 tasks.named("preBuild") { dependsOn(stageCore) }
 
-// A native game's build (Recomp.kt): x64-recomp, which lifts the user's own
+// A native game's build (Recomp.kt): x86-recomp, which lifts the user's own
 // copy of the program to C++ on the device -- a small framework-dependent
 // .NET app like bundle-surgery -- and, as source, what that C++ is compiled
-// with there: the runtime (core/x64-recomp, without its PC test host), the second
+// with there: the runtime (core/x86-recomp, without its PC test host), the second
 // screen (core/dualscreen) and the build script. Nothing in it is a game's.
 val stageRecomp by tasks.registering(Sync::class) {
-    val built = rootProject.file("../../tools/x64-recomp/lifter/bin/Release/net8.0")
+    val built = rootProject.file("../../tools/x86-recomp/lifter/bin/Release/net8.0")
     from(built) {
-        include("X64Recomp.dll", "X64Recomp.runtimeconfig.json", "X64Recomp.deps.json", "Iced.dll")
-        into("x64-recomp")
+        include("X86Recomp.dll", "X86Recomp.runtimeconfig.json", "X86Recomp.deps.json", "Iced.dll")
+        into("x86-recomp")
     }
-    from(File(coreRoot, "x64-recomp")) {
-        include("include/**", "src/**", "android/**", "replace.txt")
+    from(File(coreRoot, "x86-recomp")) {
+        include("include/**", "src/**", "linux/**", "android/**")
         into("runtime")
     }
     from(File(coreRoot, "dualscreen")) {
         include("*.h", "*.cpp")
         into("dualscreen")
     }
-    from(rootProject.file("../../tools/x64-recomp/ondevice/build-recomp.sh"))
+    from(rootProject.file("../../tools/x86-recomp/ondevice/build-recomp.sh"))
     into(layout.projectDirectory.dir("src/main/assets/ondevice/recomp"))
     doFirst {
-        require(File(built, "X64Recomp.dll").isFile) {
-            "x64-recomp is not built. Run: make recomp"
+        require(File(built, "X86Recomp.dll").isFile) {
+            "x86-recomp is not built. Run: make recomp"
         }
     }
 }

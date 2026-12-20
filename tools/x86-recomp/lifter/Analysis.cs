@@ -8,7 +8,7 @@
 
 using Iced.Intel;
 
-namespace X64Recomp;
+namespace X86Recomp;
 
 sealed class JumpTable
 {

@@ -13,9 +13,9 @@ There are two kinds of port, with the same rules and the same loop:
   IL2CPP from Unity, converts and compiles the game's managed code on the
   device, and runs the game's own data on Android.
 - **A native game** (its own engine, compiled for a desktop): the app lifts
-  the game's x86-64 Linux program to C++ on the device (`tools/x64-recomp`)
+  the game's x86-64 Linux program to C++ on the device (`tools/x86-recomp`)
   and compiles it with a runtime that stands in for the system it was written
-  for (`core/x64-recomp`) into one library, which `NativeGameActivity` runs.
+  for (`core/x86-recomp`) into one library, which `NativeGameActivity` runs.
 
 A port is a recipe plus the fixes that game needs, kept in `games/<id>/`.
 
@@ -102,10 +102,10 @@ Read, in this order, and keep them open:
   `tools/unity/bundle-surgery/README.md`, and `PlayerImage.kt`,
   `Il2cppConverter.kt`, `NativeBuild.kt`, `EngineProfile.kt`,
   `EnginePatches.kt`, `NativeLibraries.kt`, `SteamAutoCloud.kt`.
-- For a native game: `core/x64-recomp/README.md` (the runtime: how a program
-  runs, imports, hooks, the PC bring-up), `tools/x64-recomp/README.md` (the
+- For a native game: `core/x86-recomp/README.md` (the runtime: how a program
+  runs, imports, hooks, the PC bring-up), `tools/x86-recomp/README.md` (the
   lifter and its manifests), `core/dualscreen/README.md` (second screens),
-  `Recomp.kt`, `tools/x64-recomp/ondevice/build-recomp.sh`,
+  `Recomp.kt`, `tools/x86-recomp/ondevice/build-recomp.sh`,
   `NativeGameActivity.java` and `DualScreenPanel.java`.
 - **Every existing `games/<id>/` folder.** They are worked examples of the
   same process: their `game.json`, `il-patches/`, `patches/`, `native/`,
@@ -125,10 +125,10 @@ Decided by measuring the depots, not by the store page:
   `GameAssembly.dll` / `il2cpp_data` means it is already IL2CPP: much
   harder, stop and tell the user.
 - A program that is the game itself, on its own engine -> a **native** game,
-  which can be ported today when, measured (`x64-recomp info`, `readelf`):
+  which can be ported today when, measured (`x86-recomp info`, `readelf`):
   - one of its depots has an **x86-64 Linux ELF** (check every platform:
     another depot of the same game may have the build that ports);
-  - it imports what `core/x64-recomp` answers -- libc, libm, pthread, X11,
+  - it imports what `core/x86-recomp` answers -- libc, libm, pthread, X11,
     GLX/OpenGL, ALSA, Steamworks, dl* -- with libstdc++/libgcc linked in;
     an API the runtime does not answer yet (SDL2, OpenAL, a system
     libstdc++...) is a generic addition to the runtime, written from the
@@ -362,7 +362,7 @@ scripts you bring the game up with there too (lift, compile, push, run).
 
 ```sh
 make recomp
-dotnet tools/x64-recomp/lifter/bin/Release/net8.0/X64Recomp.dll info ../<depot>/<program>
+dotnet tools/x86-recomp/lifter/bin/Release/net8.0/X86Recomp.dll info ../<depot>/<program>
 ```
 
 `info` lists the functions it found (from the symbols and the FDEs), the
@@ -380,7 +380,7 @@ sense of. Then go deeper; measure, don't assume:
   what it needs to exist before it writes there.
 - **DRM** (rule 2) and **the engine's licence** (rule 5).
 - **A first lift**, into the scratch folder:
-  `x64-recomp lift <program> --out <scratch>/gen --replace core/x64-recomp/replace.txt`,
+  `x86-recomp lift <program> --out <scratch>/gen --replace core/x86-recomp/linux/replace.txt`,
   then read `report.txt`. Instructions with no semantics must be zero
   before anything else: add them to the lifter, generically.
 
@@ -388,12 +388,12 @@ sense of. Then go deeper; measure, don't assume:
 
 A device build per change is slower than it needs to be at first. Lift on
 the PC, compile with the NDK, push and run the shell host:
-`core/x64-recomp/README.md` has the commands and the `RECOMP_*` variables
+`core/x86-recomp/README.md` has the commands and the `RECOMP_*` variables
 (`RECOMP_STDERR=1` for the log, `RECOMP_DUMP_EVERY` for frames to look at,
 `RECOMP_INPUT` to click through menus). Then, one measured problem at a time:
 
 - **A missing import** stops the program naming it: answer it in the runtime
-  (`HLE(name)` in the matching `core/x64-recomp/src/hle_*.cpp`), from the API's
+  (`HLE(name)` in the matching `core/x86-recomp/linux/hle_*.cpp`), from the API's
   documentation.
 - **A wrong answer** shows as the program doing the wrong thing. Trace the
   functions around it and the imports they call (a `--trace` manifest logs
@@ -437,7 +437,7 @@ the device (`games/ftl/recomp/panel.cpp` is a worked example):
   objects are plain memory: read them with `LD32`, `LDF`, `LD64`...
 - **Name fields, not offsets:** list them in `fields.txt`
   (`Class::member.member`, `fn <name> <symbol>`) and use `FIELD_...` and
-  `FN_...` from the generated `fields.h`. `x64-recomp layout <program>
+  `FN_...` from the generated `fields.h`. `x86-recomp layout <program>
   <Class>` lists a class's members.
 - **Call the game's own functions** (`rt_guest_call`) for what it computes,
   and to act, the functions its own input calls -- a hotkey's handler -- so
@@ -473,7 +473,7 @@ runtime change recompiles the runtime, not the program.
 
 Logs, besides those every port has (see the Unity process, step 5):
 
-- `port.log`: the lifter's and the compile's own lines (`x64-recomp|`,
+- `port.log`: the lifter's and the compile's own lines (`x86-recomp|`,
   `build-recomp|`);
 - `games/<id>/build/recomp/`: `gen/report.txt`, `compile.log`, `err.log`
   (`### unit failed` names a unit and why);

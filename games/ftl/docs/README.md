@@ -2,8 +2,8 @@
 
 The first native game: FTL's Linux build (Steam depot 221002, `data/FTL.amd64`)
 recompiled for the device. There is no engine to port: the program is lifted
-to C++ on the device from the user's own copy (`tools/x64-recomp`), compiled
-with `core/x64-recomp` into `libgame.so`, and run by `NativeGameActivity`
+to C++ on the device from the user's own copy (`tools/x86-recomp`), compiled
+with `core/x86-recomp` into `libgame.so`, and run by `NativeGameActivity`
 (see `games/README.md`, Native games). On an AYN Thor it runs at 60 fps on
 about a third of one core.
 

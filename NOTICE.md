@@ -117,7 +117,7 @@ change.
 |---|---|---|
 | `assets/ondevice/bundle-surgery/` | bundle-surgery (this project, including the shared IL patch modules from `core/unity/il-patches`), AssetsTools.NET 3.0.0, Mono.Cecil 0.11.6 (with Mono.Cecil.Rocks), `classdata.tpk` | MIT; see below for `classdata.tpk` |
 | `assets/ondevice/fmod/` | This project's FMOD forwarding-stub sources (`exports.S`, `export_table.c`), compiled on the device | MIT |
-| `assets/ondevice/recomp/` | x64-recomp (this project) with Iced 1.21.0, and the sources of this project's `core/x64-recomp`, `core/dualscreen` and on-device build script, compiled on the device | MIT |
+| `assets/ondevice/recomp/` | x86-recomp (this project) with Iced 1.21.0, and the sources of this project's `core/x86-recomp`, `core/dualscreen` and on-device build script, compiled on the device | MIT |
 | `assets/notices/` | `LICENSE`, this file, `D8-LICENSE` (the licence of `d8.jar` and the libraries bundled into it, shipped beside `assets/d8.zip`) and `SPIRV-Cross-LICENSE` | — |
 
 ## Used only to build, not redistributed

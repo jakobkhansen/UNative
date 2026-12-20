@@ -1,25 +1,30 @@
-# core/x64-recomp -- the runtime for games recompiled from their own machine code
+# core/x86-recomp -- the runtime for games recompiled from their own machine code
 
-A native game (game.json `"recomp"`; see `games/README.md`) is an x86-64
-Linux program, lifted to C++ on the device by `tools/x64-recomp` and compiled
-there with this runtime into `libgame.so`. The runtime stands in for the
-machine and the system the program was written for. Nothing here knows which
-game it runs.
+A native game (game.json `"recomp"`; see `games/README.md`) is a desktop
+program, lifted to C++ on the device by `tools/x86-recomp` and compiled there
+with this runtime into `libgame.so`. The runtime stands in for the machine and
+the system the program was written for: a CPU core shared by every program,
+and a layer per system. Nothing here knows which game it runs.
 
 ```
-include/recomp.h     what lifted code sees: Ctx (the x86-64 registers), memory
+include/recomp.h     what lifted code sees: Ctx (the registers), memory
                      access, flags, x87/SSE helpers, the program description
-src/rt.h             the runtime's own interface: HLE(), REPLACEMENT(), calls
+src/                 the CPU core, the same for every system:
+  rt.h               the runtime's own interface: HLE(), REPLACEMENT(), calls
                      into the program (rt_guest_call), logging
-src/rt_core.cpp      loading, relocations, dispatch, threads/TLS, setjmp/longjmp,
+  rt_core.cpp        loading, relocations, dispatch, threads/TLS, setjmp/longjmp,
                      the program's start
-src/hle_*.cpp        the system, answered by name: libc/libm/pthread, printf,
-                     the C++ ABI, X11, GLX, OpenGL -> GLES, ALSA, Steamworks, dl*
-src/rt_host.h        what a host provides: the EGL display and window, frames, audio
+  hle_gl.cpp         desktop OpenGL on GLES
+  rt_host.h          what a host provides: the EGL display and window, frames, audio
+linux/               a Linux program's system, answered by name: libc/libm/pthread,
+                     printf, the C++ ABI, X11, GLX, ALSA, Steamworks, dl*; and
+                     replace.txt, the program functions it replaces
 android/             the host in NativeGameActivity (JNI, Surface, input, AAudio)
 test/                the host for an adb shell: offscreen, frame dumps, scripted input
-replace.txt          the program functions the runtime itself replaces
 ```
+
+The build compiles `src/`, the layer for the program's system (`PLATFORM`,
+`Recomp.platform`) and the host.
 
 ## How a program runs
 
@@ -54,7 +59,7 @@ replace.txt          the program functions the runtime itself replaces
   (`rt_original`). `rt_guest_call(c, address, ...)` calls any program function;
   `fields.h`, written by the lift from the game's `fields.txt`, has the field
   offsets and function addresses that code uses, resolved from the user's
-  binary (see `tools/x64-recomp/README.md`). A second screen comes from
+  binary (see `tools/x86-recomp/README.md`). A second screen comes from
   `core/dualscreen`.
 
 ## Bringing a port up from a PC
@@ -62,8 +67,8 @@ replace.txt          the program functions the runtime itself replaces
 The shell host runs a lifted program from `adb shell`, offscreen, with no APK:
 
 ```sh
-x64-recomp lift Game.amd64 --out gen --replace core/x64-recomp/replace.txt [--replace games/<name>/recomp/replace.txt] [--fields ...]
-# compile gen/*.cpp + core/x64-recomp/src/*.cpp + core/x64-recomp/test/*.cpp (+ core/dualscreen, the game's recomp/*.cpp)
+x86-recomp lift Game.amd64 --out gen --replace core/x86-recomp/linux/replace.txt [--replace games/<name>/recomp/replace.txt] [--fields ...]
+# compile gen/*.cpp + core/x86-recomp/src/*.cpp + core/x86-recomp/linux/*.cpp + core/x86-recomp/test/*.cpp (+ core/dualscreen, the game's recomp/*.cpp)
 # with the NDK's clang for aarch64-linux-android33, -std=c++17 -O2 -fno-strict-aliasing; link -lEGL -lGLESv3 -llog -landroid
 adb push recomp-run Game.amd64 <data> /data/local/tmp/game/
 adb shell 'cd /data/local/tmp/game && RECOMP_STDERR=1 RECOMP_DUMP_EVERY=60 ./recomp-run Game.amd64'
@@ -78,7 +83,7 @@ adb shell 'cd /data/local/tmp/game && RECOMP_STDERR=1 RECOMP_DUMP_EVERY=60 ./rec
 | `RECOMP_INPUT` | Scripted input, `;`-separated `<frame>:<action>`: `click:x,y`, `rclick:x,y`, `move:x,y`, `key:<evdev code>`. |
 | `RECOMP_MAX_FRAMES` | Exit after N frames. |
 
-`x64-recomp lift --trace <manifest>` logs the arguments and results of the
+`x86-recomp lift --trace <manifest>` logs the arguments and results of the
 functions a manifest names, which is how a wrong answer from an import is
 found: measure what the program asked for and got, then fix the import.
 

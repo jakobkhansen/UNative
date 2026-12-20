@@ -7,8 +7,10 @@
 #   ROOT        where obj/, the logs and libgame.so go (external storage)
 #   USR         the toolchain: clang, lld and their libraries
 #   SYSROOT     the NDK sysroot: bionic's headers and stub libraries
-#   GEN         the program, lifted to C++ by tools/x64-recomp
-#   RUNTIME     core/x64-recomp: include/, src/, android/
+#   GEN         the program, lifted to C++ by tools/x86-recomp
+#   RUNTIME     core/x86-recomp: include/, src/ (the CPU core), android/
+#   PLATFORM    the system the program was written for: the runtime's layer
+#               for it, $RUNTIME/$PLATFORM (linux)
 #   DUALSCREEN  core/dualscreen
 #   GAMESRC     the game's own recomp/ folder, which may hold no sources
 #
@@ -20,13 +22,14 @@
 # header it can include, is newer, or when the flags changed. The lift
 # rewrites only units whose code changed, and the launcher stages the runtime
 # writing only files that changed, so the times say what is new. A lifted unit
-# includes only the lift's headers and core/x64-recomp/include, so a change to the
+# includes only the lift's headers and core/x86-recomp/include, so a change to the
 # runtime's own sources recompiles the runtime and not the program.
 
 ROOT="${ROOT:?ROOT is not set}"
 cd "$ROOT" || exit 1
 GAMESRC="${GAMESRC:-}"
-for _p in "$USR" "$SYSROOT" "$GEN" "$RUNTIME" "$DUALSCREEN"; do
+PLATFORM="${PLATFORM:-linux}"
+for _p in "$USR" "$SYSROOT" "$GEN" "$RUNTIME" "$RUNTIME/$PLATFORM" "$DUALSCREEN"; do
     [ -e "$_p" ] || { echo "missing: $_p" >&2; exit 1; }
 done
 
@@ -53,7 +56,7 @@ TGT="--target=aarch64-linux-android33 --sysroot=$SYSROOT -stdlib=libc++ --unwind
 OPT="${OPT:--O2}"
 CXXFLAGS="-std=c++17 $OPT -fPIC -fno-strict-aliasing -fexceptions -funwind-tables -w"
 INC="-I$RUNTIME/include -I$RUNTIME/src -I$DUALSCREEN -I$GEN"
-export CLANG TGT CXXFLAGS INC GEN RUNTIME DUALSCREEN
+export CLANG TGT CXXFLAGS INC GEN RUNTIME PLATFORM DUALSCREEN
 
 rm -f err.log; : > err.log
 mkdir -p obj
@@ -77,6 +80,7 @@ objname() {
     case "$1" in
         "$GEN"/*) _p=g ;;
         "$RUNTIME"/src/*) _p=rs_ ;;
+        "$RUNTIME/$PLATFORM"/*) _p=rl_ ;;
         "$RUNTIME"/android/*) _p=ra_ ;;
         "$DUALSCREEN"/*) _p=rd_ ;;
         *) _p=rp_ ;;
@@ -139,7 +143,7 @@ echo "### clang: $($CLANG --version 2>/dev/null | head -1)"
 
 # Every unit, largest first so the long ones start first and the pool drains evenly.
 {
-    find -L "$GEN" "$RUNTIME/src" "$RUNTIME/android" "$DUALSCREEN" -maxdepth 1 -name '*.cpp'
+    find -L "$GEN" "$RUNTIME/src" "$RUNTIME/$PLATFORM" "$RUNTIME/android" "$DUALSCREEN" -maxdepth 1 -name '*.cpp'
     [ -n "$GAMESRC" ] && [ -d "$GAMESRC" ] && find -L "$GAMESRC" -maxdepth 1 -name '*.cpp'
 } 2>/dev/null > obj/.list.all
 if xargs stat -c '%s %n' < obj/.list.all 2>/dev/null | sort -rn | cut -d' ' -f2- > obj/.list && [ -s obj/.list ]; then
