@@ -108,6 +108,21 @@ void rt_input_key(unsigned evdev, bool down);                // a Linux evdev ke
 void rt_input_focus(bool focused);
 void rt_input_close();
 
+/* A game controller, in XInput's terms: buttons (RT_PAD_*), triggers 0..255,
+ * sticks -32768..32767 with y up. The host sends the whole state of pad
+ * [index] whenever it changes, and connected = false when it goes away. */
+enum : uint16_t {
+    RT_PAD_UP = 0x0001, RT_PAD_DOWN = 0x0002, RT_PAD_LEFT = 0x0004, RT_PAD_RIGHT = 0x0008,
+    RT_PAD_START = 0x0010, RT_PAD_BACK = 0x0020, RT_PAD_LTHUMB = 0x0040, RT_PAD_RTHUMB = 0x0080,
+    RT_PAD_LB = 0x0100, RT_PAD_RB = 0x0200, RT_PAD_A = 0x1000, RT_PAD_B = 0x2000, RT_PAD_X = 0x4000, RT_PAD_Y = 0x8000,
+};
+struct RtPad {
+    uint16_t buttons;
+    uint8_t lt, rt;
+    int16_t lx, ly, rx, ry;
+};
+void rt_input_pad(int index, const RtPad* state, bool connected);
+
 /* The program image, as the loader mapped it (a Linux program's). */
 struct RtImage {
     uint64_t lo, hi;               // mapped range

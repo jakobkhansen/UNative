@@ -147,9 +147,24 @@ WINAPI_(ole32, StringFromGUID2, 3) {
     std::u16string s = win_utf16(win_guid_text(a[0]));
     return win_write16(a[1], a[2], s) ? (uint32_t)s.size() + 1 : 0;
 }
+namespace {
+struct ComClass { const char* clsid; WinComMaker make; };
+std::vector<ComClass>& com_classes() {
+    static std::vector<ComClass> v;
+    return v;
+}
+} // namespace
+WinComClass::WinComClass(const char* clsid, WinComMaker make) { com_classes().push_back({clsid, make}); }
+
 WINAPI_(ole32, CoCreateInstance, 5) {
+    if (!a[4]) return 0x80004003u;   // E_POINTER
+    ST32(a[4], 0);
+    for (const ComClass& k : com_classes()) {
+        if (!win_guid_is(a[0], k.clsid)) continue;
+        if (a[1]) return 0x80040110u;   // CLASS_E_NOAGGREGATION
+        return k.make(c, a[3], a[4]);
+    }
     rt_log("windows: CoCreateInstance(%s, interface %s): no such class here", win_guid_text(a[0]).c_str(), win_guid_text(a[3]).c_str());
-    if (a[4]) ST32(a[4], 0);
     return 0x80040154u;   // REGDB_E_CLASSNOTREG
 }
 WINAPI_ORD(oleaut32, 2, SysAllocString, 1) {
@@ -410,10 +425,4 @@ WINAPI_ORD(wsock32, 11, inet_addr, 1) {
     if (sscanf(win_read8(a[0]).c_str(), "%u.%u.%u.%u", &b[0], &b[1], &b[2], &b[3]) != 4) return 0xFFFFFFFFu;
     return b[0] | (b[1] << 8) | (b[2] << 16) | (b[3] << 24);
 }
-
-/* ── controllers: XInput (none connected yet; DirectInput is win_dinput.cpp) ── */
-
-WINAPI_ORD(xinput1_3, 2, XInputGetState, 2) { return 1167; }   // ERROR_DEVICE_NOT_CONNECTED
-WINAPI_ORD(xinput1_3, 3, XInputSetState, 2) { return 1167; }
-WINAPI_ORD(xinput1_3, 4, XInputGetCapabilities, 3) { return 1167; }
 

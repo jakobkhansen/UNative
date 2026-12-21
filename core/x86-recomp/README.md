@@ -28,11 +28,14 @@ windows/             a 32-bit Windows program's system: its modules (the PE
                      files (drive C: on host folders), structured exceptions,
                      kernel32, user32 (windows and messages on the host's
                      surface), Direct3D 9 (drawn by DXVK, tools/dxvk),
-                     DirectInput 8, Steamworks (win_steam.cpp: the interface
-                     objects, MSVC thiscall, answered from core/steam), and
-                     the smaller DLLs (win_misc.cpp); COM
+                     DirectSound 8 (win_dsound.cpp: the program's buffers
+                     mixed to the host's output), XInput (the host's
+                     controller), DirectInput 8, Steamworks (win_steam.cpp:
+                     the interface objects, MSVC thiscall, answered from
+                     core/steam), and the smaller DLLs (win_misc.cpp); COM
                      objects the runtime makes are a vtable of thunks in the
-                     program's memory
+                     program's memory, and CoCreateInstance makes those
+                     registered with WinComClass
 android/             the host in NativeGameActivity (JNI, Surface, input, AAudio)
 test/                the host for an adb shell: offscreen, frame dumps, scripted input
 ```
@@ -142,7 +145,9 @@ thread that crashed.
 | `RECOMP_LOG` | Also write the log to this file. |
 | `RECOMP_SCREEN` | The X screen size the program sees (`1280x720`). |
 | `RECOMP_DUMP_EVERY` | Write every Nth frame to `frames/fNNNNNN.ppm`. |
-| `RECOMP_INPUT` | Scripted input, `;`-separated `<frame>:<action>`: `click:x,y`, `rclick:x,y`, `move:x,y`, `key:<evdev code>`. |
+| `RECOMP_INPUT` | Scripted input, `;`-separated `<frame>:<action>`: `click:x,y`, `rclick:x,y`, `move:x,y`, `key:<evdev code>`; a controller's `pad:<RT_PAD_* buttons>,<frames held>`, `stick:x,y` and `rstick:x,y` (held until changed). Quote it in an adb shell: `;` ends a command there. |
+| `RECOMP_PAD` | A controller is connected from the start (else from the first `pad` or `stick` action). |
+| `RECOMP_AUDIO` | Write what the program plays to this file (raw interleaved S16, at its first rate and channels): the shell host has no speaker. |
 | `RECOMP_MAX_FRAMES` | Exit after N frames. |
 | `RECOMP_DUMP_STACK` | On a crash, write the guest thread's whole stack to this file (its bounds first), to find the return addresses on it offline. |
 | `RECOMP_ROOT` | A Windows program's `C:\Game`: the depot's root (else the program's folder). |
@@ -160,12 +165,13 @@ found: measure what the program asked for and got, then fix the import.
 - A Linux program's C++ exceptions (see above).
 - A Windows program: a fault in its code (an access violation, a division by
   zero) ends it rather than raising an exception its handlers could take; no
-  DirectSound or
-  WASAPI (the program finds no audio device); XInput has no controller;
-  DirectInput's mouse and keyboard report no input; in the app, a Vulkan
+  WASAPI or XAudio2 (DirectSound is the audio device there is); a
+  controller's vibration is not felt; DirectInput's mouse and keyboard report
+  no input (window messages carry them); in the app, a Vulkan
   program does not yet carry on into a new Surface after the background.
+- A Linux program's controllers (SDL's, the joystick devices).
 - x86's memory order is kept only for a program lifted with `--tso`; an ELF
   program lifted without it relies on the C++ compiler's ordering, which is
   enough for programs that synchronise through their threading library.
-- The program's audio clock runs at the rate it writes; it is not slaved to
-  the device's output clock.
+- A Linux program's audio clock runs at the rate it writes; it is not slaved
+  to the device's output clock (a Windows program's DirectSound is).

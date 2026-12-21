@@ -280,3 +280,5 @@ void rt_input_button(int x, int y, int button, bool down) { x11_push_button(x, y
 void rt_input_key(unsigned evdev, bool down) { x11_push_key(evdev + 8, down, 0); }   // X keycode = evdev + 8
 void rt_input_focus(bool focused) { x11_push_focus(focused); }
 void rt_input_close() { x11_push_close(); }
+// A Linux program's controllers (SDL's, the joystick devices) are not answered yet.
+void rt_input_pad(int, const RtPad*, bool) {}

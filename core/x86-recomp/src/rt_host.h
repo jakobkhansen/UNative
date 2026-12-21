@@ -16,6 +16,10 @@ EGLSurface rt_host_egl_surface(EGLDisplay dpy, EGLConfig config, int w, int h);
 EGLSurface rt_host_frame_done(int w, int h, EGLSurface current);
 /* The program's audio: called for every block it writes (interleaved S16). */
 void rt_host_audio(const int16_t* frames, int count, int channels, int rate);
+/* Frames given to rt_host_audio and not played yet: what a program that
+ * paces itself by its output's clock (a sound card's play cursor) keeps
+ * topped up. */
+int rt_host_audio_queued();
 
 struct ANativeWindow;
 /* A program that draws with Vulkan (a Windows program's Direct3D, through

@@ -276,6 +276,13 @@ void rt_host_audio(const int16_t* frames, int count, int channels, int rate) {
     a.write.store(w + n, std::memory_order_release);
 }
 
+int rt_host_audio_queued() {
+    Audio& a = g_audio;
+    if (!a.stream || !a.channels) return 0;
+    size_t r = a.read.load(std::memory_order_acquire), w = a.write.load(std::memory_order_acquire);
+    return (int)((w - r) / (size_t)a.channels);
+}
+
 /* ── JNI: dev.unative.shell.NativeGameActivity ─────────────────────────── */
 
 extern "C" JNIEXPORT void JNICALL
@@ -327,6 +334,15 @@ extern "C" JNIEXPORT void JNICALL
 Java_dev_unative_shell_NativeGameActivity_nativeKey(JNIEnv*, jclass, jint keycode, jboolean down) {
     int code = evdev_for(keycode);
     if (code) rt_input_key((unsigned)code, down);
+}
+
+/* A game controller's whole state (RT_PAD_* buttons, triggers 0..255, sticks
+ * -32768..32767 with y up), whenever it changes. */
+extern "C" JNIEXPORT void JNICALL
+Java_dev_unative_shell_NativeGameActivity_nativePad(JNIEnv*, jclass, jint index, jboolean connected, jint buttons,
+                                                    jint lt, jint rt, jint lx, jint ly, jint rx, jint ry) {
+    RtPad p{(uint16_t)buttons, (uint8_t)lt, (uint8_t)rt, (int16_t)lx, (int16_t)ly, (int16_t)rx, (int16_t)ry};
+    rt_input_pad(index, &p, connected);
 }
 
 extern "C" JNIEXPORT void JNICALL

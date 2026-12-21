@@ -27,6 +27,7 @@
 #include <algorithm>
 #include <array>
 #include <string>
+#include <sys/stat.h>
 #include <time.h>
 #include <unordered_map>
 #include <utility>
@@ -96,6 +97,16 @@ const Method kMethods[] = {
     {"ISteamUser", "GetHSteamUser", [](const Args&) -> uint64_t { return 1; }},
     {"ISteamUser", "BLoggedOn", [](const Args&) { return ok(sc_logged_on()); }},
     {"ISteamUser", "GetSteamID", [](const Args&) -> uint64_t { return sc_steam_id(); }},
+    // Steam's folder for this user's own files of the game, where a PC with
+    // Steam has it: userdata\<account id>\<app>\local, on the program's C:.
+    {"ISteamUser", "GetUserDataFolder", [](const Args& a) -> uint64_t {
+        char path[128];
+        snprintf(path, sizeof path, "C:\\Program Files (x86)\\Steam\\userdata\\%u\\%u\\local", (uint32_t)sc_steam_id(), sc_app_id());
+        std::string host = win_host_path(win_utf16(path));
+        for (size_t i = 1; i <= host.size(); i++)
+            if (i == host.size() || host[i] == '/') mkdir(host.substr(0, i).c_str(), 0700);
+        return ok(win_write8(a.i(0), a.i(1), path) != 0);
+    }},
 
     {"ISteamFriends", "GetPersonaName", [](const Args&) { return gstr(sc_persona_name()); }},
     {"ISteamFriends", "GetPersonaState", [](const Args&) -> uint64_t { return 1; }},   // online

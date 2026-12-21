@@ -89,6 +89,13 @@ uint32_t win_com_vtable(const WinMethod* m, int n);
 uint32_t win_com_object(uint32_t vtable, uint32_t size = 16);
 uint32_t win_com_add_ref(Ctx* c, const uint32_t* a);
 uint32_t win_com_release(Ctx* c, const uint32_t* a);
+/* A COM class the runtime makes, for CoCreateInstance: by its CLSID as text,
+ * a function that makes an object and returns its interface [iid] in [out]
+ * (an HRESULT). */
+typedef uint32_t (*WinComMaker)(Ctx* c, uint32_t iid, uint32_t out);
+struct WinComClass {
+    WinComClass(const char* clsid, WinComMaker make);
+};
 /* A GUID in the program's memory as text ("{6F1D2B60-D5A0-...}"); whether
  * it is the one given as text; writes one given as text. */
 std::string win_guid_text(uint32_t g);

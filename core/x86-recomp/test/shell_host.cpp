@@ -9,7 +9,15 @@
 //   RECOMP_DUMP_EVERY=N        write every Nth frame to frames/fNNNNNN.ppm
 //   RECOMP_INPUT=...           ';'-separated <frame>:<action> items, actions:
 //                              click:x,y  rclick:x,y  move:x,y  key:<evdev code>
+//                              pad:<RT_PAD_* buttons>,<frames held>
+//                              stick:x,y  rstick:x,y (a controller's sticks, held)
+//   RECOMP_PAD=1               a controller connected from the start (else at
+//                              the first pad or stick action)
 //   RECOMP_MAX_FRAMES=N        exit after N frames
+//   RECOMP_AUDIO=<file>        write what the program plays there (raw S16)
+//
+// Audio goes nowhere (or to RECOMP_AUDIO), but is taken at the rate a device
+// would play it.
 //
 // kill -QUIT <pid> logs what every guest thread is doing, and the program
 // goes on: for a hang.
@@ -37,11 +45,19 @@ double g_fps_t0;
 int g_screen_w = 1280, g_screen_h = 720;
 AImageReader* g_reader;          // a Vulkan program's window
 ANativeWindow* g_window;
+RtPad g_pad;
+bool g_pad_connected;
+double g_audio_t0, g_audio_frames;   // what was given, against the clock
 
 double now_s() {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (double)ts.tv_sec + ts.tv_nsec * 1e-9;
+}
+
+void send_pad() {
+    g_pad_connected = true;
+    rt_input_pad(0, &g_pad, true);
 }
 
 void parse_input(const char* s) {
@@ -124,6 +140,17 @@ void frame(int w, int h, void (*dump)(int, int)) {
         } else if (a.what == "key") {
             rt_input_key((unsigned)a.a, true);
             rt_input_key((unsigned)a.a, false);
+        } else if (a.what == "pad") {
+            g_pad.buttons |= (uint16_t)a.a;
+            send_pad();
+            g_actions.push_back({g_frame + (a.b > 0 ? a.b : 4), "padup", a.a, 0});
+        } else if (a.what == "padup") {
+            g_pad.buttons &= (uint16_t)~a.a;
+            send_pad();
+        } else if (a.what == "stick" || a.what == "rstick") {
+            (a.what == "stick" ? g_pad.lx : g_pad.rx) = (int16_t)a.a;
+            (a.what == "stick" ? g_pad.ly : g_pad.ry) = (int16_t)a.b;
+            send_pad();
         } else if (a.what == "dump") {
             dump(w, h);
         }
@@ -145,6 +172,7 @@ void shell_host_init() {
     if (const char* s = getenv("RECOMP_DUMP_EVERY")) g_dump_every = atol(s);
     if (const char* s = getenv("RECOMP_MAX_FRAMES")) g_max_frames = atol(s);
     if (const char* s = getenv("RECOMP_INPUT")) parse_input(s);
+    if (getenv("RECOMP_PAD")) send_pad();
     signal(SIGQUIT, [](int) { rt_log_threads(); });
 }
 
@@ -175,4 +203,39 @@ void rt_host_presented(int w, int h) {
     take_image(false);
 }
 
-void rt_host_audio(const int16_t*, int, int, int) {}
+/* No speaker: the audio is dropped, at the rate a device would play it (a
+ * quarter second's worth at most is taken ahead), or with RECOMP_AUDIO
+ * written to that file as it is taken (raw interleaved S16, at the rate and
+ * channels the program first gives). */
+static int g_audio_rate;
+static FILE* g_audio_file;
+void rt_host_audio(const int16_t* frames, int count, int channels, int rate) {
+    double t = now_s();
+    if (g_audio_rate != rate || g_audio_t0 == 0) {
+        if (!g_audio_rate) {
+            if (const char* path = getenv("RECOMP_AUDIO")) {
+                g_audio_file = fopen(path, "wb");
+                rt_log("host: audio %d Hz, %d channels, to %s", rate, channels, path);
+            }
+        }
+        g_audio_rate = rate;
+        g_audio_t0 = t;
+        g_audio_frames = 0;
+    }
+    if (rt_host_audio_queued() + count > rate / 4) return;
+    g_audio_frames += count;
+    if (g_audio_file) {
+        fwrite(frames, sizeof(int16_t) * channels, count, g_audio_file);
+        fflush(g_audio_file);   // the program is usually ended by a signal
+    }
+}
+int rt_host_audio_queued() {
+    if (!g_audio_rate) return 0;
+    double played = (now_s() - g_audio_t0) * g_audio_rate;
+    if (played > g_audio_frames) {   // ran dry: start counting again from now
+        g_audio_t0 = now_s();
+        g_audio_frames = 0;
+        return 0;
+    }
+    return (int)(g_audio_frames - played);
+}
