@@ -16,6 +16,15 @@
 #include <stdint.h>
 #include <string.h>
 
+/* What the lifter wrote about the program, beside its code: RECOMP_GUEST32
+ * for a 32-bit program. */
+#if __has_include("program.h")
+#include "program.h"
+#endif
+#ifndef RECOMP_GUEST32
+#define RECOMP_GUEST32 0
+#endif
+
 #define RECOMP_INLINE static inline __attribute__((always_inline))
 #define RECOMP_NORETURN __attribute__((noreturn))
 
@@ -101,13 +110,26 @@ struct GuestUnwind { uint64_t target, rsp; };
 RECOMP_NORETURN void rt_fatal_resume(Ctx* c, uint64_t target);
 
 /* ── guest memory ─────────────────────────────────────────────────────────
+ * A 64-bit program's addresses are the host's. A 32-bit program's 4 GB
+ * address space is a window at a fixed host address (an Android app's own
+ * low 4 GB holds its Java runtime): a guest address becomes a host one by
+ * adding the window's base, which arm64 does in the load itself.
  * Unaligned access is legal on x86, so every access goes through memcpy,
  * which clang turns into a single load or store on arm64. */
 
+#if RECOMP_GUEST32
+#define RECOMP_GUEST_BASE 0x1000000000ull
+#define G2H(a) ((void*)(uintptr_t)(RECOMP_GUEST_BASE + (uint32_t)(a)))
+#define H2G(p) ((uint64_t)((uintptr_t)(p) - RECOMP_GUEST_BASE))
+#else
+#define G2H(a) ((void*)(uintptr_t)(a))
+#define H2G(p) ((uint64_t)(uintptr_t)(p))
+#endif
+
 template <typename T>
-RECOMP_INLINE T rd(uint64_t a) { T v; __builtin_memcpy(&v, (const void*)(uintptr_t)a, sizeof v); return v; }
+RECOMP_INLINE T rd(uint64_t a) { T v; __builtin_memcpy(&v, (const void*)G2H(a), sizeof v); return v; }
 template <typename T>
-RECOMP_INLINE void wr(uint64_t a, T v) { __builtin_memcpy((void*)(uintptr_t)a, &v, sizeof v); }
+RECOMP_INLINE void wr(uint64_t a, T v) { __builtin_memcpy(G2H(a), &v, sizeof v); }
 
 #define LD8(a) rd<uint8_t>(a)
 #define LD16(a) rd<uint16_t>(a)
@@ -127,6 +149,35 @@ RECOMP_INLINE Xmm ldd_x(uint64_t a) { Xmm t = {}; t.u32[0] = rd<uint32_t>(a); re
 #define STF(a, v) wr<float>((a), (v))
 #define STD(a, v) wr<double>((a), (v))
 #define STX(a, v) wr<Xmm>((a), (v))
+
+/* x86 keeps loads and stores in order (TSO: no load or store passes an
+ * earlier load, no store passes an earlier store) and programs count on it:
+ * data published with plain stores and a flag or pointer after, read the
+ * other way round (volatile in MSVC's x86 meaning, C++ acquire/release,
+ * hand-written ring buffers). arm64 reorders them all. A program lifted
+ * keeping x86's order makes its integer loads and stores load-acquire and
+ * store-release (ldapr/stlr with +rcpc), except those of its thread's own
+ * stack and TEB, which no other thread watches. Those need natural
+ * alignment, which x86 does not: an unaligned access stays plain, with a
+ * barrier on the side that keeps the order. */
+template <typename T>
+RECOMP_INLINE T rd_o(uint64_t a) {
+    if (sizeof(T) > 1 && (a & (sizeof(T) - 1))) { T v = rd<T>(a); __atomic_thread_fence(__ATOMIC_ACQUIRE); return v; }
+    return __atomic_load_n((const T*)G2H(a), __ATOMIC_ACQUIRE);
+}
+template <typename T>
+RECOMP_INLINE void wr_o(uint64_t a, T v) {
+    if (sizeof(T) > 1 && (a & (sizeof(T) - 1))) { __atomic_thread_fence(__ATOMIC_RELEASE); wr<T>(a, v); return; }
+    __atomic_store_n((T*)G2H(a), v, __ATOMIC_RELEASE);
+}
+#define LDO8(a) rd_o<uint8_t>(a)
+#define LDO16(a) rd_o<uint16_t>(a)
+#define LDO32(a) rd_o<uint32_t>(a)
+#define LDO64(a) rd_o<uint64_t>(a)
+#define STO8(a, v) wr_o<uint8_t>((a), (v))
+#define STO16(a, v) wr_o<uint16_t>((a), (v))
+#define STO32(a, v) wr_o<uint32_t>((a), (v))
+#define STO64(a, v) wr_o<uint64_t>((a), (v))
 
 /* ── flags ────────────────────────────────────────────────────────────────
  * cf/zf/sf/of/pf are locals of every lifted function; these write them.

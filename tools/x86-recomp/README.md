@@ -14,7 +14,7 @@ the game: it is never committed and never leaves the device.
 
 ```
 make recomp                                    # dotnet build -c Release; Gradle stages it into the APK
-x86-recomp lift <program> [--module <dll>]... --out <dir> [--chunk N] [--replace F]... [--fields F]... [--trace F]
+x86-recomp lift <program> [--module <dll>]... --out <dir> [--chunk N] [--replace F]... [--fields F]... [--trace F] [--tso | --no-tso]
 x86-recomp info <program> [--module <dll>]...  # functions, imports, needed libraries or modules, problems
 x86-recomp layout <elf> <Class>...             # a class's members and offsets, from DWARF
 ```
@@ -53,6 +53,13 @@ game never silently does nothing:
   to measure what the program asked an import for and got. A diagnostic,
   never for a shipped build.
 
+`--tso` keeps x86's memory order (`core/x86-recomp/README.md`): every integer
+load and store not through `esp`/`rsp` or `fs:` becomes a load-acquire or
+store-release (`LDO`/`STO`); vector, x87 and string-instruction accesses stay
+plain. It is the default for a Windows program, whose compilers give
+`volatile` that meaning on x86 (`--no-tso` turns it off), and an option for an
+ELF program.
+
 ## A Windows program
 
 The program is lifted together with the DLLs it ships (`--module`, its own
@@ -81,7 +88,10 @@ are the imports the runtime answers (`kernel32.dll!CreateFileW`, ...).
   `cmp`/`ja`, a `jbe` to the jump, a constant in a register (`mov`, or
   `push N; pop r`), an `and` mask, the stack slot the index was loaded from;
   through a byte table; counted down (`neg`); a bound found for one jump
-  through a table serves the others.
+  through a table serves the others. Hand-written ones (the C runtime's
+  `memcpy`) may skip indexes their arithmetic never makes (a hole is no case)
+  or index below the table's address (`sub ecx, 4; jb` then
+  `[ecx*4 + table+16]`, found by reading the table downwards).
 - **Calls that never return**: imports and lifted exports by name
   (`ExitProcess`, the C runtime's `exit`, `abort`, `_CxxThrowException`...),
   the rest found from the code.

@@ -13,7 +13,6 @@
 
 #include "../src/rt.h"
 #include "../src/rt_host.h"
-#include "../linux/rt_x11.h"
 #include "dualscreen.h"
 
 #include <aaudio/AAudio.h>
@@ -53,8 +52,8 @@ struct Pending { long due; int kind, x, y, button; };   // kind: 0 motion, 1 pre
 std::vector<Pending> g_pending;
 
 void deliver(const Pending& p) {
-    if (p.kind == 0) x11_push_motion(p.x, p.y);
-    else x11_push_button(p.x, p.y, p.button, p.kind == 1);
+    if (p.kind == 0) rt_input_motion(p.x, p.y);
+    else rt_input_button(p.x, p.y, p.button, p.kind == 1);
 }
 
 /* Queues behind anything still pending, never sooner than [min_due]; a press or
@@ -265,7 +264,7 @@ Java_dev_unative_shell_NativeGameActivity_nativeStart(JNIEnv* env, jclass, jstri
     started = true;
     std::string logp = jstr(env, log);
     if (!logp.empty()) rt_set_log_file(logp.c_str());
-    x11_set_screen_size(screen_w, screen_h);
+    rt_screen_size(screen_w, screen_h);
     ds_set_pointer_sink(second_screen_pointer);
     auto* a = new StartArgs{jstr(env, exe), jstr(env, home), jstr(env, cwd)};
     pthread_attr_t attr;
@@ -305,12 +304,12 @@ Java_dev_unative_shell_NativeGameActivity_nativePointer(JNIEnv*, jclass, jint ac
 extern "C" JNIEXPORT void JNICALL
 Java_dev_unative_shell_NativeGameActivity_nativeKey(JNIEnv*, jclass, jint keycode, jboolean down) {
     int code = evdev_for(keycode);
-    if (code) x11_push_key((unsigned)code + 8, down, 0);
+    if (code) rt_input_key((unsigned)code, down);
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_dev_unative_shell_NativeGameActivity_nativeFocus(JNIEnv*, jclass, jboolean focused) {
-    x11_push_focus(focused);
+    rt_input_focus(focused);
     if (g_audio.stream) {
         if (focused) AAudioStream_requestStart(g_audio.stream);
         else AAudioStream_requestPause(g_audio.stream);

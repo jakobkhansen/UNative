@@ -4,7 +4,7 @@
 // dumped to images and its input scripted, so a port's rendering and menus
 // can be brought up and checked without an APK:
 //
-//   RECOMP_SCREEN=1280x720     the X screen size the program sees
+//   RECOMP_SCREEN=1280x720     the screen size the program sees
 //   RECOMP_DUMP_EVERY=N        write every Nth frame to frames/fNNNNNN.ppm
 //   RECOMP_INPUT=...           ';'-separated <frame>:<action> items, actions:
 //                              click:x,y  rclick:x,y  move:x,y  key:<evdev code>
@@ -12,7 +12,6 @@
 
 #include "../src/rt.h"
 #include "../src/rt_host.h"
-#include "../linux/rt_x11.h"
 
 #include <GLES3/gl3.h>
 #include <sys/stat.h>
@@ -69,7 +68,7 @@ void dump(int w, int h) {
 void shell_host_init() {
     int w = 1280, h = 720;
     if (const char* s = getenv("RECOMP_SCREEN")) sscanf(s, "%dx%d", &w, &h);
-    x11_set_screen_size(w, h);
+    rt_screen_size(w, h);
     if (const char* s = getenv("RECOMP_DUMP_EVERY")) g_dump_every = atol(s);
     if (const char* s = getenv("RECOMP_MAX_FRAMES")) g_max_frames = atol(s);
     if (const char* s = getenv("RECOMP_INPUT")) parse_input(s);
@@ -100,16 +99,16 @@ EGLSurface rt_host_frame_done(int w, int h, EGLSurface current) {
             // the button once per frame would miss a press and release that
             // arrive together.
             int button = a.what == "click" ? 1 : 3;
-            x11_push_motion(a.a, a.b);
-            x11_push_button(a.a, a.b, button, true);
+            rt_input_motion(a.a, a.b);
+            rt_input_button(a.a, a.b, button, true);
             g_actions.push_back({g_frame + 4, button == 1 ? "release" : "rrelease", a.a, a.b});
         } else if (a.what == "release" || a.what == "rrelease") {
-            x11_push_button(a.a, a.b, a.what == "release" ? 1 : 3, false);
+            rt_input_button(a.a, a.b, a.what == "release" ? 1 : 3, false);
         } else if (a.what == "move") {
-            x11_push_motion(a.a, a.b);
+            rt_input_motion(a.a, a.b);
         } else if (a.what == "key") {
-            x11_push_key((unsigned)a.a + 8, true, 0);
-            x11_push_key((unsigned)a.a + 8, false, 0);
+            rt_input_key((unsigned)a.a, true);
+            rt_input_key((unsigned)a.a, false);
         } else if (a.what == "dump") {
             dump(w, h);
         }

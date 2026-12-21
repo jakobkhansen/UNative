@@ -17,10 +17,15 @@ sealed class JumpTable
     /// <summary>The register the table is indexed with (full 64-bit register).</summary>
     public Register Index;
     public List<ulong> Targets = new();
-    /// <summary>Indexed with 0, -1, -2...: the entries run down from [Table].</summary>
-    public bool Negative;
+    /// <summary>
+    /// Each target's index (a case of the switch), when they are not 0, 1, 2...:
+    /// a table can count down from its address, or have entries no index reaches.
+    /// </summary>
+    public List<long> Indexes = new();
 
-    public ulong Slot(int k, int w) => Negative ? Table - (ulong)(k * w) : Table + (ulong)(k * w);
+    public long IndexOf(int k) => Indexes.Count > 0 ? Indexes[k] : k;
+    public ulong Slot(int k, int w) => (ulong)((long)Table + IndexOf(k) * w);
+    public bool Plain => Indexes.Count == 0;
 }
 
 sealed class Function

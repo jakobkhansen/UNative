@@ -32,6 +32,13 @@ sealed class Emitter
     public readonly SortedDictionary<string, int> Unimplemented = new();
     public readonly Dictionary<string, int> Used = new();
     public bool Trace;
+    /// <summary>
+    /// Keep x86's memory order (TSO) where other threads can see it: the
+    /// program's integer loads and stores become load-acquire and
+    /// store-release (LDO/STO in recomp.h), except those of the thread's own
+    /// stack and TEB. Vector, x87 and string-instruction accesses stay plain.
+    /// </summary>
+    public bool Tso;
 
     StringBuilder sb = new();
     Function f = null!;
@@ -102,6 +109,9 @@ sealed class Emitter
                 if (FallsThrough(ins) && f.Body.Contains(ins.NextIP) && (k + 1 == f.Insns.Count || f.Insns[k + 1].IP != ins.NextIP))
                     f.Labels.Add(ins.NextIP);
             }
+        // Its instructions are written in address order, and a compiler may put
+        // some of them (a cold path) below its entry: start at the entry.
+        if (f.Insns.Count > 0 && f.Insns[0].IP != f.Start) sb.Append($"  goto L_{f.Start:x};\n");
         foreach (var (ins, k) in f.Insns.Select((x, k) => (x, k)))
         {
             if (f.Labels.Contains(ins.IP)) sb.Append($" L_{ins.IP:x}:;\n");
@@ -114,6 +124,7 @@ sealed class Emitter
             try
             {
                 EmitInsn(ins);
+                if (Tso && HasMem(ins) && !ThreadOwn(ins)) Order(mark);
             }
             catch (NotSupportedException e)
             {
@@ -225,6 +236,19 @@ sealed class Emitter
     }
 
     static bool IsMem(OpKind k) => k == OpKind.Memory;
+
+    /// <summary>Memory only the running thread uses: its stack (through esp) and its TEB (fs:).</summary>
+    static bool ThreadOwn(in Instruction i) =>
+        i.MemoryBase is Register.ESP or Register.RSP || i.MemorySegment is Register.FS or Register.GS;
+
+    static readonly (string Plain, string Ordered)[] IntegerAccesses = new[] { 8, 16, 32, 64 }
+        .SelectMany(n => new[] { ($"LD{n}(ea", $"LDO{n}(ea"), ($"ST{n}(ea", $"STO{n}(ea") }).ToArray();
+
+    /// <summary>Makes the integer accesses of the instruction written from [from] on keep x86's order.</summary>
+    void Order(int from)
+    {
+        foreach (var (plain, ordered) in IntegerAccesses) sb.Replace(plain, ordered, from, sb.Length - from);
+    }
 
     static bool IsImm(OpKind k) => k is OpKind.Immediate8 or OpKind.Immediate16 or OpKind.Immediate32 or OpKind.Immediate64 or
         OpKind.Immediate8to16 or OpKind.Immediate8to32 or OpKind.Immediate8to64 or OpKind.Immediate32to64 or OpKind.Immediate8_2nd;
@@ -347,8 +371,8 @@ sealed class Emitter
         }
         if (f.Tables.TryGetValue(i.IP, out var jt))
         {
-            sb.Append(jt.Negative ? $"switch ((int32_t){Field(jt.Index)}) {{ " : $"switch ({Field(jt.Index)}) {{ ");
-            for (int k = 0; k < jt.Targets.Count; k++) sb.Append($"case {(jt.Negative ? -k : k)}: goto L_{jt.Targets[k]:x}; ");
+            sb.Append(jt.Plain ? $"switch ({Field(jt.Index)}) {{ " : $"switch ((int32_t){Field(jt.Index)}) {{ ");
+            for (int k = 0; k < jt.Targets.Count; k++) sb.Append($"case {jt.IndexOf(k)}: goto L_{jt.Targets[k]:x}; ");
             sb.Append($"default: rt_bad_jump(c, {Hex(i.IP)}, {Field(jt.Index)}); return; }}");
             return;
         }
@@ -507,7 +531,8 @@ sealed class Emitter
                     if (IsMem(i.Op0Kind) || IsMem(i.Op1Kind))
                     {
                         int regOp = IsMem(i.Op0Kind) ? 1 : 0;
-                        sb.Append($"{{ {Ea(i)}{U(size)} v = {Read(i, regOp, size)}; {U(size)} old = __atomic_exchange_n(({U(size)}*)ea, v, __ATOMIC_SEQ_CST); {Write(i, regOp, size, "old")} }}");
+                        string ptr = W == 4 ? $"({U(size)}*)G2H(ea)" : $"({U(size)}*)ea";
+                        sb.Append($"{{ {Ea(i)}{U(size)} v = {Read(i, regOp, size)}; {U(size)} old = __atomic_exchange_n({ptr}, v, __ATOMIC_SEQ_CST); {Write(i, regOp, size, "old")} }}");
                     }
                     else
                         sb.Append($"{{ {U(size)} a = {Read(i, 0, size)}, b = {Read(i, 1, size)}; {Write(i, 0, size, "b")} {Write(i, 1, size, "a")} }}");
@@ -784,7 +809,7 @@ sealed class Emitter
     {
         int size = OpSize(i, 0);
         string T = U(size), ST = S(size);
-        string p = $"({T}*)ea";
+        string p = W == 4 ? $"({T}*)G2H(ea)" : $"({T}*)ea";
         switch (i.Mnemonic)
         {
             case Mnemonic.Xadd:

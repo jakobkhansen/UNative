@@ -561,18 +561,39 @@ sealed class PeProgram : LiftUnit
         if (entries > 0) boundOf[table] = entries;
         else if (boundOf.TryGetValue(table, out var known)) entries = known;
         if (negative && entries <= 0) { Problems.Add($"table: 0x{table:x} at 0x{jmp.IP:x} counts down without a bound"); return null; }
-        var jt = new JumpTable { JumpIp = jmp.IP, Table = table, Index = jmp.MemoryIndex.GetFullRegister(), Negative = negative };
-        int limit = entries > 0 ? entries : 4096;
-        for (int k = 0; k < limit; k++)
+        var jt = new JumpTable { JumpIp = jmp.IP, Table = table, Index = jmp.MemoryIndex.GetFullRegister() };
+        bool Entry(long index, out ulong t)
         {
-            ulong slot = negative ? table - (ulong)(w * k) : table + (ulong)(w * k);
-            if (!relocs.Contains(slot) || !m.TryReadPtr(slot, out var t) || !IsExec(t)) break;
-            jt.Targets.Add(t);
+            t = 0;
+            ulong slot = (ulong)((long)table + index * w);
+            return relocs.Contains(slot) && m.TryReadPtr(slot, out t) && IsExec(t);
         }
-        if (jt.Targets.Count == 0) return null;
-        if (entries > 0 && jt.Targets.Count < entries)
-            Problems.Add($"table: 0x{table:x} at 0x{jmp.IP:x} has {jt.Targets.Count} code entries of {entries}");
-        if (entries < 0) Problems.Add($"table: 0x{table:x} at 0x{jmp.IP:x} without a bound check; took {jt.Targets.Count} entries");
+        var cases = new List<(long Index, ulong Target)>();
+        int step = negative ? -1 : 1;
+        if (entries > 0)
+        {
+            // Bounded: every index the check lets through; one that is no entry is
+            // a hole (hand-written code skips indexes its arithmetic never makes).
+            for (int k = 0; k < entries; k++)
+                if (Entry(step * k, out var t)) cases.Add((step * k, t));
+        }
+        else
+        {
+            for (int k = 0; k < 4096 && Entry(k, out var t); k++) cases.Add((k, t));
+            // Nothing at the address and above: indexes below zero reach the table
+            // (`sub idx, N; jb` then `jmp [idx*4 + table+4N]`).
+            if (cases.Count == 0)
+                for (int k = 1; k <= 64 && Entry(-k, out var t); k++) cases.Add((-k, t));
+            if (cases.Count > 0) Problems.Add($"table: 0x{table:x} at 0x{jmp.IP:x} without a bound check; took {cases.Count} entries");
+        }
+        if (cases.Count == 0) return null;
+        bool plain = true;
+        for (int k = 0; k < cases.Count; k++) plain = plain && cases[k].Index == k;
+        foreach (var (index, target) in cases)
+        {
+            jt.Targets.Add(target);
+            if (!plain) jt.Indexes.Add(index);
+        }
         return jt;
     }
 

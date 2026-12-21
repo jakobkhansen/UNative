@@ -22,8 +22,8 @@ struct RtThread {
 #define A4 (c->r8)
 #define A5 (c->r9)
 #define STK(n) LD64(c->rsp + 8 + 8 * (n))
-#define PTR(x) ((void*)(uintptr_t)(x))
-#define CSTR(x) ((const char*)(uintptr_t)(x))
+#define PTR(x) G2H(x)
+#define CSTR(x) ((const char*)G2H(x))
 #define RET(v) (c->rax = (uint64_t)(v))
 #define RETF(v) (c->xmm[0].f32[0] = (float)(v))
 #define RETD(v) (c->xmm[0].f64[0] = (double)(v))
@@ -63,28 +63,49 @@ extern const RecompProgram* g_prog;
 /* Logging: logcat on Android, stderr elsewhere, and the log file if one is open. */
 void rt_log(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 RECOMP_NORETURN void rt_fatal(Ctx* c, const char* fmt, ...) __attribute__((format(printf, 2, 3)));
+/* The guest's return addresses on its stack, by the functions they are in. */
+void rt_log_backtrace(Ctx* c);
+/* Logs where a fault happened in the program before the process dies of it. */
+void rt_install_fault_handler();
 void rt_set_log_file(const char* path);
 
 /* Dispatch: the host function for a guest code address. */
 RecompFn rt_lookup(uint64_t va);
 /* A guest-callable address for host code (a vtable slot, a GL entry point). */
 uint64_t rt_thunk(RecompFn fn, const char* name);
+/* Where thunks go: a 32-bit program's must be inside its address space. */
+void rt_set_thunk_range(uint64_t lo, uint64_t hi);
 const char* rt_func_name(uint64_t va);
+/* What a platform layer's start does first: every lifted function and import
+ * into the dispatch table, then every import bound to its answer by name. */
+void rt_dispatch_init();
+void rt_bind_imports();
 
-/* Guest threads. */
+/* Guest threads (rt_ctx_create and rt_ctx_destroy: a Linux program's). */
 Ctx* rt_ctx_create(size_t stack_size);
 void rt_ctx_destroy(Ctx* c);
 Ctx* rt_current();
 void rt_set_current(Ctx* c);
 
-/* Calls a guest function from host code with up to six integer arguments. */
+/* Calls a guest function from host code with up to six integer arguments
+ * (a Linux program's: the System V convention). */
 uint64_t rt_guest_call(Ctx* c, uint64_t fn, int n, const uint64_t* args);
 static inline uint64_t rt_guest_call0(Ctx* c, uint64_t fn) { return rt_guest_call(c, fn, 0, nullptr); }
 static inline uint64_t rt_guest_call1(Ctx* c, uint64_t fn, uint64_t a) { return rt_guest_call(c, fn, 1, &a); }
 static inline uint64_t rt_guest_call2(Ctx* c, uint64_t fn, uint64_t a, uint64_t b) { uint64_t v[2] = {a, b}; return rt_guest_call(c, fn, 2, v); }
 static inline uint64_t rt_guest_call3(Ctx* c, uint64_t fn, uint64_t a, uint64_t b, uint64_t d) { uint64_t v[3] = {a, b, d}; return rt_guest_call(c, fn, 3, v); }
 
-/* The program image, as the loader mapped it. */
+/* The program's screen and input, from the host: the platform layer turns
+ * them into what the program reads (X11 events, window messages). */
+void rt_screen_size(int w, int h);
+bool rt_window_size(int* w, int* h);       // the program's window, once it has made one
+void rt_input_motion(int x, int y);
+void rt_input_button(int x, int y, int button, bool down);   // 1 left, 2 middle, 3 right
+void rt_input_key(unsigned evdev, bool down);                // a Linux evdev key code
+void rt_input_focus(bool focused);
+void rt_input_close();
+
+/* The program image, as the loader mapped it (a Linux program's). */
 struct RtImage {
     uint64_t lo, hi;               // mapped range
     uint64_t phdr, phnum;          // program headers, in guest memory
@@ -93,6 +114,7 @@ struct RtImage {
 };
 extern RtImage g_image;
 
+/* The platform layer's: maps the program from its file, and runs it. */
 bool rt_load_image(const char* path);
 void rt_apply_relocs();
 RECOMP_NORETURN void rt_start(int argc, char** argv, char** envp);
