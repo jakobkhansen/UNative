@@ -13,6 +13,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <chrono>
 
 namespace {
@@ -138,8 +139,8 @@ void finish(WinThread* t, uint32_t code) {
         std::lock_guard<std::mutex> l(win_wait_lock);
         t->exit_code = code;
         t->finished = true;
+        win_wake(t);
     }
-    win_wait_cv.notify_all();
     {
         std::lock_guard<std::mutex> l(g_threads_lock);
         for (size_t i = 0; i < g_threads.size(); i++)
@@ -329,10 +330,16 @@ WINAPI_(kernel32, TlsSetValue, 2) {
     return 1;
 }
 
-/* ── waiting ─────────────────────────────────────────────────────────────── */
+/* ── waiting ─────────────────────────────────────────────────────────────
+ * One lock guards every waitable's state; a blocked thread is listed on each
+ * object it waits for, so a signal wakes the threads waiting on that object
+ * and no others, and a signal nobody waits for wakes no one. */
 
 std::mutex win_wait_lock;
-std::condition_variable win_wait_cv;
+
+void win_wake(WinWaitable* w) {
+    for (WinWaiter* x : w->waiters) x->cv.notify_one();
+}
 
 uint32_t win_wait(Ctx* c, int n, const uint32_t* handles, bool all, uint32_t ms) {
     std::vector<WinWaitable*> objs;
@@ -352,6 +359,8 @@ uint32_t win_wait(Ctx* c, int n, const uint32_t* handles, bool all, uint32_t ms)
     uint32_t result = WAIT_TIMEOUT;
     {
         std::unique_lock<std::mutex> l(win_wait_lock);
+        WinWaiter me;
+        bool listed = false;
         for (;;) {
             if (all) {
                 bool every = true;
@@ -363,9 +372,19 @@ uint32_t win_wait(Ctx* c, int n, const uint32_t* handles, bool all, uint32_t ms)
                 if (hit >= 0) { objs[hit]->acquire(tid); result = (uint32_t)hit; break; }
             }
             if (ms == 0) break;
-            if (ms == INFINITE) win_wait_cv.wait(l);
-            else if (win_wait_cv.wait_until(l, deadline) == std::cv_status::timeout && std::chrono::steady_clock::now() >= deadline) {
+            if (!listed) {
+                for (WinWaitable* w : objs) w->waiters.push_back(&me);
+                listed = true;
+            }
+            if (ms == INFINITE) me.cv.wait(l);
+            else if (me.cv.wait_until(l, deadline) == std::cv_status::timeout && std::chrono::steady_clock::now() >= deadline) {
                 ms = 0;   // one last look, then time out
+            }
+        }
+        if (listed) {
+            for (WinWaitable* w : objs) {
+                auto it = std::find(w->waiters.begin(), w->waiters.end(), &me);
+                if (it != w->waiters.end()) w->waiters.erase(it);
             }
         }
     }
@@ -494,8 +513,8 @@ static uint32_t set_event(uint32_t h, int how) {
     {
         std::lock_guard<std::mutex> l(win_wait_lock);
         e->state = how != 0;
+        if (how) win_wake(e);
     }
-    if (how) win_wait_cv.notify_all();
     if (how == 2) {
         // PulseEvent: wake who waits now, then reset. Waiters re-check under
         // the lock, so give them a moment to see the state.
@@ -521,9 +540,11 @@ WINAPI_(kernel32, ReleaseMutex, 1) {
     {
         std::lock_guard<std::mutex> l(win_wait_lock);
         ok = m->owner == win_tid(c) && m->count > 0;
-        if (ok && --m->count == 0) m->owner = 0;
+        if (ok && --m->count == 0) {
+            m->owner = 0;
+            win_wake(m);
+        }
     }
-    win_wait_cv.notify_all();
     win_object_release(m);
     return ok;
 }
@@ -544,9 +565,11 @@ WINAPI_(kernel32, ReleaseSemaphore, 3) {
         std::lock_guard<std::mutex> l(win_wait_lock);
         if (a[2]) ST32(a[2], (uint32_t)s->count);
         ok = s->count + (int32_t)a[1] <= s->max;
-        if (ok) s->count += (int32_t)a[1];
+        if (ok) {
+            s->count += (int32_t)a[1];
+            win_wake(s);
+        }
     }
-    win_wait_cv.notify_all();
     win_object_release(s);
     return ok;
 }

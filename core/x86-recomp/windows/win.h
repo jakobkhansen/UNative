@@ -138,14 +138,22 @@ constexpr uint32_t kCurrentThread = 0xFFFFFFFEu;
 
 /* ── waiting ─────────────────────────────────────────────────────────────── */
 
+/* A thread blocked in win_wait: the objects it waits on wake it. */
+struct WinWaiter {
+    std::condition_variable cv;
+};
+
 /* Something a thread can wait on; its state is guarded by win_wait_lock. */
 struct WinWaitable : WinObject {
     using WinObject::WinObject;
     virtual bool signaled(uint32_t tid) = 0;
     virtual void acquire(uint32_t tid) {}   // what a satisfied wait does (auto-reset, count, ownership)
+    std::vector<WinWaiter*> waiters;        // the threads blocked on it now
 };
 extern std::mutex win_wait_lock;
-extern std::condition_variable win_wait_cv;
+/* After a change that may satisfy a wait on [w], with win_wait_lock held:
+ * wakes the threads waiting on [w], and only them. */
+void win_wake(WinWaitable* w);
 /* SetEvent, for the runtime's own completions (an overlapped read's event). */
 void win_event_set(uint32_t h);
 /* WaitForMultipleObjects: WAIT_OBJECT_0 + i, WAIT_TIMEOUT, or WAIT_FAILED. */
