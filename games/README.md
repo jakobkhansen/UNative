@@ -170,7 +170,8 @@ than by a depot: before every launch while signed in to Steam, the account's
 own current licences (not pending, expired, cancelled, refund-pending or
 family-borrowed) are matched against the app's PICS `listofdlc`, and the owned
 ids are written to `owned-dlc.txt` in the game's internal storage
-(`$UNATIVE_GAME_FILES`), where the Steam stub reads them: `account=<name>`,
+(`$UNATIVE_GAME_FILES`), where the Steam stub (and a native game's Steamworks,
+`core/steam`) reads them: `account=<name>`,
 then one app id per line. Offline, the last answer for that account stands. The
 file is deleted on signing out of Steam, and before a launch while signed out
 or signed in as another account. The log says how each check went, never what

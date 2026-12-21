@@ -1,8 +1,8 @@
 // win_misc.cpp -- the smaller DLLs a program imports, answered the way
 // Windows answers on a machine without the device or service behind them:
-// no CUDA device, no network, no controller, no Steam client (SteamAPI_Init
-// fails, as it does on a PC where Steam is not running), an empty registry.
-// GDI, the shell's folders, COM's start, timers and power information.
+// no CUDA device, no network, no controller, an empty registry. GDI, the
+// shell's folders, COM's start, timers and power information. (Steamworks is
+// win_steam.cpp.)
 
 #include "win.h"
 
@@ -417,26 +417,3 @@ WINAPI_ORD(xinput1_3, 2, XInputGetState, 2) { return 1167; }   // ERROR_DEVICE_N
 WINAPI_ORD(xinput1_3, 3, XInputSetState, 2) { return 1167; }
 WINAPI_ORD(xinput1_3, 4, XInputGetCapabilities, 3) { return 1167; }
 
-/* ── Steamworks: no Steam client ──────────────────────────────────────────
- * SteamAPI_Init fails, as on a PC where Steam is not running; the program
- * then never asks for an interface (each would be null). */
-
-CDECL_(steam_api, SteamAPI_Init, 0) { rt_log("windows: SteamAPI_Init: no Steam client here"); return 0; }
-CDECL_(steam_api, SteamAPI_Shutdown, 0) { return 0; }
-CDECL_(steam_api, SteamAPI_RunCallbacks, 0) { return 0; }
-CDECL_(steam_api, SteamAPI_RegisterCallback, 2) { return 0; }
-CDECL_(steam_api, SteamAPI_UnregisterCallback, 1) { return 0; }
-CDECL_(steam_api, SteamAPI_RegisterCallResult, 3) { return 0; }
-CDECL_(steam_api, SteamAPI_UnregisterCallResult, 3) { return 0; }
-CDECL_(steam_api, SteamGameServer_Shutdown, 0) { return 0; }
-#define STEAM_NULL(name) CDECL_(steam_api, name, 0) { return 0; }
-STEAM_NULL(SteamApps)
-STEAM_NULL(SteamFriends)
-STEAM_NULL(SteamGameServer)
-STEAM_NULL(SteamMatchmaking)
-STEAM_NULL(SteamMatchmakingServers)
-STEAM_NULL(SteamNetworking)
-STEAM_NULL(SteamRemoteStorage)
-STEAM_NULL(SteamUser)
-STEAM_NULL(SteamUserStats)
-STEAM_NULL(SteamUtils)

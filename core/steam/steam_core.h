@@ -45,6 +45,29 @@ bool sc_available(void);
 uint32_t sc_app_id(void);
 /* Whether a Steam account is signed in for this game. */
 bool sc_logged_on(void);
+/* The signed-in account: its SteamID (0 when the launcher gave none), and the
+ * name its friends see (the account's name when none was given). */
+uint64_t sc_steam_id(void);
+const char* sc_persona_name(void);
+/* Whether the account owns an app: this game, or one of its DLC that the
+ * launcher confirmed from the account's own licences (owned-dlc.txt, see
+ * DlcOwnership.kt) -- nothing else is assumed. */
+bool sc_owns_app(uint32_t app);
+uint32_t sc_dlc_count(void);
+uint32_t sc_dlc_at(uint32_t index);
+
+/* Steam Cloud's files for this game (ISteamRemoteStorage), kept in
+ * $UNATIVE_GAME_FILES/remote. Names are case-insensitive and stored in lower
+ * case, as Steam does; a name may hold '/'. A name returned by
+ * sc_file_name lives until the next write or delete. */
+bool sc_file_write(const char* name, const void* data, int32_t size);
+int32_t sc_file_read(const char* name, void* data, int32_t size);
+bool sc_file_exists(const char* name);
+int32_t sc_file_size(const char* name);
+int64_t sc_file_timestamp(const char* name);
+bool sc_file_delete(const char* name);
+int32_t sc_file_count(void);
+const char* sc_file_name(int32_t index, int32_t* size);
 
 /* Queues UserStatsReceived_t: the stats are on hand from the start. */
 bool sc_request_current_stats(void);

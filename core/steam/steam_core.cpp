@@ -6,12 +6,16 @@
 
 #include "steam_core.h"
 
+#include <dirent.h>
+#include <errno.h>
 #include <limits.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <time.h>
+#include <unistd.h>
 
 #ifdef __ANDROID__
 #include <android/log.h>
@@ -60,7 +64,12 @@ bool g_has_schema;
 uint32_t g_app;
 int g_pack = 4;
 char* g_account;
+char* g_persona;
+uint64_t g_steam_id;
+uint32_t* g_dlc;
+size_t g_dlc_n, g_dlc_cap;
 char g_dir[PATH_MAX];
+char g_remote[PATH_MAX];   // Steam Cloud's files (ISteamRemoteStorage)
 
 Achievement* g_ach;
 size_t g_ach_n, g_ach_cap;
@@ -105,6 +114,7 @@ Stat* find_stat(const char* name) {
 // A header line "unative-steam 1", then one record per line, fields split by
 // tabs (the launcher keeps tabs and line breaks out of every field):
 //   app <id> | pack <4|8> | account <name> | schema <0|1>
+//   steamid <id> | persona <name>
 //   a <name> <unlocked 0|1> <unix time> <hidden 0|1> <display> <desc> [<stat> <min> <max>]
 //   s <name> <i|f|a> <value>
 
@@ -120,6 +130,29 @@ int split(char* line, char** fields, int max) {
     return n;
 }
 
+// owned-dlc.txt, beside achievements/ (DlcOwnership.kt, the launcher): the DLC
+// the signed-in account owns, as the launcher last confirmed with Steam from
+// the account's own licences. Whole lines of digits, among lines of its own;
+// no file -- signed out, never confirmed -- means no DLC.
+void load_owned_dlc(const char* files) {
+    char path[PATH_MAX];
+    snprintf(path, sizeof path, "%s/owned-dlc.txt", files);
+    FILE* f = fopen(path, "re");
+    if (!f) return;
+    char* line = nullptr;
+    size_t cap = 0;
+    ssize_t len;
+    while ((len = getline(&line, &cap, f)) > 0) {
+        while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r')) line[--len] = 0;
+        uint64_t id = 0;
+        ssize_t i = 0;
+        for (; i < len && line[i] >= '0' && line[i] <= '9' && id <= UINT32_MAX; i++) id = id * 10 + (uint64_t)(line[i] - '0');
+        if (len > 0 && i == len && id != 0 && id <= UINT32_MAX) *append(&g_dlc, &g_dlc_n, &g_dlc_cap) = (uint32_t)id;
+    }
+    free(line);
+    fclose(f);
+}
+
 void load() {
     const char* files = getenv("UNATIVE_GAME_FILES");
     if (!files || !*files) {
@@ -127,6 +160,7 @@ void load() {
         return;
     }
     snprintf(g_dir, sizeof g_dir, "%s/achievements", files);
+    snprintf(g_remote, sizeof g_remote, "%s/remote", files);
     char path[PATH_MAX];
     snprintf(path, sizeof path, "%s/game.txt", g_dir);
     FILE* f = fopen(path, "re");
@@ -153,6 +187,10 @@ void load() {
             g_pack = atoi(field[1]) == 8 ? 8 : 4;
         } else if (!strcmp(field[0], "account") && n >= 2) {
             if (*field[1]) g_account = dup(field[1]);
+        } else if (!strcmp(field[0], "steamid") && n >= 2) {
+            g_steam_id = strtoull(field[1], nullptr, 10);
+        } else if (!strcmp(field[0], "persona") && n >= 2) {
+            if (*field[1]) g_persona = dup(field[1]);
         } else if (!strcmp(field[0], "schema") && n >= 2) {
             g_has_schema = atoi(field[1]) != 0;
         } else if (!strcmp(field[0], "a") && n >= 7 && *field[1]) {
@@ -179,6 +217,7 @@ void load() {
     free(line);
     fclose(f);
     g_available = header;
+    if (header) load_owned_dlc(files);
     if (header) {
         SC_LOG("app %u: %zu achievements, %zu stats%s", g_app, g_has_schema ? g_ach_n : 0, g_stat_n,
                g_has_schema ? "" : " (no schema yet: every name is taken)");
@@ -330,6 +369,73 @@ struct Lock {
     ~Lock() { pthread_mutex_unlock(&g_lock); }
 };
 
+// ── Steam Cloud's files ────────────────────────────────────────────────────
+// Kept as plain files under g_remote, by their lower-cased names.
+
+struct RemoteFile {
+    char* name;
+    int32_t size;
+};
+RemoteFile* g_files;
+size_t g_files_n, g_files_cap;
+bool g_files_listed;
+
+bool remote_path(const char* name, char* out, size_t cap) {
+    if (!g_available || !*g_remote || !name || !*name || strstr(name, "..")) return false;
+    int n = snprintf(out, cap, "%s/", g_remote);
+    for (const char* p = name; *p && n + 1 < (int)cap; p++) {
+        char ch = *p == '\\' ? '/' : *p;
+        out[n++] = ch >= 'A' && ch <= 'Z' ? (char)(ch - 'A' + 'a') : ch;
+    }
+    out[n] = 0;
+    return n + 1 < (int)cap;
+}
+
+void make_parents(char* path) {
+    for (char* p = path + 1; *p; p++) {
+        if (*p != '/') continue;
+        *p = 0;
+        mkdir(path, 0700);
+        *p = '/';
+    }
+}
+
+void forget_listing() {
+    for (size_t i = 0; i < g_files_n; i++) free(g_files[i].name);
+    g_files_n = 0;
+    g_files_listed = false;
+}
+
+void list_dir(const char* dir, const char* prefix) {
+    DIR* d = opendir(dir);
+    if (!d) return;
+    while (struct dirent* e = readdir(d)) {
+        if (e->d_name[0] == '.') continue;
+        char path[PATH_MAX], name[PATH_MAX];
+        snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
+        snprintf(name, sizeof name, "%s%s", prefix, e->d_name);
+        struct stat st;
+        if (stat(path, &st) != 0) continue;
+        if (S_ISDIR(st.st_mode)) {
+            char sub[PATH_MAX];
+            snprintf(sub, sizeof sub, "%s/", name);
+            list_dir(path, sub);
+        } else if (S_ISREG(st.st_mode) && !strstr(e->d_name, ".part")) {
+            RemoteFile* f = append(&g_files, &g_files_n, &g_files_cap);
+            f->name = dup(name);
+            f->size = (int32_t)st.st_size;
+        }
+    }
+    closedir(d);
+}
+
+void ensure_listing() {
+    if (g_files_listed) return;
+    forget_listing();
+    if (g_available && *g_remote) list_dir(g_remote, "");
+    g_files_listed = true;
+}
+
 }  // namespace
 
 extern "C" {
@@ -347,6 +453,108 @@ uint32_t sc_app_id(void) {
 bool sc_logged_on(void) {
     ensure();
     return g_available && g_account != nullptr;
+}
+
+uint64_t sc_steam_id(void) {
+    ensure();
+    return g_available ? g_steam_id : 0;
+}
+
+const char* sc_persona_name(void) {
+    ensure();
+    return g_persona ? g_persona : g_account ? g_account : "";
+}
+
+bool sc_owns_app(uint32_t app) {
+    Lock l;
+    if (!g_available) return false;
+    if (app == g_app) return true;
+    for (size_t i = 0; i < g_dlc_n; i++)
+        if (g_dlc[i] == app) return true;
+    return false;
+}
+
+uint32_t sc_dlc_count(void) {
+    Lock l;
+    return g_available ? (uint32_t)g_dlc_n : 0;
+}
+
+uint32_t sc_dlc_at(uint32_t index) {
+    Lock l;
+    return g_available && index < g_dlc_n ? g_dlc[index] : 0;
+}
+
+bool sc_file_write(const char* name, const void* data, int32_t size) {
+    Lock l;
+    char path[PATH_MAX], part[PATH_MAX + 8];
+    if (size < 0 || !remote_path(name, path, sizeof path)) return false;
+    make_parents(path);
+    snprintf(part, sizeof part, "%s.part", path);
+    FILE* f = fopen(part, "we");
+    if (!f) return false;
+    bool ok = fwrite(data, 1, (size_t)size, f) == (size_t)size;
+    ok = fclose(f) == 0 && ok;
+    ok = ok && rename(part, path) == 0;
+    if (!ok) unlink(part);
+    forget_listing();
+    return ok;
+}
+
+int32_t sc_file_read(const char* name, void* data, int32_t size) {
+    Lock l;
+    char path[PATH_MAX];
+    if (size < 0 || !remote_path(name, path, sizeof path)) return 0;
+    FILE* f = fopen(path, "re");
+    if (!f) return 0;
+    size_t n = fread(data, 1, (size_t)size, f);
+    fclose(f);
+    return (int32_t)n;
+}
+
+bool sc_file_exists(const char* name) {
+    Lock l;
+    char path[PATH_MAX];
+    struct stat st;
+    return remote_path(name, path, sizeof path) && stat(path, &st) == 0 && S_ISREG(st.st_mode);
+}
+
+int32_t sc_file_size(const char* name) {
+    Lock l;
+    char path[PATH_MAX];
+    struct stat st;
+    return remote_path(name, path, sizeof path) && stat(path, &st) == 0 ? (int32_t)st.st_size : 0;
+}
+
+int64_t sc_file_timestamp(const char* name) {
+    Lock l;
+    char path[PATH_MAX];
+    struct stat st;
+    return remote_path(name, path, sizeof path) && stat(path, &st) == 0 ? (int64_t)st.st_mtime : 0;
+}
+
+bool sc_file_delete(const char* name) {
+    Lock l;
+    char path[PATH_MAX];
+    bool ok = remote_path(name, path, sizeof path) && unlink(path) == 0;
+    forget_listing();
+    return ok;
+}
+
+int32_t sc_file_count(void) {
+    Lock l;
+    ensure_listing();
+    return (int32_t)g_files_n;
+}
+
+const char* sc_file_name(int32_t index, int32_t* size) {
+    Lock l;
+    ensure_listing();
+    if (index < 0 || (size_t)index >= g_files_n) {
+        if (size) *size = 0;
+        return "";
+    }
+    if (size) *size = g_files[index].size;
+    return g_files[index].name;
 }
 
 bool sc_request_current_stats(void) {

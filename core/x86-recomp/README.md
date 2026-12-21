@@ -28,7 +28,9 @@ windows/             a 32-bit Windows program's system: its modules (the PE
                      files (drive C: on host folders), structured exceptions,
                      kernel32, user32 (windows and messages on the host's
                      surface), Direct3D 9 (drawn by DXVK, tools/dxvk),
-                     DirectInput 8, and the smaller DLLs (win_misc.cpp); COM
+                     DirectInput 8, Steamworks (win_steam.cpp: the interface
+                     objects, MSVC thiscall, answered from core/steam), and
+                     the smaller DLLs (win_misc.cpp); COM
                      objects the runtime makes are a vtable of thunks in the
                      program's memory
 android/             the host in NativeGameActivity (JNI, Surface, input, AAudio)
@@ -146,6 +148,8 @@ thread that crashed.
 | `RECOMP_ROOT` | A Windows program's `C:\Game`: the depot's root (else the program's folder). |
 | `RECOMP_HOME` | A Windows program's `C:\Users\Player`, its Documents and AppData (else `HOME`). |
 | `RECOMP_D3D9_LIBRARY` | Direct3D 9 from this library rather than `libdxvk_d3d9.so`. |
+| `RECOMP_TRACE_FILES` | Log each file a Windows program opens, looks at or searches for, and whether it was there. |
+| `UNATIVE_GAME_FILES` | The game's files from the launcher (Steam's `achievements/game.txt`, `owned-dlc.txt`, `remote/`; see core/steam). Without it Steam is not running. |
 
 `x86-recomp lift --trace <manifest>` logs the arguments and results of the
 functions a manifest names, which is how a wrong answer from an import is
@@ -155,8 +159,8 @@ found: measure what the program asked for and got, then fix the import.
 
 - A Linux program's C++ exceptions (see above).
 - A Windows program: a fault in its code (an access violation, a division by
-  zero) ends it rather than raising an exception its handlers could take;
-  Steamworks answers as if no Steam client were running; no DirectSound or
+  zero) ends it rather than raising an exception its handlers could take; no
+  DirectSound or
   WASAPI (the program finds no audio device); XInput has no controller;
   DirectInput's mouse and keyboard report no input; in the app, a Vulkan
   program does not yet carry on into a new Surface after the background.

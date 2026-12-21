@@ -31,6 +31,12 @@ std::u16string lower16(std::u16string s) {
     return s;
 }
 
+/* RECOMP_TRACE_FILES: each file the program opens, looks at or searches for, and whether it was there. */
+void trace_file(const char* what, const std::u16string& name, const char* result) {
+    static const bool on = getenv("RECOMP_TRACE_FILES") != nullptr;
+    if (on) rt_log("files: %s %s: %s", what, win_utf8(name).c_str(), result);
+}
+
 /* An absolute, normalized Windows path: C:\a\b, no '.', '..', '/' or doubled separators. */
 std::u16string absolute(std::u16string p) {
     if (p.rfind(u"\\\\?\\", 0) == 0) p = p.substr(4);
@@ -249,6 +255,7 @@ uint32_t create_file(Ctx* c, const std::u16string& name, uint32_t access, uint32
         if ((o & O_CREAT) && !wr) o = (o & ~O_RDONLY) | O_RDWR;
     }
     int fd = open(host.c_str(), o, 0644);
+    trace_file(wr ? "open for writing" : "open", name, fd >= 0 ? "ok" : strerror(errno));
     if (fd < 0) {
         uint32_t err = errno == ENOENT && !exists ? (there ? ERROR_FILE_NOT_FOUND : ERROR_FILE_NOT_FOUND) : win_errno_error(errno);
         if (errno == EEXIST) err = ERROR_FILE_EXISTS;
@@ -440,14 +447,19 @@ WINAPI_(kernel32, GetFileInformationByHandle, 2) {
 
 static uint32_t file_attributes(Ctx* c, const std::u16string& name) {
     struct stat st;
-    if (stat(win_host_path(name).c_str(), &st) != 0) { win_set_last_error(c, win_errno_error(errno)); return 0xFFFFFFFFu; }
+    bool ok = stat(win_host_path(name).c_str(), &st) == 0;
+    trace_file("attributes of", name, ok ? "ok" : strerror(errno));
+    if (!ok) { win_set_last_error(c, win_errno_error(errno)); return 0xFFFFFFFFu; }
     return attributes(st);
 }
 WINAPI_(kernel32, GetFileAttributesW, 1) { return file_attributes(c, win_read16(a[0])); }
 WINAPI_(kernel32, GetFileAttributesA, 1) { return file_attributes(c, win_ansi_to16(win_read8(a[0]))); }
 WINAPI_(kernel32, GetFileAttributesExW, 3) {
     struct stat st;
-    if (stat(win_host_path(win_read16(a[0])).c_str(), &st) != 0) { win_set_last_error(c, win_errno_error(errno)); return 0; }
+    std::u16string name = win_read16(a[0]);
+    bool ok = stat(win_host_path(name).c_str(), &st) == 0;
+    trace_file("attributes of", name, ok ? "ok" : strerror(errno));
+    if (!ok) { win_set_last_error(c, win_errno_error(errno)); return 0; }
     uint32_t p = a[2];
     ST32(p, attributes(st));
     put_filetime(p + 4, st.st_ctim);
@@ -659,7 +671,11 @@ uint32_t find_first(Ctx* c, const std::u16string& pattern, uint32_t data, bool w
     bool exists;
     std::string host = win_host_path(dir, &exists);
     DIR* d = exists ? opendir(host.c_str()) : nullptr;
-    if (!d) { win_set_last_error(c, exists ? ERROR_PATH_NOT_FOUND : ERROR_PATH_NOT_FOUND); return INVALID_HANDLE; }
+    if (!d) {
+        trace_file("search", pattern, "no such folder");
+        win_set_last_error(c, ERROR_PATH_NOT_FOUND);
+        return INVALID_HANDLE;
+    }
     WinFind* f = new WinFind();
     while (struct dirent* e = readdir(d)) {
         std::u16string n16 = win_utf16(e->d_name);
@@ -669,6 +685,7 @@ uint32_t find_first(Ctx* c, const std::u16string& pattern, uint32_t data, bool w
         f->entries.emplace_back(e->d_name, st);
     }
     closedir(d);
+    trace_file("search", pattern, (std::to_string(f->entries.size()) + " found").c_str());
     if (f->entries.empty()) { delete f; win_set_last_error(c, ERROR_FILE_NOT_FOUND); return INVALID_HANDLE; }
     fill_find(data, f->entries[0].first, f->entries[0].second, wide);
     f->next = 1;
