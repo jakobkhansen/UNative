@@ -48,10 +48,12 @@ sealed class Function
     public ulong Lsda;
     public bool FromFde;
     /// <summary>
-    /// Return addresses of this function's calls to setjmp: where a longjmp
-    /// resumes it. A function with any gets a resume dispatcher.
+    /// Where a non-local jump resumes it: the return address of a call to
+    /// setjmp (a longjmp), or where exception handling goes on in it (a C++
+    /// catch's continuation, an __except block). A function with any gets a
+    /// resume dispatcher.
     /// </summary>
-    public SortedSet<ulong> SetjmpResumes = new();
+    public SortedSet<ulong> Resumes = new();
     /// <summary>
     /// Set when a replacement manifest names this function: callers reach
     /// rp_[Replacement] (host code), which may call the lifted original.
@@ -291,7 +293,7 @@ sealed class Program_ : LiftUnit
             if (ins.Mnemonic == Mnemonic.Call && ins.Op0Kind == OpKind.NearBranch64 &&
                 ImportsByPlt.TryGetValue(ins.NearBranchTarget, out var imp) && SetjmpNames.Contains(imp.Name))
             {
-                f.SetjmpResumes.Add(ins.NextIP);
+                f.Resumes.Add(ins.NextIP);
                 f.Labels.Add(ins.NextIP);
             }
             switch (ins.FlowControl)

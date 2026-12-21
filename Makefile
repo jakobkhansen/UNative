@@ -28,9 +28,10 @@ ADB     ?= adb
 UNATIVE_CACHE ?= $(shell cd ~ && pwd)/.cache/unative
 BUILD_ROOT  ?= $(UNATIVE_CACHE)/build
 PLAYER_ROOT ?= $(UNATIVE_CACHE)/unity-player
+DXVK_ROOT   ?= $(UNATIVE_CACHE)/dxvk
 # The one build output that belongs in the repo.
 APK_DIR ?= build
-export UNATIVE_CACHE BUILD_ROOT PLAYER_ROOT APK_DIR
+export UNATIVE_CACHE BUILD_ROOT PLAYER_ROOT DXVK_ROOT APK_DIR
 # Kept in step with dev.sh; only used by the targets that talk to the device.
 PKG     ?= com.jakobkhansen.unative
 # The APK is named for the project and its version, not the application id, so
@@ -40,7 +41,7 @@ APK     ?= $(APK_DIR)/UNative-$(VERSION).apk
 FILES   := /sdcard/Android/data/$(PKG)/files
 
 .PHONY: help dev dev-fast device-wipe install logcat game-logcat build-log \
-        game-reset check mod-check surgery survey shadertool recomp player devices clean \
+        game-reset check mod-check surgery survey shadertool recomp player dxvk devices clean \
         docker-image docker-apk docker-up docker-dev docker-down docker-shell
 
 help: ## Show this help
@@ -151,6 +152,9 @@ recomp: ## Build x86-recomp, the lifter for games that run natively (Gradle stag
 # machine with no Unity install can build the APK. ~670 MB, fetched once.
 player: ## Fetch Unity's Android player module (instead of installing Unity)
 	WHAT=android ROOT="$(PLAYER_ROOT)" bash tools/unity/ondevice-il2cpp/fetch-unity.sh
+
+dxvk: ## Build DXVK's Direct3D 9 for Android (libdxvk_d3d9.so), which recompiled Windows games draw with
+	DXVK_ROOT="$(DXVK_ROOT)" bash tools/dxvk/build.sh
 
 # The compile check that matters.
 #

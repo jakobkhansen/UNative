@@ -4,6 +4,7 @@
 
 #include "win.h"
 
+#include <algorithm>
 #include <sys/sysinfo.h>
 #include <time.h>
 #include <unistd.h>
@@ -696,25 +697,186 @@ WINAPI_(kernel32, OutputDebugStringW, 1) {
 WINAPI_(kernel32, IsDebuggerPresent, 0) { return 0; }
 WINAPI_(kernel32, DebugBreak, 0) { rt_log("windows: DebugBreak (no debugger; going on)"); return 0; }
 WINAPI_(kernel32, SetUnhandledExceptionFilter, 1) { uint32_t old = g_unhandled_filter; g_unhandled_filter = a[0]; return old; }
-WINAPI_(kernel32, UnhandledExceptionFilter, 1) { return 0; }   // EXCEPTION_CONTINUE_SEARCH
+
+/* What an MSVC C++ exception (0xE06D7363: _CxxThrowException's) threw: the
+ * types it can be caught as, from its ThrowInfo, and a thrown string. */
+static std::string describe_cxx_exception(uint32_t nargs, uint32_t args) {
+    if (nargs < 3 || !args || LD32(args) != 0x19930520u) return "";
+    uint32_t object = LD32(args + 4), info = LD32(args + 8);
+    if (!info) return "";
+    uint32_t types = LD32(info + 12), n = types ? LD32(types) : 0;
+    std::string s = " thrown as";
+    std::string first;
+    for (uint32_t k = 0; k < n && k < 8; k++) {
+        uint32_t ct = LD32(types + 4 + 4 * k), td = ct ? LD32(ct + 4) : 0;
+        std::string name = td ? win_read8(td + 8) : "?";
+        if (k == 0) first = name;
+        s += " " + name;
+    }
+    uint32_t p = object ? LD32(object) : 0;
+    if (p && (first == ".PA_W" || first == ".PB_W")) s += ": \"" + win_utf8(win_read16(p)) + "\"";
+    else if (p && (first == ".PAD" || first == ".PBD")) s += ": \"" + win_read8(p) + "\"";
+    return s;
+}
+
+static std::string describe_exception(uint32_t rec) {
+    uint32_t code = LD32(rec);
+    char b[48];
+    snprintf(b, sizeof b, "0x%08x", code);
+    return b + (code == 0xE06D7363u ? describe_cxx_exception(LD32(rec + 16), rec + 20) : std::string());
+}
+
+/* A CONTEXT (0x2CC bytes): the registers as they are, at [eip] with the stack at [esp]. */
+static void fill_context(Ctx* c, uint32_t p, uint32_t eip, uint32_t esp) {
+    memset(G2H(p), 0, 0x2CC);
+    ST32(p, 0x10007);   // CONTEXT_FULL
+    ST32(p + 0x8C, 0x2b); ST32(p + 0x90, 0x53); ST32(p + 0x94, 0x2b); ST32(p + 0x98, 0x2b);
+    ST32(p + 0x9C, (uint32_t)c->rdi); ST32(p + 0xA0, (uint32_t)c->rsi); ST32(p + 0xA4, (uint32_t)c->rbx);
+    ST32(p + 0xA8, (uint32_t)c->rdx); ST32(p + 0xAC, (uint32_t)c->rcx); ST32(p + 0xB0, (uint32_t)c->rax);
+    ST32(p + 0xB4, (uint32_t)c->rbp); ST32(p + 0xB8, eip); ST32(p + 0xBC, 0x23);
+    ST32(p + 0xC0, 0x202); ST32(p + 0xC4, esp); ST32(p + 0xC8, 0x2b);
+}
+
+/* ── structured exceptions ──────────────────────────────────────────────────
+ * Dispatched as Windows does, on the raising thread's stack: each frame on
+ * its chain (fs:[0], innermost first) is asked whether it takes the
+ * exception. One that does unwinds the frames above its own (RtlUnwind
+ * calls each again, to clean up) and goes on at its continuation: a jump
+ * into the middle of its function that never comes back here, which the
+ * runtime makes a GuestUnwind to the lifted function that resumes there.
+ * For C++'s try/catch and __try/__except, the C runtime's own (lifted)
+ * handlers do all of that; this is only Windows' part. */
+
+enum : uint32_t {
+    EXCEPTION_NONCONTINUABLE = 1, EXCEPTION_UNWINDING = 2, EXCEPTION_EXIT_UNWIND = 4, EXCEPTION_NESTED_CALL = 0x10,
+    STATUS_UNWIND = 0xC0000027,
+    ExceptionContinueExecution = 0, ExceptionContinueSearch = 1, ExceptionNestedException = 2, ExceptionCollidedUnwind = 3,
+};
+
+static bool on_stack(Ctx* c, uint32_t frame) {
+    return frame >= c->thread->stack_lo && (uint64_t)frame + 8 <= c->thread->stack_hi;
+}
+
+/* The dispatcher's own frame, which is on the chain while a handler runs
+ * (C++'s _UnwindNestedFrames and _JumpToContinuation count on it): an
+ * exception raised meanwhile is nested in the one being handled, at the
+ * frame it saved. */
+static uint32_t nested_handler(Ctx*, const uint32_t* a) {
+    if (LD32(a[0] + 4) & (EXCEPTION_UNWINDING | EXCEPTION_EXIT_UNWIND)) return ExceptionContinueSearch;
+    ST32(a[3], LD32(a[1] + 8));
+    return ExceptionNestedException;
+}
+
+/* handler(ExceptionRecord, EstablisherFrame, ContextRecord, DispatcherContext),
+ * cdecl; while dispatching, inside a frame of the dispatcher's own. */
+static uint32_t call_handler(Ctx* c, uint32_t frame, uint32_t rec, uint32_t ctx, uint32_t dc, bool dispatching) {
+    ST32(dc, frame);
+    uint32_t teb = win_teb(c), sp = (uint32_t)c->rsp, own = 0;
+    if (dispatching) {
+        static const uint32_t handler = (uint32_t)rt_thunk(&win_adapter<4, nested_handler, false, true>, "exception dispatcher");
+        own = sp - 12;
+        ST32(own, LD32(teb));
+        ST32(own + 4, handler);
+        ST32(own + 8, frame);
+        ST32(teb, own);
+        c->rsp = own;
+    }
+    uint32_t args[4] = {rec, frame, ctx, dc};
+    uint32_t d = win_call(c, LD32(frame + 4), 4, args);
+    if (dispatching) ST32(teb, LD32(own));
+    c->rsp = sp;
+    return d;
+}
+
+/* The records an exception's handlers are given, below the stack at [sp]
+ * (the caller's return address there); the handlers then run below them. */
+struct Records { uint32_t rec, ctx, dc; };
+static Records make_records(Ctx* c, uint32_t sp, uint32_t args_bytes) {
+    Records r;
+    r.ctx = (sp - 0x2CC - 64) & ~15u;
+    r.rec = r.ctx - 80;
+    r.dc = r.rec - 16;
+    memset(G2H(r.rec), 0, 80);
+    ST32(r.rec + 12, LD32(sp));   // ExceptionAddress: where it was raised
+    fill_context(c, r.ctx, LD32(sp), sp + 4 + args_bytes);
+    c->rsp = r.dc - 16;
+    return r;
+}
 
 WINAPI_(kernel32, RaiseException, 4) {
     uint32_t code = a[0];
     // A debugger's thread name: without a debugger, the program's own handler
     // just goes on, which is what returning does.
     if (code == 0x406D1388) return 0;
-    rt_fatal(c, "the program raised exception 0x%08x (flags %u, %u arguments); exceptions are not dispatched yet", code, a[1], a[2]);
+    uint32_t sp = (uint32_t)c->rsp, n = std::min(a[2], 15u);
+    Records r = make_records(c, sp, 16);
+    ST32(r.rec, code);
+    ST32(r.rec + 4, a[1] & EXCEPTION_NONCONTINUABLE);
+    ST32(r.rec + 16, n);
+    for (uint32_t i = 0; i < n; i++) ST32(r.rec + 20 + 4 * i, LD32(a[3] + 4 * i));
+    static std::atomic<int> raised{0};
+    if (raised.fetch_add(1) < 20) rt_log("windows: exception %s raised at 0x%x", describe_exception(r.rec).c_str(), LD32(sp));
+    uint32_t teb = win_teb(c);
+    for (uint32_t frame = LD32(teb); frame != 0xFFFFFFFFu; frame = LD32(frame)) {
+        if (!on_stack(c, frame)) {
+            rt_log("windows: the exception chain is broken at 0x%x", frame);
+            break;
+        }
+        uint32_t d = call_handler(c, frame, r.rec, r.ctx, r.dc, true);
+        if (d == ExceptionContinueExecution) {
+            if (LD32(r.rec + 4) & EXCEPTION_NONCONTINUABLE)
+                rt_fatal(c, "exception %s: a handler went on after a noncontinuable exception", describe_exception(r.rec).c_str());
+            c->rsp = sp;
+            return 0;
+        }
+        if (d == ExceptionNestedException) ST32(r.rec + 4, LD32(r.rec + 4) | EXCEPTION_NESTED_CALL);
+        else if (d != ExceptionContinueSearch) rt_fatal(c, "exception handler 0x%x answered %u", LD32(frame + 4), d);
+    }
+    // No frame took it: the program's last word, then the end.
+    if (g_unhandled_filter) {
+        uint32_t ptrs = r.dc - 8;
+        ST32(ptrs, r.rec);
+        ST32(ptrs + 4, r.ctx);
+        c->rsp = ptrs - 16;
+        if ((int32_t)win_call1(c, g_unhandled_filter, ptrs) == -1) { c->rsp = sp; return 0; }   // EXCEPTION_CONTINUE_EXECUTION
+    }
+    rt_fatal(c, "the program raised exception %s, and nothing handled it", describe_exception(r.rec).c_str());
 }
-WINAPI_(kernel32, RtlUnwind, 4) { rt_fatal(c, "RtlUnwind: exceptions are not dispatched yet"); }
+
+/* Calls the handlers of the frames above [target] to clean up, unlinking
+ * each, then goes on at the caller's return (the C runtime passes its own
+ * return address as TargetIp) with eax = ReturnValue. */
+WINAPI_(kernel32, RtlUnwind, 4) {
+    uint32_t target = a[0], rec = a[2], sp = (uint32_t)c->rsp;
+    Records r = make_records(c, sp, 16);
+    if (!rec) {
+        rec = r.rec;
+        ST32(rec, STATUS_UNWIND);
+    }
+    ST32(rec + 4, LD32(rec + 4) | EXCEPTION_UNWINDING | (target ? 0 : EXCEPTION_EXIT_UNWIND));
+    uint32_t teb = win_teb(c);
+    for (uint32_t frame = LD32(teb); frame != 0xFFFFFFFFu && frame != target; frame = LD32(teb)) {
+        if (!on_stack(c, frame) || (target && frame > target))
+            rt_fatal(c, "RtlUnwind: frame 0x%x is not on the exception chain (at 0x%x)", target, frame);
+        call_handler(c, frame, rec, r.ctx, r.dc, false);
+        ST32(teb, LD32(frame));
+    }
+    c->rsp = sp;
+    return a[3];
+}
+
+WINAPI_(kernel32, UnhandledExceptionFilter, 1) {
+    uint32_t rec = LD32(a[0]);
+    if (g_unhandled_filter) {
+        uint32_t d = win_call1(c, g_unhandled_filter, a[0]);
+        if (d) return d;
+    }
+    rt_log("windows: unhandled exception %s at 0x%x", describe_exception(rec).c_str(), LD32(rec + 12));
+    return 1;   // EXCEPTION_EXECUTE_HANDLER: the program ends
+}
+
 WINAPI_(kernel32, RtlCaptureContext, 1) {
-    uint32_t p = a[0];
-    memset(G2H(p), 0, 0x2CC);
-    ST32(p, 0x10007);   // CONTEXT_FULL
-    ST32(p + 0x8C, 0x2b); ST32(p + 0x90, 0x53); ST32(p + 0x94, 0x2b); ST32(p + 0x98, 0x2b);
-    ST32(p + 0x9C, (uint32_t)c->rdi); ST32(p + 0xA0, (uint32_t)c->rsi); ST32(p + 0xA4, (uint32_t)c->rbx);
-    ST32(p + 0xA8, (uint32_t)c->rdx); ST32(p + 0xAC, (uint32_t)c->rcx); ST32(p + 0xB0, (uint32_t)c->rax);
-    ST32(p + 0xB4, (uint32_t)c->rbp); ST32(p + 0xB8, LD32(c->rsp)); ST32(p + 0xBC, 0x23);
-    ST32(p + 0xC0, 0x202); ST32(p + 0xC4, (uint32_t)c->rsp + 4); ST32(p + 0xC8, 0x2b);
+    fill_context(c, a[0], LD32(c->rsp), (uint32_t)c->rsp + 4);
     return 0;
 }
 WINAPI_(kernel32, RtlCaptureStackBackTrace, 4) {

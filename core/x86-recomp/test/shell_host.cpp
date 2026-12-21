@@ -1,19 +1,26 @@
 // shell_host.cpp -- hosting a lifted program from an adb shell, with no UI.
 //
-// The program's window is an offscreen EGL surface. What it draws can be
-// dumped to images and its input scripted, so a port's rendering and menus
-// can be brought up and checked without an APK:
+// The program's window is offscreen: an EGL surface for a GL program, an
+// image reader for a Vulkan one (its frames scaled to the screen). What it
+// draws can be dumped to images and its input scripted, so a port's
+// rendering and menus can be brought up and checked without an APK:
 //
 //   RECOMP_SCREEN=1280x720     the screen size the program sees
 //   RECOMP_DUMP_EVERY=N        write every Nth frame to frames/fNNNNNN.ppm
 //   RECOMP_INPUT=...           ';'-separated <frame>:<action> items, actions:
 //                              click:x,y  rclick:x,y  move:x,y  key:<evdev code>
 //   RECOMP_MAX_FRAMES=N        exit after N frames
+//
+// kill -QUIT <pid> logs what every guest thread is doing, and the program
+// goes on: for a hang.
 
 #include "../src/rt.h"
 #include "../src/rt_host.h"
 
 #include <GLES3/gl3.h>
+#include <signal.h>
+#include <android/hardware_buffer.h>
+#include <media/NdkImageReader.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
@@ -27,6 +34,9 @@ long g_dump_every, g_max_frames;
 struct Action { long frame; std::string what; int a, b; };
 std::vector<Action> g_actions;
 double g_fps_t0;
+int g_screen_w = 1280, g_screen_h = 720;
+AImageReader* g_reader;          // a Vulkan program's window
+ANativeWindow* g_window;
 
 double now_s() {
     struct timespec ts;
@@ -50,38 +60,43 @@ void parse_input(const char* s) {
     }
 }
 
-void dump(int w, int h) {
-    std::vector<uint8_t> px((size_t)w * h * 4);
-    glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+/* Writes RGBA rows (bottom-up for GL) to frames/fNNNNNN.ppm. */
+void write_frame(const uint8_t* px, int w, int h, size_t stride, bool bottom_up) {
     mkdir("frames", 0755);
     char path[64];
     snprintf(path, sizeof path, "frames/f%06ld.ppm", g_frame);
     FILE* f = fopen(path, "wb");
     if (!f) return;
     fprintf(f, "P6\n%d %d\n255\n", w, h);
-    for (int y = h - 1; y >= 0; y--)
-        for (int x = 0; x < w; x++) fwrite(&px[((size_t)y * w + x) * 4], 1, 3, f);
+    for (int r = 0; r < h; r++) {
+        const uint8_t* row = px + (size_t)(bottom_up ? h - 1 - r : r) * stride;
+        for (int x = 0; x < w; x++) fwrite(row + (size_t)x * 4, 1, 3, f);
+    }
     fclose(f);
 }
-} // namespace
 
-void shell_host_init() {
-    int w = 1280, h = 720;
-    if (const char* s = getenv("RECOMP_SCREEN")) sscanf(s, "%dx%d", &w, &h);
-    rt_screen_size(w, h);
-    if (const char* s = getenv("RECOMP_DUMP_EVERY")) g_dump_every = atol(s);
-    if (const char* s = getenv("RECOMP_MAX_FRAMES")) g_max_frames = atol(s);
-    if (const char* s = getenv("RECOMP_INPUT")) parse_input(s);
+void dump_gl(int w, int h) {
+    std::vector<uint8_t> px((size_t)w * h * 4);
+    glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+    write_frame(px.data(), w, h, (size_t)w * 4, true);
 }
 
-EGLDisplay rt_host_egl_display() { return eglGetDisplay(EGL_DEFAULT_DISPLAY); }
-
-EGLSurface rt_host_egl_surface(EGLDisplay dpy, EGLConfig config, int w, int h) {
-    const EGLint attribs[] = {EGL_WIDTH, w, EGL_HEIGHT, h, EGL_NONE};
-    return eglCreatePbufferSurface(dpy, config, attribs);
+/* The newest frame a Vulkan program presented: written when asked, and
+ * taken either way, so the window never runs out of buffers. */
+void take_image(bool write) {
+    AImage* img = nullptr;
+    if (!g_reader || AImageReader_acquireLatestImage(g_reader, &img) != AMEDIA_OK || !img) return;
+    uint8_t* data = nullptr;
+    int len = 0, stride = 0, w = 0, h = 0;
+    if (write && AImage_getPlaneData(img, 0, &data, &len) == AMEDIA_OK && AImage_getPlaneRowStride(img, 0, &stride) == AMEDIA_OK &&
+        AImage_getWidth(img, &w) == AMEDIA_OK && AImage_getHeight(img, &h) == AMEDIA_OK)
+        write_frame(data, w, h, (size_t)stride, false);
+    AImage_delete(img);
 }
+void dump_image(int, int) { take_image(true); }
 
-EGLSurface rt_host_frame_done(int w, int h, EGLSurface current) {
+/* A frame done: counting, the frame rate, dumps, scripted input, the end. */
+void frame(int w, int h, void (*dump)(int, int)) {
     g_frame++;
     if (g_frame == 1) g_fps_t0 = now_s();
     if (g_frame % 300 == 0) {
@@ -118,7 +133,46 @@ EGLSurface rt_host_frame_done(int w, int h, EGLSurface current) {
         fflush(nullptr);
         _exit(0);
     }
+}
+} // namespace
+
+void shell_host_init() {
+    int w = 1280, h = 720;
+    if (const char* s = getenv("RECOMP_SCREEN")) sscanf(s, "%dx%d", &w, &h);
+    rt_screen_size(w, h);
+    g_screen_w = w;
+    g_screen_h = h;
+    if (const char* s = getenv("RECOMP_DUMP_EVERY")) g_dump_every = atol(s);
+    if (const char* s = getenv("RECOMP_MAX_FRAMES")) g_max_frames = atol(s);
+    if (const char* s = getenv("RECOMP_INPUT")) parse_input(s);
+    signal(SIGQUIT, [](int) { rt_log_threads(); });
+}
+
+EGLDisplay rt_host_egl_display() { return eglGetDisplay(EGL_DEFAULT_DISPLAY); }
+
+EGLSurface rt_host_egl_surface(EGLDisplay dpy, EGLConfig config, int w, int h) {
+    const EGLint attribs[] = {EGL_WIDTH, w, EGL_HEIGHT, h, EGL_NONE};
+    return eglCreatePbufferSurface(dpy, config, attribs);
+}
+
+EGLSurface rt_host_frame_done(int w, int h, EGLSurface current) {
+    frame(w, h, dump_gl);
     return current;
+}
+
+ANativeWindow* rt_host_window(int, int) {
+    if (!g_window) {
+        AImageReader_newWithUsage(g_screen_w, g_screen_h, AIMAGE_FORMAT_RGBA_8888,
+                                  AHARDWAREBUFFER_USAGE_GPU_COLOR_OUTPUT | AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN, 4, &g_reader);
+        if (g_reader) AImageReader_getWindow(g_reader, &g_window);
+        rt_log("host: offscreen window %dx%d%s", g_screen_w, g_screen_h, g_window ? "" : " could not be made");
+    }
+    return g_window;
+}
+
+void rt_host_presented(int w, int h) {
+    frame(w, h, dump_image);
+    take_image(false);
 }
 
 void rt_host_audio(const int16_t*, int, int, int) {}

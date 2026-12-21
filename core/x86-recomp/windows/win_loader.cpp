@@ -375,7 +375,12 @@ void rt_start(int argc, char** argv, char** envp) {
     // the lifted code calls directly), dependencies first.
     initialize(c, exe, 1);
     rt_log("windows: starting the program at 0x%x", exe->entry);
-    uint32_t code = win_call0(c, exe->entry);
+    uint32_t code = 0;
+    try {
+        code = win_call0(c, exe->entry);
+    } catch (const GuestUnwind& u) {
+        rt_fatal(c, "a jump to 0x%llx, which is no function's start, and no function resumes there", (unsigned long long)u.target);
+    }
     rt_log("windows: the program's entry point returned %u", code);
     fflush(nullptr);
     _exit((int)code);

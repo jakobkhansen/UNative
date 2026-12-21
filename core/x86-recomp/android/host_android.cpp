@@ -216,12 +216,17 @@ EGLSurface rt_host_egl_surface(EGLDisplay dpy, EGLConfig config, int w, int h) {
     return g_surface;
 }
 
-EGLSurface rt_host_frame_done(int, int, EGLSurface current) {
-    std::unique_lock<std::mutex> l(g_lock);
+/* A frame ended: the input due by now goes to the program. With g_lock held. */
+static void frame_ended() {
     g_frame++;
     size_t n = 0;
     while (n < g_pending.size() && g_pending[n].due <= g_frame) deliver(g_pending[n++]);
     g_pending.erase(g_pending.begin(), g_pending.begin() + n);
+}
+
+EGLSurface rt_host_frame_done(int, int, EGLSurface current) {
+    std::unique_lock<std::mutex> l(g_lock);
+    frame_ended();
     if (!g_window_changed) return current;
     // The surface went away (or a new one came): let go of the old one, wait
     // for a window, and carry on in a surface made for it.
@@ -238,6 +243,23 @@ EGLSurface rt_host_frame_done(int, int, EGLSurface current) {
     eglMakeCurrent(g_dpy, g_surface, g_surface, ctx);
     rt_log("host: rendering into a new surface");
     return g_surface;
+}
+
+/* A Vulkan program's window is the Surface itself, its buffers the size of
+ * the program's frames (the compositor scales them). It does not yet carry
+ * on into a new Surface after the app comes back from the background. */
+ANativeWindow* rt_host_window(int w, int h) {
+    std::unique_lock<std::mutex> l(g_lock);
+    g_game_w = w;
+    g_game_h = h;
+    g_cv.wait(l, [] { return g_window != nullptr; });
+    ANativeWindow_setBuffersGeometry(g_window, w, h, WINDOW_FORMAT_RGBA_8888);
+    return g_window;
+}
+
+void rt_host_presented(int, int) {
+    std::lock_guard<std::mutex> l(g_lock);
+    frame_ended();
 }
 
 void rt_host_audio(const int16_t* frames, int count, int channels, int rate) {

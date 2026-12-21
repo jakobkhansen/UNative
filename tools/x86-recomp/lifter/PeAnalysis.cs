@@ -103,6 +103,7 @@ sealed class PeProgram : LiftUnit
         for (int round = 0; round < 4; round++)
         {
             Discover();
+            FindExceptionTargets();
             Build();
             if (!FindNoReturn()) break;
             Functions.Clear();
@@ -758,6 +759,215 @@ sealed class PeProgram : LiftUnit
         return false;
     }
 
+    // ── exceptions: where a handler goes on ────────────────────────────────
+
+    /// <summary>
+    /// Addresses inside functions that exception handling jumps to rather than
+    /// calls: a C++ catch's continuation (the address its catch block's
+    /// funclet returns, which the C runtime jumps to once it has run it) and an
+    /// __except block (which _except_handler3/4 jump to). Each is a resume
+    /// point of the function it is in, never a function of its own.
+    /// </summary>
+    readonly HashSet<ulong> ehTargets = new();
+    /// <summary>
+    /// Where exception handling resumes a function, by the instruction that
+    /// registers its frame: the C++ handler it pushes (or loads, for
+    /// __EH_prolog3), whose FuncInfo's catch blocks return the continuations,
+    /// or the scope table it pushes (__except blocks). A function is followed
+    /// from these too: code after a catch, like an __except block, may be
+    /// reached by nothing else.
+    /// </summary>
+    readonly Dictionary<ulong, List<ulong>> frameTargets = new();
+    public int FuncInfos, CatchFunclets, Continuations, ScopeTables, ExceptBlocks;
+
+    void FindExceptionTargets()
+    {
+        ehTargets.Clear();
+        frameTargets.Clear();
+        var catches = new Dictionary<ulong, List<ulong>>();   // a FuncInfo's catch blocks
+        foreach (var m in Modules) FindFuncInfos(m, catches);
+        FuncInfos = catches.Count;
+        CatchFunclets = catches.Values.SelectMany(l => l).Distinct().Count();
+        var continuations = catches.ToDictionary(kv => kv.Key, kv => kv.Value.SelectMany(FuncletContinuations).Distinct().ToList());
+        foreach (var l in continuations.Values) ehTargets.UnionWith(l);
+        Continuations = ehTargets.Count;
+        ScopeTables = ExceptBlocks = 0;
+        foreach (var (ip, ins) in code)
+        {
+            if (!RelocatedIn(ins)) continue;
+            if (ins.Mnemonic == Mnemonic.Push && ins.Op0Kind == OpKind.Immediate32 && ScopeTableAt(ip, ins) is List<ulong> blocks)
+            {
+                ScopeTables++;
+                ExceptBlocks += blocks.Count;
+                AddFrameTargets(ip, blocks);
+            }
+            ulong? handler = ins.Mnemonic == Mnemonic.Push && ins.Op0Kind == OpKind.Immediate32 ? ins.Immediate32 :
+                             ins.Mnemonic == Mnemonic.Mov && ins.Op0Register == Register.EAX && ins.Op1Kind == OpKind.Immediate32 ? ins.Immediate32 : null;
+            if (handler is ulong h && FuncInfoOfHandler(h, continuations) is ulong fi && continuations[fi].Count > 0)
+                AddFrameTargets(ip, continuations[fi]);
+        }
+        // Code only an exception reaches may not have been decoded yet.
+        var work = new Stack<ulong>(ehTargets.Where(t => !code.ContainsKey(t)));
+        Drain(work);
+        Seeds.ExceptWith(ehTargets);
+    }
+
+    void AddFrameTargets(ulong ip, List<ulong> targets)
+    {
+        if (!frameTargets.TryGetValue(ip, out var l)) frameTargets[ip] = l = new();
+        l.AddRange(targets);
+        ehTargets.UnionWith(targets);
+    }
+
+    /// <summary>
+    /// The FuncInfo a C++ frame handler passes on: MSVC's handler for a
+    /// function is `[a /GS check;] mov eax, offset FuncInfo; jmp __CxxFrameHandler3`.
+    /// </summary>
+    ulong? FuncInfoOfHandler(ulong h, Dictionary<ulong, List<ulong>> infos)
+    {
+        ulong ip = h;
+        for (int k = 0; k < 12 && code.TryGetValue(ip, out var ins); k++)
+        {
+            if (ins.Mnemonic == Mnemonic.Mov && ins.Op0Kind == OpKind.Register && ins.Op0Register == Register.EAX &&
+                ins.Op1Kind == OpKind.Immediate32 && infos.ContainsKey(ins.Immediate32))
+                return ins.Immediate32;
+            if (ins.FlowControl is not (FlowControl.Next or FlowControl.Call)) return null;
+            ip = ins.NextIP;
+        }
+        return null;
+    }
+
+    uint? U32(ulong va)
+    {
+        var m = ModuleAt(va);
+        if (m == null || va + 4 > m.Base + (ulong)m.Image.Length) return null;
+        return BitConverter.ToUInt32(m.Image, (int)(va - m.Base));
+    }
+
+    /// <summary>A relocated pointer at [va] into the module holding it.</summary>
+    bool PtrIn(PeFile m, ulong va) => relocs.Contains(va) && U32(va) is uint v && m.Contains(v);
+
+    /// <summary>
+    /// MSVC's FuncInfo for a function with C++ try blocks (x86: magic
+    /// 0x19930520..22, no IP-to-state map): its try blocks' catch handlers.
+    /// </summary>
+    void FindFuncInfos(PeFile m, Dictionary<ulong, List<ulong>> catches)
+    {
+        for (ulong va = m.Base; va + 36 <= m.Base + (ulong)m.Image.Length; va += 4)
+        {
+            if (U32(va) is not uint magic || magic < 0x19930520 || magic > 0x19930522) continue;
+            uint maxState = U32(va + 4)!.Value, nTry = U32(va + 12)!.Value;
+            if (U32(va + 20) != 0 || U32(va + 24) != 0 || maxState == 0 || maxState > 100000 || nTry == 0 || nTry > 10000) continue;
+            if (!PtrIn(m, va + 8) || !PtrIn(m, va + 16)) continue;
+            ulong map = U32(va + 16)!.Value;
+            var found = new List<ulong>();
+            bool ok = true;
+            for (uint k = 0; k < nTry && ok; k++)
+            {
+                ulong e = map + 20 * k;   // tryLow, tryHigh, catchHigh, nCatches, pHandlerArray
+                if (U32(e) is not uint low || U32(e + 4) is not uint high || U32(e + 8) is not uint catchHigh ||
+                    U32(e + 12) is not uint nCatches || low > high || high >= catchHigh || catchHigh > maxState ||
+                    nCatches == 0 || nCatches > 256 || !PtrIn(m, e + 16)) { ok = false; break; }
+                ulong handlers = U32(e + 16)!.Value;
+                for (uint j = 0; j < nCatches; j++)
+                {
+                    ulong h = handlers + 16 * j;   // adjectives, pType, dispCatchObj, addressOfHandler
+                    if (U32(h + 4) is not uint type || type != 0 && !PtrIn(m, h + 4) || !PtrIn(m, h + 12) ||
+                        U32(h + 12) is not uint funclet || !m.IsExec(funclet)) { ok = false; break; }
+                    found.Add(funclet);
+                }
+            }
+            if (!ok) continue;
+            catches[va] = found;
+        }
+    }
+
+    /// <summary>The addresses a catch block's funclet returns in eax: where its function goes on after it.</summary>
+    List<ulong> FuncletContinuations(ulong start)
+    {
+        var found = new List<ulong>();
+        if (!code.ContainsKey(start)) { Problems.Add($"exceptions: the catch block at 0x{start:x} was not decoded"); return found; }
+        var seen = new HashSet<ulong>();
+        var todo = new Stack<ulong>();
+        todo.Push(start);
+        while (todo.Count > 0 && seen.Count < 4096)
+        {
+            ulong ip = todo.Pop();
+            while (code.TryGetValue(ip, out var ins) && seen.Add(ip))
+            {
+                if (ins.Mnemonic == Mnemonic.Mov && ins.Op0Kind == OpKind.Register && ins.Op0Register == Register.EAX &&
+                    ins.Op1Kind == OpKind.Immediate32 && IsExec(ins.Immediate32) && RelocatedIn(ins))
+                    found.Add(ins.Immediate32);
+                bool next = true;
+                switch (ins.FlowControl)
+                {
+                    case FlowControl.Return: case FlowControl.Interrupt: case FlowControl.Exception:
+                    case FlowControl.IndirectBranch: case FlowControl.XbeginXabortXend:
+                        next = false;
+                        break;
+                    case FlowControl.UnconditionalBranch:
+                        if (IsDirect(ins)) todo.Push(ins.NearBranchTarget);
+                        next = false;
+                        break;
+                    case FlowControl.ConditionalBranch:
+                        todo.Push(ins.NearBranchTarget);
+                        break;
+                    case FlowControl.Call: case FlowControl.IndirectCall:
+                        if (CallNeverReturns(ins)) next = false;
+                        break;
+                }
+                if (!next) break;
+                ip = ins.NextIP;
+            }
+        }
+        return found;
+    }
+
+    bool RelocatedIn(in Instruction ins)
+    {
+        for (ulong a = ins.IP; a + 4 <= ins.NextIP; a++) if (relocs.Contains(a)) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// An SEH frame's registration, `push -2 (or -1); push scopetable; push
+    /// handler`, or `push scopetable; call __SEH_prolog4`: its __except blocks,
+    /// from the scope table's records (EnclosingLevel, FilterFunc,
+    /// HandlerFunc; _except_handler4's table starts with a 16-byte header).
+    /// A record with a filter is an __except, jumped to; without, a __finally,
+    /// called like a function.
+    /// </summary>
+    List<ulong>? ScopeTableAt(ulong ip, in Instruction ins)
+    {
+        ulong table = ins.Immediate32;
+        int form = 0;
+        if (code.TryGetValue(ip - 2, out var prev) && prev.Mnemonic == Mnemonic.Push && prev.NextIP == ip &&
+            prev.Op0Kind == OpKind.Immediate8to32)
+            form = prev.Immediate8to32 == -2 ? 4 : prev.Immediate8to32 == -1 ? 3 : 0;
+        if (form == 0 && code.TryGetValue(ins.NextIP, out var next) && next.Mnemonic == Mnemonic.Call && IsDirect(next) &&
+            IsSehProlog(next.NearBranchTarget))
+            form = 4;
+        if (form == 0) return null;
+        ulong rec = form == 4 ? table + 16 : table;
+        uint none = form == 4 ? 0xFFFFFFFE : 0xFFFFFFFF;
+        var blocks = new List<ulong>();
+        for (uint k = 0; k < 256; k++, rec += 12)
+        {
+            if (U32(rec) is not uint level || U32(rec + 4) is not uint filter || U32(rec + 8) is not uint handler) break;
+            if (level != none && level >= k || !relocs.Contains(rec + 8) || !IsExec(handler) ||
+                filter != 0 && (!relocs.Contains(rec + 4) || !IsExec(filter)))
+                break;
+            if (filter != 0) blocks.Add(handler);
+        }
+        return blocks.Count > 0 ? blocks : null;
+    }
+
+    /// <summary>__SEH_prolog4: `push _except_handler4; push dword ptr fs:[0]; ...`.</summary>
+    bool IsSehProlog(ulong fn) =>
+        code.TryGetValue(fn, out var a) && a.Mnemonic == Mnemonic.Push && a.Op0Kind == OpKind.Immediate32 && RelocatedIn(a) &&
+        code.TryGetValue(a.NextIP, out var b) && b.Mnemonic == Mnemonic.Push && b.Op0Kind == OpKind.Memory &&
+        b.MemorySegment == Register.FS && b.MemoryBase == Register.None && b.MemoryDisplacement64 == 0;
+
     // ── phase 2: functions ─────────────────────────────────────────────────
 
     void Build()
@@ -765,7 +975,10 @@ sealed class PeProgram : LiftUnit
         foreach (var s in Seeds)
         {
             if (!code.ContainsKey(s)) continue;
-            Functions[s] = BuildFunction(s);
+            var f = BuildFunction(s);
+            foreach (var ip in f.Body!)
+                if (ehTargets.Contains(ip)) { f.Resumes.Add(ip); f.Labels.Add(ip); }
+            Functions[s] = f;
         }
     }
 
@@ -780,6 +993,23 @@ sealed class PeProgram : LiftUnit
         var stack = new Stack<ulong>();
         stack.Push(start);
         bool Other(ulong t) => t != start && Seeds.Contains(t);
+        // Code only exception handling reaches (an __except block, what
+        // follows a catch) is followed from the frame that registers it.
+        var registrations = new HashSet<ulong>();
+        while (true)
+        {
+            Follow();
+            foreach (var ip in f.Body.Where(frameTargets.ContainsKey).ToList())
+                if (registrations.Add(ip))
+                    foreach (var b in frameTargets[ip]) { f.Labels.Add(b); stack.Push(b); }
+            if (stack.Count == 0) break;
+        }
+        foreach (var a in f.Body.OrderBy(a => a)) f.Insns.Add(code[a]);
+        f.End = f.Insns.Max(i => i.NextIP);
+        return f;
+
+        void Follow()
+        {
         while (stack.Count > 0)
         {
             ulong ip = stack.Pop();
@@ -819,9 +1049,7 @@ sealed class PeProgram : LiftUnit
                 if (Other(ip)) break; // falls into the next function: a tail call
             }
         }
-        foreach (var a in f.Body.OrderBy(a => a)) f.Insns.Add(code[a]);
-        f.End = f.Insns.Max(i => i.NextIP);
-        return f;
+        }
     }
 
     /// <summary>

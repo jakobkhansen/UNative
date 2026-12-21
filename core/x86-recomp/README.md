@@ -25,10 +25,12 @@ linux/               a Linux program's system, answered by name: the ELF loader,
 windows/             a 32-bit Windows program's system: its modules (the PE
                      loader, DllMain), its 4 GB of memory (VirtualAlloc, heaps),
                      threads (TEB at fs:, TLS, waits, events, critical sections),
-                     files (drive C: on host folders), kernel32, user32 (windows
-                     and messages on the host's surface), Direct3D 9, DirectInput
-                     8, and the smaller DLLs (win_misc.cpp); COM objects the
-                     runtime makes are a vtable of thunks in the program's memory
+                     files (drive C: on host folders), structured exceptions,
+                     kernel32, user32 (windows and messages on the host's
+                     surface), Direct3D 9 (drawn by DXVK, tools/dxvk),
+                     DirectInput 8, and the smaller DLLs (win_misc.cpp); COM
+                     objects the runtime makes are a vtable of thunks in the
+                     program's memory
 android/             the host in NativeGameActivity (JNI, Surface, input, AAudio)
 test/                the host for an adb shell: offscreen, frame dumps, scripted input
 ```
@@ -67,8 +69,26 @@ The build compiles `src/`, the layer for the program's system (`PLATFORM`,
   stack-protector canary at fs:0x28) each.
 - **setjmp/longjmp** unwind with a host exception (`GuestUnwind`); a function
   that calls setjmp gets a dispatcher that resumes it at the right return.
-  C++ `throw` in the program is not supported yet (landing pads are recorded,
-  nothing raises into them): a program that throws stops with a message.
+  A Linux program's C++ `throw` is not supported yet (landing pads are
+  recorded, nothing raises into them): a program that throws stops with a
+  message.
+- **A Windows program's exceptions** (C++ `throw`, `__try`/`__except`) are
+  dispatched as Windows does: `RaiseException` asks each frame on the
+  thread's chain (`fs:[0]`) in turn, inside a frame of the dispatcher's own,
+  and `RtlUnwind` runs the frames a handler unwinds. The C runtime's own
+  lifted handlers do the rest -- finding the catch, destructors, the catch
+  block -- and end by jumping into the middle of the catching function, at
+  the code after the catch (or an `__except` block). That jump is a
+  `GuestUnwind` to the lifted function that resumes there: the lift finds
+  every such place from the program's exception tables (see
+  `tools/x86-recomp/README.md`).
+- **Direct3D 9** is DXVK's, on Vulkan: the program's Direct3D objects are
+  COM objects in its memory that forward to DXVK's (`win_d3d9.cpp`), each
+  host object with one guest object; a lock hands the program a staging copy
+  in its own 4 GB, written back on unlock. DXVK is `libdxvk_d3d9.so`
+  (`make dxvk`), beside the runner or among the app's libraries
+  (`RECOMP_D3D9_LIBRARY` names another). Such a program draws into the
+  host's window (`rt_host_window`), not an EGL surface.
 
 ## Extending it
 
@@ -99,12 +119,20 @@ adb shell 'cd /data/local/tmp/game && RECOMP_STDERR=1 RECOMP_DUMP_EVERY=60 ./rec
 
 A Windows program is lifted with its DLLs (`--module`, see
 `tools/x86-recomp/README.md`) and compiled with `windows/` in place of
-`linux/` and `-march=armv8.2-a+rcpc`; it runs from the depot's root, its
-program named by its path there:
+`linux/` and `-march=armv8.2-a+rcpc`, linked with `-lmediandk` too; it runs
+from the depot's root, its program named by its path there, with
+`libdxvk_d3d9.so` (`make dxvk`) beside the runner. Its window is an image
+reader the size of `RECOMP_SCREEN`, which its frames are scaled to:
 
 ```sh
-adb shell 'cd /data/local/tmp/game && RECOMP_ROOT=$PWD RECOMP_HOME=/data/local/tmp/game-home RECOMP_STDERR=1 ./recomp-run Binaries/Win32/Game.exe'
+adb push recomp-run ~/.cache/unative/dxvk/libdxvk_d3d9.so /data/local/tmp/run/
+adb shell 'cd /data/local/tmp/game && RECOMP_ROOT=$PWD RECOMP_HOME=/data/local/tmp/game-home RECOMP_STDERR=1 /data/local/tmp/run/recomp-run Binaries/Win32/Game.exe'
 ```
+
+`kill -QUIT` on the runner logs what every guest thread is doing -- the
+lifted function it last entered and the return addresses on its stack -- and
+the program goes on: the way into a hang. A crash logs the same for the
+thread that crashed.
 
 | Variable | |
 | --- | --- |
@@ -117,6 +145,7 @@ adb shell 'cd /data/local/tmp/game && RECOMP_ROOT=$PWD RECOMP_HOME=/data/local/t
 | `RECOMP_DUMP_STACK` | On a crash, write the guest thread's whole stack to this file (its bounds first), to find the return addresses on it offline. |
 | `RECOMP_ROOT` | A Windows program's `C:\Game`: the depot's root (else the program's folder). |
 | `RECOMP_HOME` | A Windows program's `C:\Users\Player`, its Documents and AppData (else `HOME`). |
+| `RECOMP_D3D9_LIBRARY` | Direct3D 9 from this library rather than `libdxvk_d3d9.so`. |
 
 `x86-recomp lift --trace <manifest>` logs the arguments and results of the
 functions a manifest names, which is how a wrong answer from an import is
@@ -124,12 +153,13 @@ found: measure what the program asked for and got, then fix the import.
 
 ## Known gaps
 
-- C++ exceptions thrown by the program (see above), and a Windows program's
-  structured exceptions (SEH): `RaiseException` and `RtlUnwind` stop it.
-- A Windows program: Direct3D 9 creates its device but does not render yet
-  (the device's first other method stops the program, naming it); no
-  DirectSound or WASAPI (the program finds no audio device); XInput has no
-  controller; DirectInput's mouse and keyboard report no input.
+- A Linux program's C++ exceptions (see above).
+- A Windows program: a fault in its code (an access violation, a division by
+  zero) ends it rather than raising an exception its handlers could take;
+  Steamworks answers as if no Steam client were running; no DirectSound or
+  WASAPI (the program finds no audio device); XInput has no controller;
+  DirectInput's mouse and keyboard report no input; in the app, a Vulkan
+  program does not yet carry on into a new Surface after the background.
 - x86's memory order is kept only for a program lifted with `--tso`; an ELF
   program lifted without it relies on the C++ compiler's ordering, which is
   enough for programs that synchronise through their threading library.

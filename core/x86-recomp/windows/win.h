@@ -211,6 +211,9 @@ std::u16string win_profile16();          // C:\Users\<user>
 std::u16string win_cwd16();
 void win_files_init(const char* exe_host_path);
 
+/* The screen the program sees (the host's, see rt_screen_size). */
+void win_screen_size(int* w, int* h);
+
 /* ── errors ──────────────────────────────────────────────────────────────── */
 
 enum : uint32_t {

@@ -90,13 +90,13 @@ sealed class Emitter
         // A function a longjmp can return into runs inside a try block; the
         // longjmp's GuestUnwind names where to resume and the stack pointer
         // of the frame it belongs to, which identifies this activation.
-        bool resumable = f.SetjmpResumes.Count > 0;
+        bool resumable = f.Resumes.Count > 0;
         if (resumable)
         {
             sb.Append("  const uint64_t entry_rsp = c->rsp; uint64_t resume_at = 0;\n");
             sb.Append("  for (;;) { try {\n");
             sb.Append("  if (resume_at) switch (resume_at) { ");
-            foreach (var r in f.SetjmpResumes) sb.Append($"case {Hex(r)}: goto L_{r:x}; ");
+            foreach (var r in f.Resumes) sb.Append($"case {Hex(r)}: goto L_{r:x}; ");
             sb.Append("default: rt_fatal_resume(c, resume_at); }\n");
         }
         // In a followed function, code that goes on to an instruction that is
@@ -147,7 +147,7 @@ sealed class Emitter
         {
             sb.Append("  } catch (const GuestUnwind& u) {\n");
             sb.Append("    if (u.rsp > entry_rsp) throw;\n    switch (u.target) { ");
-            foreach (var r in f.SetjmpResumes) sb.Append($"case {Hex(r)}: ");
+            foreach (var r in f.Resumes) sb.Append($"case {Hex(r)}: ");
             sb.Append("resume_at = u.target; break; default: throw; }\n  } }\n");
         }
         sb.Append("}\n\n");

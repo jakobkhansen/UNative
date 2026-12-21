@@ -312,6 +312,14 @@ void rt_call(Ctx* c, uint64_t target) {
     RecompFn fn = rt_lookup(target);
     if (__builtin_expect(fn == nullptr, 0)) {
         if (target == 0) rt_fatal(c, "call through a null function pointer");
+        // A Windows program's exception handling jumps into the middle of a
+        // function (a catch's continuation, an __except block), the stack
+        // already its frame's: the lifted function that resumes there takes it.
+        if (g_prog && g_prog->module_count) {
+            static std::atomic<int> jumps{0};
+            if (jumps.fetch_add(1) < 20) rt_log("non-local jump to 0x%llx, stack 0x%llx", (unsigned long long)target, (unsigned long long)c->rsp);
+            throw GuestUnwind{target, c->rsp};
+        }
         rt_fatal(c, "call to 0x%llx, which is not the start of any lifted function", (unsigned long long)target);
     }
     fn(c);
@@ -492,5 +500,26 @@ uint64_t x87_trunc(Ctx*, double v, int size) { return x87_int(__builtin_trunc(v)
 /* ── guest threads ───────────────────────────────────────────────────────── */
 
 static thread_local Ctx* tl_ctx;
+static Ctx* g_ctxs[512];             // every thread that has run guest code, for reports
+static std::atomic<int> g_nctx{0};
 Ctx* rt_current() { return tl_ctx; }
-void rt_set_current(Ctx* c) { tl_ctx = c; }
+void rt_set_current(Ctx* c) {
+    tl_ctx = c;
+    int n = std::min(g_nctx.load(), 512);
+    for (int i = 0; i < n; i++)
+        if (g_ctxs[i] == c) return;
+    int i = g_nctx.fetch_add(1);
+    if (i < 512) g_ctxs[i] = c;
+}
+
+void rt_log_threads() {
+    int n = std::min(g_nctx.load(), 512);
+    rt_log("threads: %d", n);
+    for (int i = 0; i < n; i++) {
+        Ctx* c = g_ctxs[i];
+        if (!c) continue;
+        rt_log("thread %d: last entered %s (0x%llx), rsp 0x%llx", i, rt_func_name(c->cur_fn), (unsigned long long)c->cur_fn,
+               (unsigned long long)c->rsp);
+        rt_log_backtrace(c);
+    }
+}

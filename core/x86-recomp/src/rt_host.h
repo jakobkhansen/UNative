@@ -1,5 +1,5 @@
 // rt_host.h -- what the runtime needs from whatever hosts it (an adb shell
-// runner, an Android activity). Weak defaults live in host_default.cpp.
+// runner, an Android activity). Every host implements all of it.
 
 #pragma once
 
@@ -16,3 +16,11 @@ EGLSurface rt_host_egl_surface(EGLDisplay dpy, EGLConfig config, int w, int h);
 EGLSurface rt_host_frame_done(int w, int h, EGLSurface current);
 /* The program's audio: called for every block it writes (interleaved S16). */
 void rt_host_audio(const int16_t* frames, int count, int channels, int rate);
+
+struct ANativeWindow;
+/* A program that draws with Vulkan (a Windows program's Direct3D, through
+ * DXVK) draws into the host's window rather than an EGL surface: [w] x [h]
+ * is the size of its frames, which the host may scale. Waits for a window. */
+ANativeWindow* rt_host_window(int w, int h);
+/* After every frame such a program presents: the host's per-frame work. */
+void rt_host_presented(int w, int h);

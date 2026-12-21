@@ -194,6 +194,7 @@ uint32_t vk_for(unsigned evdev) {
 /* ── what the host gives: the screen and its input ───────────────────────── */
 
 void rt_screen_size(int w, int h) { g_screen_w = w; g_screen_h = h; }
+void win_screen_size(int* w, int* h) { *w = g_screen_w; *h = g_screen_h; }
 
 bool rt_window_size(int* w, int* h) {
     Wnd* m = wnd(g_main_wnd);

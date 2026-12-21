@@ -164,6 +164,8 @@ void* thread_main(void* arg) {
         win_thread_attach(c, false);
     } catch (const ExitThreadUnwind& e) {
         code = e.code;
+    } catch (const GuestUnwind& u) {
+        rt_fatal(c, "a jump to 0x%llx, which is no function's start, and no function resumes there", (unsigned long long)u.target);
     }
     finish(t, code);
     return nullptr;

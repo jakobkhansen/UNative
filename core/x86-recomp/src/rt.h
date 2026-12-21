@@ -86,6 +86,9 @@ Ctx* rt_ctx_create(size_t stack_size);
 void rt_ctx_destroy(Ctx* c);
 Ctx* rt_current();
 void rt_set_current(Ctx* c);
+/* What every guest thread is doing: the lifted function it last entered and
+ * the return addresses on its stack (a host's diagnostic for a hang). */
+void rt_log_threads();
 
 /* Calls a guest function from host code with up to six integer arguments
  * (a Linux program's: the System V convention). */

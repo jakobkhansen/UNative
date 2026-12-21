@@ -18,6 +18,7 @@ Makefile      text eol=lf
 *.yaml        text eol=lf
 *.yml         text eol=lf
 gradlew       text eol=lf
+*.patch       text eol=lf
 
 # Force LF on everything that is copied verbatim into the APK.
 #

@@ -1,0 +1,392 @@
+diff --git a/include/native/wsi/native_android.h b/include/native/wsi/native_android.h
+new file mode 100644
+index 0000000..ad68992
+--- /dev/null
++++ b/include/native/wsi/native_android.h
+@@ -0,0 +1,25 @@
++#include <windows.h>
++
++#include <android/native_window.h>
++
++namespace dxvk::wsi {
++
++  // A window is the ANativeWindow the host draws on.
++  inline ANativeWindow* fromHwnd(HWND hWindow) {
++    return reinterpret_cast<ANativeWindow*>(hWindow);
++  }
++
++  inline HWND toHwnd(ANativeWindow* pWindow) {
++    return reinterpret_cast<HWND>(pWindow);
++  }
++
++  // One display: HMONITOR 1.
++  inline int32_t fromHmonitor(HMONITOR hMonitor) {
++    return static_cast<int32_t>(reinterpret_cast<intptr_t>(hMonitor)) - 1;
++  }
++
++  inline HMONITOR toHmonitor(int32_t displayId) {
++    return reinterpret_cast<HMONITOR>(static_cast<intptr_t>(displayId + 1));
++  }
++
++}
+diff --git a/include/native/wsi/native_wsi.h b/include/native/wsi/native_wsi.h
+index e5d7321..b5442b5 100644
+--- a/include/native/wsi/native_wsi.h
++++ b/include/native/wsi/native_wsi.h
+@@ -8,6 +8,8 @@
+ #include "wsi/native_sdl2.h"
+ #elif DXVK_WSI_GLFW
+ #include "wsi/native_glfw.h"
++#elif DXVK_WSI_ANDROID
++#include "wsi/native_android.h"
+ #else
+ #error Unknown wsi!
+ #endif
+\ No newline at end of file
+diff --git a/meson.build b/meson.build
+index 44b1fb2..47d69f7 100644
+--- a/meson.build
++++ b/meson.build
+@@ -147,6 +147,14 @@ else
+     './include/native/directx'
+   ]
+ 
++  if platform == 'android'
++    # Android: the window is the host's ANativeWindow (src/wsi/android).
++    lib_sdl3 = dependency('', required: false)
++    lib_sdl2 = dependency('', required: false)
++    lib_glfw = dependency('', required: false)
++    lib_android = cpp.find_library('android')
++    compiler_args += ['-DDXVK_WSI_ANDROID']
++  else
+   lib_sdl3 = dependency('sdl3', required: get_option('native_sdl3'))
+   lib_sdl2 = dependency('sdl2', required: get_option('native_sdl2'))
+   lib_glfw = dependency('glfw', required: get_option('native_glfw'))
+@@ -162,6 +170,7 @@ else
+   if (not lib_sdl3.found() and not lib_sdl2.found() and not lib_glfw.found())
+     error('SDL3, SDL2, or GLFW are required to build dxvk-native')
+   endif
++  endif
+   
+   dxvk_name_prefix = 'dxvk_'
+   dxvk_pkg_prefix = 'dxvk-'
+diff --git a/src/dxvk/dxvk_presenter.cpp b/src/dxvk/dxvk_presenter.cpp
+index 45da633..3a4ab42 100644
+--- a/src/dxvk/dxvk_presenter.cpp
++++ b/src/dxvk/dxvk_presenter.cpp
+@@ -1039,6 +1039,22 @@ namespace dxvk {
+       }
+     }
+ 
++    // An 8-bit format the surface lacks (Android's offer R8G8B8A8 but not
++    // B8G8R8A8): another 8-bit order, which the blit to the swap image
++    // handles, rather than more bits per channel.
++    static const std::array<VkFormat, 3> rgba8 = {
++      VK_FORMAT_B8G8R8A8_UNORM, VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_A8B8G8R8_UNORM_PACK32,
++    };
++
++    if (std::find(rgba8.begin(), rgba8.end(), format) != rgba8.end()) {
++      for (VkFormat f : rgba8) {
++        for (uint32_t i = 0; i < numSupported; i++) {
++          if (pSupported[i].colorSpace == colorSpace && pSupported[i].format == f)
++            return f;
++        }
++      }
++    }
++
+     // Otherwise, find a supported format for the color space
+     const PresenterFormatList* compatList = nullptr;
+ 
+diff --git a/src/wsi/android/wsi_platform_android.cpp b/src/wsi/android/wsi_platform_android.cpp
+new file mode 100644
+index 0000000..1f1283f
+--- /dev/null
++++ b/src/wsi/android/wsi_platform_android.cpp
+@@ -0,0 +1,179 @@
++#if defined(DXVK_WSI_ANDROID)
++
++#include "wsi_platform_android.h"
++#include "../wsi_monitor.h"
++#include "../wsi_window.h"
++
++#include "native/wsi/native_android.h"
++
++#include "../../util/util_env.h"
++#include "../../util/util_string.h"
++#include "../../util/log/log.h"
++
++#include <cstdio>
++#include <cstring>
++#include <algorithm>
++
++#include <android/native_window.h>
++#include <vulkan/vulkan_android.h>
++
++namespace dxvk::wsi {
++
++  AndroidWsiDriver::AndroidWsiDriver() {
++    std::string display = env::getEnvVar("DXVK_ANDROID_DISPLAY");
++    unsigned w = 0, h = 0, hz = 0;
++    int n = std::sscanf(display.c_str(), "%ux%u@%u", &w, &h, &hz);
++    if (n >= 2 && w && h) {
++      m_width = w;
++      m_height = h;
++      if (n == 3 && hz)
++        m_refresh = hz;
++    }
++
++    // The display's own size, then the usual smaller ones a game may pick
++    // (the swap chain scales a smaller back buffer up to the window).
++    static const std::pair<uint32_t, uint32_t> common[] = {
++      {2560, 1440}, {1920, 1080}, {1600, 900}, {1366, 768}, {1280, 720}, {1280, 1024},
++      {1024, 768}, {1024, 576}, {960, 540}, {800, 600}, {640, 480},
++    };
++    m_modes.push_back({ m_width, m_height });
++    for (const auto& m : common) {
++      if (m.first <= m_width && m.second <= m_height && !(m.first == m_width && m.second == m_height))
++        m_modes.push_back(m);
++    }
++  }
++
++  std::vector<const char *> AndroidWsiDriver::getInstanceExtensions() {
++    return { VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_ANDROID_SURFACE_EXTENSION_NAME };
++  }
++
++  /* ── the display ───────────────────────────────────────────────────── */
++
++  HMONITOR AndroidWsiDriver::getDefaultMonitor() {
++    return toHmonitor(0);
++  }
++
++  HMONITOR AndroidWsiDriver::enumMonitors(uint32_t index) {
++    return index == 0 ? toHmonitor(0) : nullptr;
++  }
++
++  HMONITOR AndroidWsiDriver::enumMonitors(const LUID *adapterLUID[], uint32_t numLUIDs, uint32_t index) {
++    return enumMonitors(index);
++  }
++
++  bool AndroidWsiDriver::getDisplayName(HMONITOR hMonitor, WCHAR (&Name)[32]) {
++    if (fromHmonitor(hMonitor) != 0)
++      return false;
++    static const WCHAR name[] = { '\\', '\\', '.', '\\', 'D', 'I', 'S', 'P', 'L', 'A', 'Y', '1', 0 };
++    std::memset(Name, 0, sizeof(Name));
++    std::memcpy(Name, name, sizeof(name));
++    return true;
++  }
++
++  bool AndroidWsiDriver::getDesktopCoordinates(HMONITOR hMonitor, RECT* pRect) {
++    if (fromHmonitor(hMonitor) != 0)
++      return false;
++    pRect->left = 0;
++    pRect->top = 0;
++    pRect->right = LONG(m_width);
++    pRect->bottom = LONG(m_height);
++    return true;
++  }
++
++  bool AndroidWsiDriver::getDisplayMode(HMONITOR hMonitor, uint32_t modeNumber, WsiMode* pMode) {
++    if (fromHmonitor(hMonitor) != 0 || modeNumber >= m_modes.size())
++      return false;
++    pMode->width = m_modes[modeNumber].first;
++    pMode->height = m_modes[modeNumber].second;
++    pMode->refreshRate = WsiRational{ m_refresh * 1000, 1000 };
++    pMode->bitsPerPixel = 32;
++    pMode->interlaced = false;
++    return true;
++  }
++
++  bool AndroidWsiDriver::getCurrentDisplayMode(HMONITOR hMonitor, WsiMode* pMode) {
++    return getDisplayMode(hMonitor, 0, pMode);
++  }
++
++  bool AndroidWsiDriver::getDesktopDisplayMode(HMONITOR hMonitor, WsiMode* pMode) {
++    return getDisplayMode(hMonitor, 0, pMode);
++  }
++
++  WsiEdidData AndroidWsiDriver::getMonitorEdid(HMONITOR hMonitor) {
++    return {};
++  }
++
++  /* ── windows: the host's ANativeWindow, always full screen ─────────── */
++
++  void AndroidWsiDriver::getWindowSize(HWND hWindow, uint32_t* pWidth, uint32_t* pHeight) {
++    ANativeWindow* window = fromHwnd(hWindow);
++    int32_t w = window ? ANativeWindow_getWidth(window) : 0;
++    int32_t h = window ? ANativeWindow_getHeight(window) : 0;
++    if (pWidth)
++      *pWidth = uint32_t(std::max(w, 0));
++    if (pHeight)
++      *pHeight = uint32_t(std::max(h, 0));
++  }
++
++  void AndroidWsiDriver::resizeWindow(HWND hWindow, DxvkWindowState* pState, uint32_t width, uint32_t height) {
++  }
++
++  bool AndroidWsiDriver::setWindowMode(HMONITOR hMonitor, HWND hWindow, DxvkWindowState* pState, const WsiMode& mode) {
++    return true;
++  }
++
++  bool AndroidWsiDriver::enterFullscreenMode(HMONITOR hMonitor, HWND hWindow, DxvkWindowState* pState, bool modeSwitch) {
++    return true;
++  }
++
++  bool AndroidWsiDriver::leaveFullscreenMode(HWND hWindow, DxvkWindowState* pState, bool restoreCoordinates) {
++    return true;
++  }
++
++  bool AndroidWsiDriver::restoreDisplayMode() {
++    return true;
++  }
++
++  HMONITOR AndroidWsiDriver::getWindowMonitor(HWND hWindow) {
++    return toHmonitor(0);
++  }
++
++  bool AndroidWsiDriver::isWindow(HWND hWindow) {
++    return hWindow != nullptr;
++  }
++
++  bool AndroidWsiDriver::isMinimized(HWND hWindow) {
++    return false;
++  }
++
++  bool AndroidWsiDriver::isOccluded(HWND hWindow) {
++    return false;
++  }
++
++  void AndroidWsiDriver::updateFullscreenWindow(HMONITOR hMonitor, HWND hWindow, bool forceTopmost) {
++  }
++
++  VkResult AndroidWsiDriver::createSurface(HWND hWindow, PFN_vkGetInstanceProcAddr pfnVkGetInstanceProcAddr,
++                                           VkInstance instance, VkSurfaceKHR* pSurface) {
++    auto pfnCreate = reinterpret_cast<PFN_vkCreateAndroidSurfaceKHR>(
++      pfnVkGetInstanceProcAddr(instance, "vkCreateAndroidSurfaceKHR"));
++    if (!pfnCreate || !hWindow)
++      return VK_ERROR_EXTENSION_NOT_PRESENT;
++    VkAndroidSurfaceCreateInfoKHR info = { VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR };
++    info.window = fromHwnd(hWindow);
++    return pfnCreate(instance, &info, nullptr, pSurface);
++  }
++
++  static bool createAndroidWsiDriver(WsiDriver **driver) {
++    *driver = new AndroidWsiDriver();
++    return true;
++  }
++
++  WsiBootstrap AndroidWSI = {
++    "Android",
++    createAndroidWsiDriver
++  };
++
++}
++
++#endif
+diff --git a/src/wsi/android/wsi_platform_android.h b/src/wsi/android/wsi_platform_android.h
+new file mode 100644
+index 0000000..e421f87
+--- /dev/null
++++ b/src/wsi/android/wsi_platform_android.h
+@@ -0,0 +1,44 @@
++#pragma once
++
++#include "../wsi_platform.h"
++
++namespace dxvk::wsi {
++
++  // Android: a window is an ANativeWindow, and there is one display, whose
++  // size the host gives in DXVK_ANDROID_DISPLAY (WIDTHxHEIGHT[@HZ]).
++  class AndroidWsiDriver : public WsiDriver {
++  public:
++    AndroidWsiDriver();
++
++    virtual std::vector<const char *> getInstanceExtensions();
++
++    virtual HMONITOR getDefaultMonitor();
++    virtual HMONITOR enumMonitors(uint32_t index);
++    virtual HMONITOR enumMonitors(const LUID *adapterLUID[], uint32_t numLUIDs, uint32_t index);
++    virtual bool getDisplayName(HMONITOR hMonitor, WCHAR (&Name)[32]);
++    virtual bool getDesktopCoordinates(HMONITOR hMonitor, RECT* pRect);
++    virtual bool getDisplayMode(HMONITOR hMonitor, uint32_t modeNumber, WsiMode* pMode);
++    virtual bool getCurrentDisplayMode(HMONITOR hMonitor, WsiMode* pMode);
++    virtual bool getDesktopDisplayMode(HMONITOR hMonitor, WsiMode* pMode);
++    virtual WsiEdidData getMonitorEdid(HMONITOR hMonitor);
++
++    virtual void getWindowSize(HWND hWindow, uint32_t* pWidth, uint32_t* pHeight);
++    virtual void resizeWindow(HWND hWindow, DxvkWindowState* pState, uint32_t width, uint32_t height);
++    virtual bool setWindowMode(HMONITOR hMonitor, HWND hWindow, DxvkWindowState* pState, const WsiMode& mode);
++    virtual bool enterFullscreenMode(HMONITOR hMonitor, HWND hWindow, DxvkWindowState* pState, bool modeSwitch);
++    virtual bool leaveFullscreenMode(HWND hWindow, DxvkWindowState* pState, bool restoreCoordinates);
++    virtual bool restoreDisplayMode();
++    virtual HMONITOR getWindowMonitor(HWND hWindow);
++    virtual bool isWindow(HWND hWindow);
++    virtual bool isMinimized(HWND hWindow);
++    virtual bool isOccluded(HWND hWindow);
++    virtual void updateFullscreenWindow(HMONITOR hMonitor, HWND hWindow, bool forceTopmost);
++    virtual VkResult createSurface(HWND hWindow, PFN_vkGetInstanceProcAddr pfnVkGetInstanceProcAddr,
++                                   VkInstance instance, VkSurfaceKHR* pSurface);
++
++  private:
++    uint32_t m_width = 1920, m_height = 1080, m_refresh = 60;
++    std::vector<std::pair<uint32_t, uint32_t>> m_modes;
++  };
++
++}
+diff --git a/src/wsi/meson.build b/src/wsi/meson.build
+index 1d88e2c..40c3b9c 100644
+--- a/src/wsi/meson.build
++++ b/src/wsi/meson.build
+@@ -13,6 +13,7 @@ wsi_src = [
+   'glfw/wsi_monitor_glfw.cpp',
+   'glfw/wsi_platform_glfw.cpp',
+   'glfw/wsi_window_glfw.cpp',
++  'android/wsi_platform_android.cpp',
+ ]
+ 
+ wsi_deps = [ dep_displayinfo ]
+@@ -20,6 +21,8 @@ wsi_deps = [ dep_displayinfo ]
+ if platform == 'windows'
+   lib_setupapi = cpp.find_library('setupapi')
+   wsi_deps += [ lib_setupapi ]
++elif platform == 'android'
++  wsi_deps += [ lib_android ]
+ else
+   wsi_deps += [
+     lib_sdl3.partial_dependency(compile_args: true, includes: true),
+diff --git a/src/wsi/wsi_platform.cpp b/src/wsi/wsi_platform.cpp
+index c6f12bd..534ca3c 100644
+--- a/src/wsi/wsi_platform.cpp
++++ b/src/wsi/wsi_platform.cpp
+@@ -20,6 +20,9 @@ namespace dxvk::wsi {
+ #endif
+ #if defined(DXVK_WSI_GLFW)
+     &GlfwWSI,
++#endif
++#if defined(DXVK_WSI_ANDROID)
++    &AndroidWSI,
+ #endif
+   };
+ 
+@@ -33,6 +36,8 @@ namespace dxvk::wsi {
+         // for other platforms however we _need_ to know which WSI to use!
+ #if defined(DXVK_WSI_WIN32)
+         hint = "Win32";
++#elif defined(DXVK_WSI_ANDROID)
++        hint = "Android";
+ #else
+         throw DxvkError("DXVK_WSI_DRIVER environment variable unset");
+ #endif
+diff --git a/src/wsi/wsi_platform.h b/src/wsi/wsi_platform.h
+index 80dd8c5..130f831 100644
+--- a/src/wsi/wsi_platform.h
++++ b/src/wsi/wsi_platform.h
+@@ -114,6 +114,9 @@ namespace dxvk::wsi {
+ #if defined(DXVK_WSI_GLFW)
+   extern WsiBootstrap GlfwWSI;
+ #endif
++#if defined(DXVK_WSI_ANDROID)
++  extern WsiBootstrap AndroidWSI;
++#endif
+ 
+   void init();
+   void quit();

@@ -92,6 +92,17 @@ are the imports the runtime answers (`kernel32.dll!CreateFileW`, ...).
   `memcpy`) may skip indexes their arithmetic never makes (a hole is no case)
   or index below the table's address (`sub ecx, 4; jb` then
   `[ecx*4 + table+16]`, found by reading the table downwards).
+- **Where exceptions go on.** Exception handling ends in a jump into the
+  middle of a function: the code after a C++ catch (the address the catch
+  block's funclet returns) or an `__except` block. Those places are found
+  from the program's own tables -- every FuncInfo (magic `0x1993052x`, its
+  try blocks' catch handlers, the `mov eax, offset continuation` each one
+  returns), every SEH scope table a frame registers (`push -2; push table;
+  push handler`, `push -1` for `_except_handler3`, or `push table; call
+  __SEH_prolog4`) -- and become resume points of the function that registers
+  the frame (a C++ frame by its handler, `mov eax, offset FuncInfo; jmp
+  __CxxFrameHandler3`), which is followed from them too: code after a catch
+  may be reached by nothing else. They are never functions of their own.
 - **Calls that never return**: imports and lifted exports by name
   (`ExitProcess`, the C runtime's `exit`, `abort`, `_CxxThrowException`...),
   the rest found from the code.
@@ -104,7 +115,9 @@ are the imports the runtime answers (`kernel32.dll!CreateFileW`, ...).
   base, preferred base, size, entry, build id), the word size and the imports'
   range. `--fields` takes `fn` lines only (there is no debug information).
 
-`report.txt` adds the modules and two measures: relocations in code that
+`report.txt` adds the modules, what the exception tables gave (FuncInfo
+records, catch blocks, continuations, SEH frames, `__except` blocks, and the
+functions that resume after one) and two measures: relocations in code that
 nothing reached (dead code, typically: libraries linked whole) and
 relocations inside instructions other than at an operand, which must be 0 --
 anything else is data decoded as code.
@@ -118,6 +131,5 @@ string instructions. x87 runs on host doubles, its compares through the
 status word (`fcom`/`fnstsw`), its transcendentals through libm; `cpuid`
 reports the features the lifter translates and no more. An instruction it
 has no semantics for is reported and stops the program if it is ever
-reached. Not yet: AVX, exceptions raised by the program (C++ or SEH),
-self-modifying code; Mach-O and other CPUs are other front ends over the
-same runtime.
+reached. Not yet: AVX, a Linux program's C++ exceptions, self-modifying
+code; Mach-O and other CPUs are other front ends over the same runtime.

@@ -145,6 +145,9 @@ static class Program
         s.Append($"never return: {pe.NoReturn.Count}\n");
         s.Append($"imports answered by the runtime: {pe.Imports.Count} ({pe.Slots.Count} slots), at 0x{pe.ThunkLo:x}-0x{pe.ThunkHi:x}\n");
         s.Append($"imports bound between lifted modules: {pe.BoundSlots.Count} code, {pe.DataSlots.Count} data\n");
+        s.Append($"exceptions: {pe.FuncInfos} C++ FuncInfo records, {pe.CatchFunclets} catch blocks, {pe.Continuations} continuations; " +
+                 $"{pe.ScopeTables} SEH frames with {pe.ExceptBlocks} __except blocks; " +
+                 $"{pe.Functions.Values.Count(f => f.Resumes.Count > 0)} functions resume after one\n");
         s.Append($"relocations in code that nothing reached: {pe.UnreachedCodeRelocs.Count}" +
                  $"{(pe.UnreachedCodeRelocs.Count > 0 ? " (" + string.Join(", ", pe.UnreachedCodeRelocs.Take(12).Select(a => $"0x{a:x}")) + ")" : "")}\n");
         s.Append($"relocations inside instructions, not at an operand: {pe.MisdecodedCodeRelocs.Count}" +
