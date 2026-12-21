@@ -511,6 +511,8 @@ class GameLauncher(
             }
             returningFromGame = true
             activity.startActivity(intent)
+            // "Playing" on the account's Steam profile while it runs. See SteamPresence.
+            SteamPresenceService.start(activity, Games.current)
         } catch (t: Throwable) {
             returningFromGame = false
             LauncherLog.log("Failed to launch game: ${t.message}")

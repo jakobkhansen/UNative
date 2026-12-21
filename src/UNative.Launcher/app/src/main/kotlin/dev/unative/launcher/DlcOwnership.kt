@@ -84,8 +84,7 @@ object DlcOwnership {
         val file = file(context, game)
         try {
             val appId = game.steamOrThrow.appId
-            val owned = SteamSession().use { session ->
-                session.logOn(credentials, timeoutSeconds = LOGON_TIMEOUT_SECONDS)
+            val owned = SteamConnection.use(credentials, timeoutSeconds = LOGON_TIMEOUT_SECONDS) { session ->
                 val licenses = session.licensesOrNull(LOGON_TIMEOUT_SECONDS)
                     ?: throw IOException("no licence list from Steam")
                 appsOwned(session.steamClient, licenses).intersect(dlcOf(session.steamClient, appId))

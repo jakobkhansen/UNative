@@ -14,9 +14,8 @@
 //     a sync that could not reach Steam schedules it, as does the home screen
 //     finding anything waiting.
 //
-// Sessions sign in with a login ID of their own (LOGIN_ID): Steam lets one
-// session per login ID and IP hold an account, and a sync must not replace a
-// download's or a cloud sync's session that runs at the same time.
+// Through the launcher's shared Steam session (SteamConnection), so a sync
+// never replaces the session of a download or a cloud sync running beside it.
 
 package dev.unative.launcher
 
@@ -42,9 +41,6 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 object AchievementSync {
-
-    /** "UNAC". Any value other than the default works; it only has to be this sync's own. */
-    private const val LOGIN_ID = 0x554E4143
 
     /** A page opening refreshes what is older than this. */
     private const val FRESH_MS = 10 * 60_000L
@@ -151,11 +147,9 @@ object AchievementSync {
         val account = credentials.accountName
         val schema: Achievements.Schema
         var sent = 0
-        SteamSession().use { session ->
-            // Before connecting; see SteamUserStatsStore.
-            val store = SteamUserStatsStore().also(session.steamClient::addHandler)
-            session.logOn(credentials, loginId = LOGIN_ID)
+        SteamConnection.use(credentials) { session ->
             val client = session.steamClient
+            val store = client.getHandler(SteamUserStatsStore::class.java) ?: throw IOException("no SteamUserStatsStore handler")
             val me = client.steamID ?: throw IOException("no Steam ID after signing in")
             val reader = client.getHandler(SteamUserStats::class.java) ?: throw IOException("no SteamUserStats handler")
 

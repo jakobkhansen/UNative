@@ -307,6 +307,13 @@ step_5_apk_shell() {
             android:exported="false" android:process=":launcher"
             android:permission="android.permission.BIND_JOB_SERVICE" />
         <!--
+          "Playing <game>" on the account's Steam profile while a game runs: a
+          foreground service in the launcher's process, which holds the Steam
+          session while the game's process plays. See SteamPresence.
+        -->
+        <service android:name="dev.unative.launcher.SteamPresenceService"
+            android:exported="false" android:process=":launcher" />
+        <!--
           The two builder processes. See MonoService: the .NET runtime needs a
           process of its own, cannot be started twice in one, and a run
           therefore ends by killing the process it ran in. There are two so

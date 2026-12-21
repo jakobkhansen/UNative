@@ -103,6 +103,8 @@
     <string name="gs_title">Settings</string>
     <string name="gs_accounts">Accounts</string>
     <string name="gs_accounts_note">Cloud saves sync with one account at a time: signing in to one store signs out of the other.</string>
+    <string name="gs_steam_presence">Show what I\'m playing on Steam</string>
+    <string name="gs_steam_presence_subtitle">While a Steam game runs, your Steam profile and friends list show you playing it and Steam counts the hours, as on a PC. Your account shows as online while you play.</string>
     <string name="gs_steam">Steam</string>
     <string name="gs_gog">GOG</string>
     <string name="gs_signed_in_as">Signed in as %1$s</string>
@@ -115,6 +117,11 @@
     <string name="gs_cloud_sync">Sync cloud saves</string>
     <string name="gs_cloud_sync_subtitle">Newer saves are downloaded right before a game starts, and changed ones uploaded when you stop playing. A game can override this in its own settings.</string>
     <string name="gs_storage">Storage</string>
+    <!-- SteamPresenceService's notification, shown while a game is reported to Steam. -->
+    <string name="presence_channel">Steam status</string>
+    <string name="presence_channel_description">Shown while a game is on your Steam profile</string>
+    <string name="presence_title">Playing %1$s</string>
+    <string name="presence_text">Shown on your Steam profile</string>
     <string name="gs_storage_game">Game files, port and saves</string>
     <string name="gs_calculating">Calculating…</string>
     <string name="gs_cache">Build cache</string>

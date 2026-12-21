@@ -1,7 +1,8 @@
 // SettingsActivity -- the launcher's own settings, for every game.
 //
 //   Accounts      Steam and GOG: sign in (LoginActivity, GogLoginActivity) and
-//                 out. One at a time; see CloudAccount.
+//                 out. One at a time; see CloudAccount. Whether Steam shows the
+//                 game being played (SettingsStore.steamPresence; SteamPresence).
 //   Cloud saves   one switch: download before a game starts and upload after
 //                 it exits (SettingsStore.cloudSync; GameLauncher acts on it).
 //   Storage       what each game takes, and the build cache, which can go.
@@ -289,6 +290,12 @@ class SettingsActivity : PadActivity() {
                     color = Palette.Dim,
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
+            }
+            item {
+                var v by remember { mutableStateOf(settings.steamPresence) }
+                ToggleRow(stringResource(R.string.gs_steam_presence), v, {
+                    v = it; settings.steamPresence = it; LauncherLog.log("Settings: Steam status → $it")
+                }, subtitle = stringResource(R.string.gs_steam_presence_subtitle))
             }
 
             item { SectionHeader(stringResource(R.string.gs_cloud)) }

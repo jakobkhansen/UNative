@@ -5,7 +5,7 @@
 //
 // Two kinds of setting, in two files:
 //
-//   launcher-wide   `launcher_settings`: cloud sync.
+//   launcher-wide   `launcher_settings`: cloud sync, the Steam status.
 //                   What the launcher does, whichever game is selected.
 //
 //   per game        `launcher_settings.<game id>`: what the game is told at
@@ -69,6 +69,14 @@ class SettingsStore(context: Context, private val fixedGame: Game? = null) {
 
     /** Whether [game]'s cloud saves follow play: its override, else [cloudSync]. */
     val syncsCloud: Boolean get() = cloudSyncOverride ?: cloudSync
+
+    /**
+     * While a Steam game runs, the account shows as playing it on Steam, and
+     * Steam counts the hours (SteamPresenceService). On unless turned off.
+     */
+    var steamPresence: Boolean
+        get() = prefs.getBoolean(KEY_STEAM_PRESENCE, true)
+        set(value) { prefs.edit().putBoolean(KEY_STEAM_PRESENCE, value).apply() }
 
     // ── per game ───────────────────────────────────────────────────────
 
@@ -236,6 +244,7 @@ class SettingsStore(context: Context, private val fixedGame: Game? = null) {
         /** The two switches [KEY_CLOUD_SYNC] replaced; read once, to carry them over. */
         private const val KEY_AUTO_PULL = "auto_pull"
         private const val KEY_AUTO_PUSH = "auto_push"
+        private const val KEY_STEAM_PRESENCE = "steam_presence"
         private const val KEY_PERF_OVERLAY = "perf_overlay"
         private const val KEY_PERF_OVERLAY_MODE = "perf_overlay_mode"
         private const val MODE_MINIMAL = "minimal"

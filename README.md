@@ -170,6 +170,11 @@ Signing in to Steam, by QR code or password, goes through
 in to GOG happens on GOG's own login page. Your password is never stored: the only thing kept
 is the login token Steam or GOG issues in return, encrypted, and it never leaves the device.
 
+Signed in to Steam, a game you play shows on your Steam profile and friends list as it would on
+a PC, and Steam counts the hours. A notification is shown while it is reported. Turn it off in
+settings with **Show what I'm playing on Steam**. If the account is already playing something on
+another device, nothing is reported, so that game keeps running.
+
 ## AI assistance
 
 Much of this project was written with AI assistance. Everything in it is reviewed and

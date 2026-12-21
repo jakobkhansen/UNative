@@ -24,6 +24,8 @@ app/src/main/
 │   ├── PortJob.kt              # the port itself: the game's recipe, step by step
 │   ├── BuildStatus.kt          # files/build-status.json: how far the build has got, for the screens
 │   ├── LoginActivity.kt        # Steam sign-in, incl. QR
+│   ├── SteamConnection.kt      # the one Steam session cloud saves, DLC, achievements and the library share
+│   ├── SteamPresence.kt        # "Playing <game>" on the Steam profile while a game runs (a service)
 │   ├── UnityFetcher.kt         # Unity's editor pieces and Android module
 │   ├── UnityDex.kt             # dexes Unity's player classes on the device
 │   ├── ToolchainFetcher.kt     # clang + NDK sysroot

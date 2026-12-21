@@ -110,6 +110,7 @@ sealed class CloudAccount {
         /** Keeps a new Steam sign-in, and drops GOG's. */
         fun signedInToSteam(context: Context, credentials: TokenStore.Credentials) {
             TokenStore(context).write(credentials)
+            SteamConnection.reset()
             if (GogAuth.isSignedIn(context)) GogAuth.signOut(context)
             LauncherLog.log("Signed in to Steam")
         }
@@ -119,6 +120,7 @@ sealed class CloudAccount {
             val steam = TokenStore(context)
             if (steam.read() != null) {
                 steam.clear()
+                SteamConnection.reset()
                 DlcOwnership.forget(context)
                 LauncherLog.log("Signed out of Steam: signed in to GOG instead")
             }
@@ -128,6 +130,7 @@ sealed class CloudAccount {
             when (account) {
                 is Steam -> {
                     TokenStore(context).clear()
+                    SteamConnection.reset()
                     // DLC is the signed-in account's: nobody signed in owns none.
                     DlcOwnership.forget(context)
                 }
@@ -147,8 +150,8 @@ sealed class CloudAccount {
 }
 
 /**
- * Steam Cloud, through a Steam session signed in for the length of one
- * operation -- the same lifetime CloudSync always gave it.
+ * Steam Cloud, through the shared Steam session (SteamConnection), borrowed
+ * for the length of one operation -- the lifetime CloudSync always gave it.
  *
  * Steam names a save by its desktop path, e.g.
  *   %WinAppDataLocalLow%Team Cherry/Hollow Knight Silksong/<accountId>/user1.dat
@@ -167,19 +170,19 @@ class SteamCloudStore(
     private val nativeOs: String? = null,
 ) : CloudStore {
 
-    private val session = SteamSession()
+    private val lease = SteamConnection.acquire(credentials)
+    private val session get() = lease.session
     private val cloud: SteamCloudClient
     override val profile: SaveProfile
     private val layout: SaveProfile.Steam
 
     init {
         try {
-            session.logOn(credentials)
             cloud = SteamCloudClient(session)
             profile = explicit ?: autoProfile()
             layout = profile.steam ?: throw IOException("no Steam Cloud saves")
         } catch (t: Throwable) {
-            session.close()
+            lease.close()
             throw t
         }
     }
@@ -245,7 +248,7 @@ class SteamCloudStore(
         cloud.deleteFile(appId, file.path)
     }
 
-    override fun close() = session.close()
+    override fun close() = lease.close()
 
     /** The signed-in account's 32-bit id, which `{accountId}` stands for. */
     private fun accountId(): Long {

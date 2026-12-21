@@ -16,10 +16,10 @@
 //   close()                → disconnect + stop the pump thread; do not
 //                            reuse the instance afterwards
 //
-// We deliberately do not share a single SteamSession across the
-// entire app — each user-initiated action (login, list, push, pull)
-// opens its own short-lived session. That keeps state simple and
-// matches how the .NET launcher does it.
+// The launcher's own uses of the signed-in account (cloud saves, the DLC
+// check, achievements, the library, the Steam status while a game runs) share
+// one of these through SteamConnection. Signing in (LoginActivity) and the
+// depot download, which runs in the :porter process, open their own.
 
 package dev.unative.launcher
 
@@ -28,7 +28,9 @@ import `in`.dragonbra.javasteam.steam.handlers.steamapps.License
 import `in`.dragonbra.javasteam.steam.handlers.steamapps.callback.LicenseListCallback
 import `in`.dragonbra.javasteam.steam.handlers.steamuser.LogOnDetails
 import `in`.dragonbra.javasteam.steam.handlers.steamuser.SteamUser
+import `in`.dragonbra.javasteam.steam.handlers.steamuser.callback.LoggedOffCallback
 import `in`.dragonbra.javasteam.steam.handlers.steamuser.callback.LoggedOnCallback
+import `in`.dragonbra.javasteam.steam.handlers.steamuser.callback.PlayingSessionStateCallback
 import `in`.dragonbra.javasteam.steam.steamclient.SteamClient
 import `in`.dragonbra.javasteam.steam.steamclient.configuration.SteamConfiguration
 import `in`.dragonbra.javasteam.steam.steamclient.callbackmgr.CallbackManager
@@ -53,6 +55,8 @@ class SteamSession : Closeable {
     // Our HTTP client rather than OkHttp's defaults: see SteamHttp, which is
     // why depot downloads are not held up by stalling CDN servers.
     private val client = SteamClient(SteamConfiguration.create(Consumer { it.withHttpClient(SteamHttp.client) }))
+        // Before connecting; see SteamUserStatsStore. AchievementSync finds it with getHandler.
+        .apply { addHandler(SteamUserStatsStore()) }
     private val callbacks = CallbackManager(client)
     private val pumpRunning = AtomicBoolean(true)
 
@@ -86,11 +90,46 @@ class SteamSession : Closeable {
     private val licenseList = AtomicReference<List<License>>(emptyList())
     private val licensesArrived = CountDownLatch(1)
 
+    @Volatile private var loggedOn = false
+
+    /**
+     * Whether the session is still signed in: true from a successful [logOn]
+     * until Steam disconnects it or signs it off. A shared session that is no
+     * longer is replaced (SteamConnection).
+     */
+    val isLoggedOn: Boolean get() = loggedOn
+
+    /** The game another session of the account is playing, while Steam says one is; see [playingElsewhere]. */
+    private val blockedBy = AtomicReference<Int?>(null)
+    private val playingStateArrived = CountDownLatch(1)
+
     init {
         subscribe(LicenseListCallback::class.java) { cb ->
             licenseList.set(cb.licenseList)
             licensesArrived.countDown()
         }
+        subscribe(DisconnectedCallback::class.java) { loggedOn = false }
+        subscribe(LoggedOffCallback::class.java) { cb ->
+            loggedOn = false
+            LauncherLog.log("Steam signed the session off: ${cb.result}")
+        }
+        subscribe(PlayingSessionStateCallback::class.java) { cb ->
+            blockedBy.set(if (cb.isPlayingBlocked) cb.playingAppID else null)
+            playingStateArrived.countDown()
+            LauncherLog.log("Steam: the account is playing ${cb.playingAppID.takeIf { it != 0 } ?: "nothing"}" +
+                if (cb.isPlayingBlocked) " elsewhere" else "")
+        }
+    }
+
+    /**
+     * The app another session of this account is playing (a PC, say), or
+     * null when none is. Reporting a game of our own then would end that
+     * session's game, as a second Steam client starting one does. Waits up to
+     * [timeoutMs] for Steam's first word on it, which follows the logon.
+     */
+    fun playingElsewhere(timeoutMs: Long): Int? {
+        playingStateArrived.await(timeoutMs, TimeUnit.MILLISECONDS)
+        return blockedBy.get()
     }
 
     /** Blocks until the licence list has arrived, or gives up and returns what it has. */
@@ -252,6 +291,7 @@ class SteamSession : Closeable {
             val r = result.get() ?: throw RuntimeException("LoggedOnCallback returned null result")
             if (r != EResult.OK)
                 throw LogOnRejected(r)
+            loggedOn = true
             LauncherLog.log("Logged on")
             client.steamID?.let { id ->
                 LauncherLog.redact(id.accountID.toString(), "<steam account id>")
@@ -263,6 +303,7 @@ class SteamSession : Closeable {
     }
 
     fun disconnect() {
+        loggedOn = false
         try {
             client.disconnect()
         } catch (_: Throwable) {

@@ -150,6 +150,11 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE"
             android:process=":launcher" />
+        <!-- The Steam status while a game runs. See SteamPresence. -->
+        <service
+            android:name="dev.unative.launcher.SteamPresenceService"
+            android:exported="false"
+            android:process=":launcher" />
         <!--
           The two builder processes. See MonoService: the .NET runtime needs a
           process of its own, cannot be started twice in one, and a run
